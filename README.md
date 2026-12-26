@@ -34,6 +34,8 @@ git submodule update --init specs
 
 開発マスターでの変更は、他の環境からも参照できるように、[共有手順](doc/development.md#変更の進め方)に沿って作業の区切りごとにGitHubへpushします。
 
+アプリFWの変更を確定するときは[FWバージョンの更新](doc/firmware_update.md#fwバージョンの更新)に従い、対象基板の `VERSION` を1増やして変更と一緒にコミットする。
+
 基板を変更する前に[基板別の開発・検証ルール](doc/board_rules.md)で対象の基板と試験条件を確認する。
 
 - [Atlas Mainの文書管理](atlas/main/doc/README.md)・[Atlas Mainの仕様管理](atlas/main/doc/specs_migration.md)

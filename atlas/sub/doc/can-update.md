@@ -17,7 +17,7 @@ python $tool atlas plan --sub-can COM12 --sub $pkg
 python $tool atlas apply --sub-can COM12 --sub $pkg
 ~~~
 
-ビルド成功後、表示された出力先とplanの対象IDを確認してからapplyを実行する。同じビルドID・CRC32Cなら書き込みは省略される。プロジェクト単独では `python Script/can_update.py --port COM12` で照会し、`--write $pkg` を付けて再書き込みできる。PC版の同じ処理は robots/cm4/firmware/atlas_sub_can.py に収録している。
+ビルド成功後、表示された出力先とplanの対象IDを確認してからapplyを実行する。同じビルドID・CRC32Cなら書き込みは省略される。robots内のatlas/subからは `python Script/can_update.py --port COM12` で照会し、`--write $pkg` を付けて再書き込みできる。PC版の同じ処理は robots/cm4/firmware/atlas_sub_can.py に収録している。
 
 ## 初回導入と復旧
 

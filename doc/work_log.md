@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-27 | [Orion・AtlasのアプリFWにビルド日と基板別の連番を導入](work_log/active/2026-12-27-fw-version.md) |
 | 2026-12-27 | [Atlas Mainのマウス表示をPowerへ移し分類7をCommandに変更](work_log/active/2026-12-27-atlas-main-oled-groups.md) |
 | 2026-12-27 | [Atlas MainのOLEDにマウスオドメトリ、SPI異常累計、Subの版とCRCを追加](work_log/active/2026-12-27-atlas-main-oled.md) |
 | 2026-12-27 | [Atlas SubからMainへESC温度と入力電圧を送信しOLEDに表示](work_log/active/2026-12-27-atlas-esc-display.md) |

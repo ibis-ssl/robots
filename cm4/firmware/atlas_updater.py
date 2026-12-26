@@ -7,9 +7,9 @@ import zlib
 
 
 if __package__:
-    from . import main_ab_updater as ab
+    from . import main_ab_updater as ab, fw_identity
 else:
-    import main_ab_updater as ab
+    import main_ab_updater as ab, fw_identity
 
 
 MAIN, STEER0, STEER1, POWER = range(4)
@@ -67,7 +67,7 @@ def describe(target, image):
         raise ValueError("ベクター不正")
     if power:
         tag, build = struct.unpack_from("<4sI", image, 0x400)
-        if tag != b"FWVR" or not build:
+        if tag != b"FWVR" or not fw_identity.valid(build):
             raise ValueError("電源基板の識別子不正")
         return ab.crc32c(image), build
     if struct.unpack_from("<II", image, 0x200) != (0x34444344, 3):
@@ -92,10 +92,10 @@ def update_can(link, target, image, *, v2=False):
         if target not in (STEER0, STEER1):
             raise ValueError("V2はステア専用です")
         tag, build = struct.unpack_from("<4sI", image, 0x400)
-        if tag != b"FWVR" or not build:
+        if tag != b"FWVR" or not fw_identity.valid(build):
             raise ValueError("ステアのビルドID不正")
         crc = ab.crc32c(image)
-    print(f"target={target} size={len(image)} crc={crc:08X} build={build:08X}", flush=True)
+    print(f"target={target} size={len(image)} crc={crc:08X} build={build:08X} {fw_identity.describe(build)}", flush=True)
     link.ask(target, BEGIN_V2 if v2 else BEGIN, len(image), struct.pack("<II", crc, build))
     block = 896 if target == POWER else len(image)
     last = None

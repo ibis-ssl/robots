@@ -2,6 +2,11 @@
 import argparse
 import ctypes
 from pathlib import Path
+
+if __package__:
+    from .fw_identity import describe
+else:
+    from fw_identity import describe
 import secrets
 import struct
 import time
@@ -62,10 +67,10 @@ class SpiBus(sub.Bus):
 def update(bus, package, apply):
     mode = bus.query()
     old, checksum = bus.query(version=True)
-    print(f"{mode.decode()} build={old} CRC32C={checksum:08X}", flush=True)
+    print(f"{mode.decode()} build={old} CRC32C={checksum:08X} {describe(old)}", flush=True)
     if package:
         image, build, crc = package
-        print(f"Target build={build} CRC32C={crc:08X}", flush=True)
+        print(f"Target build={build} CRC32C={crc:08X} {describe(build)}", flush=True)
         if mode == sub.APP and (old, checksum) == (build, crc):
             print("Already current")
         elif apply:
@@ -79,7 +84,7 @@ def update(bus, package, apply):
             bus.query(expected=sub.APP)
             if bus.query(version=True) != (build, crc):
                 raise RuntimeError("Running version mismatch")
-            print(f"Verified ASB1APP1 build={build} CRC32C={crc:08X}")
+            print(f"Verified ASB1APP1 build={build} CRC32C={crc:08X} {describe(build)}")
     if mode == sub.APP or (package and apply):
         bus.send(0, bytes(8))
 

@@ -81,7 +81,7 @@ UART DMA出力が維持されていることを確認する。
 
 ## 開発用FW識別
 
-- アプリ先頭`0x08004000`から`+0x400`に`FWVR` magicとUnix秒build IDを配置する。
+- アプリ先頭`0x08004000`から`+0x400`に`FWVR` magicと[日付・版のビルドID](../../../doc/firmware_update.md#fwバージョンの更新)を配置する。
 - CAN ID `0x611`でnode 4を指定すると、`0x664`でbuild IDとmetadataのimage CRC32Cを返す。値はリンク後に更新されるため、build IDは固定Flashアドレスからvolatile読出しする。
 - アプリ／bootloaderビルド時は`Script/Logs/Build/`へGit hashとdirty状態をJSON保存する。
 

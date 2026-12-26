@@ -32,13 +32,13 @@ FDCAN1（PA11 RX、PA12 TX）を Classic CAN として使用。1 Mbps、標準ID
 
 ## ボールセンサーのADC診断
 
-Atlas Subのフォルダで `python Script/build_can.py --ir-trace` を実行する。診断版の出力先は `build/ir-trace/<ビルドID>/AtlasSubBoard.asb`。通常版の自動選択から分けているため、[CAN更新](can-update.md)では対象をSubに限定し、診断版のパスを明示する。通常のビルドでは追加出力しない。
+Atlas Subのフォルダで `python Script/build_can.py --ir-trace` を実行する。診断版の出力先は `build/ir-trace/<生成時刻ns>/AtlasSubBoard.asb`。通常版の自動選択から分けているため、[CAN更新](can-update.md)では対象をSubに限定し、診断版のパスを明示する。通常のビルドでは追加出力しない。
 
 USART2（2 Mbps、8N1）の通常ログに `IR,連番,消灯,IR0点灯,IR1点灯,blocked` が加わる。3つのADC値は差分計算前の12ビット値で、500 µsずつずらして測った1.5 ms分を1組とする。blockedの下位2ビットは各光路の判定。TIM6では測定済みの値をキューに格納し、メインループで送信する。キュー満杯時は新しい組を破棄する。解析では完全な行だけを使い、連番が飛んだ箇所で連続区間を分ける。
 
 ### 消灯後の回復波形
 
-`python Script/build_can.py --ir-recovery` で `build/ir-recovery/<ビルドID>/AtlasSubBoard.asb` を作る。診断版はSub単体を指定して更新する。通常のLED切替と判定条件は維持し、消灯直後の処理中に1回、TIM7で約50 µsごとに9回、ADC2の最新の変換済み値を記録する。TIM7はTIM6と同じ割り込み優先度で動作する。
+`python Script/build_can.py --ir-recovery` で `build/ir-recovery/<生成時刻ns>/AtlasSubBoard.asb` を作る。診断版はSub単体を指定して更新する。通常のLED切替と判定条件は維持し、消灯直後の処理中に1回、TIM7で約50 µsごとに9回、ADC2の最新の変換済み値を記録する。TIM7はTIM6と同じ割り込み優先度で動作する。
 
 UARTの形式は `RC,連番,通常消灯値,IR0,IR1,blocked,通常消灯時刻,t0,v0,...,t9,v9`。通常消灯時刻と各tは消灯処理直後からADC値の読み出し直前までのDWT経過時間（µs、160 MHz換算、整数切り捨て）、vは対応する受光ADC値。通常消灯値は追加10点の後に取得する。時刻はADCのサンプル保持や変換完了の時刻とは異なる。追加10点がそろわない周期は出力しない。
 
@@ -46,7 +46,7 @@ UARTの形式は `RC,連番,通常消灯値,IR0,IR1,blocked,通常消灯時刻,t
 
 ### 片側・両側の発光停止による応答試験
 
-`python Script/build_can.py --ir-step` の出力は `build/ir-step/<ビルドID>/AtlasSubBoard.asb`。ボールなしで機体を固定し、全輪を浮かせ、全操作を停止してSW5、SW6を離す。通常起動でPWM中立、PB6とCANのボール検出は無効。試験後に通常版を再適用する。
+`python Script/build_can.py --ir-step` の出力は `build/ir-step/<生成時刻ns>/AtlasSubBoard.asb`。ボールなしで機体を固定し、全輪を浮かせ、全操作を停止してSW5、SW6を離す。通常起動でPWM中立、PB6とCANのボール検出は無効。試験後に通常版を再適用する。
 
 TIM7の25 µs刻みで10.525 msごとに4.5 ms発光を抑止する。60回ずつIR0、IR1、両方を繰り返す。TIM6と同じ優先度で動作し、1.5 ms周期内の開始位相は実測値を使う。UARTの `STEP,連番,対象マスク,開始位相µs,初回検出cycles,対象外検出数,2ms経過後のマスク不一致数` を `python Script/check_optics.py step UARTログのパス` で集計する。初回検出は発光抑止開始からいずれかの光路が検出されるまでのDWTクロック数（160 MHz、未検出は0）。実球による反射・部分遮光、PB6の端子変化、CAN到達時間は測定しない。
 
@@ -54,7 +54,7 @@ TIM7の25 µs刻みで10.525 msごとに4.5 ms発光を抑止する。60回ず�
 
 静止試験専用。全輪を浮かせて固定し、走行・充電・キック・ドリブラー・他の保守操作を停止する。試験中は両IRを消灯し、ボール帰還を非検出に固定する。ESCのPWMは中立1500 µsに固定し、SW5やCANで駆動できない。試験後は元のアプリを再適用し、版と通常帰還を確認する。
 
-`python Script/build_can.py --ir-dark --dark-rate 50000` で `build/ir-dark/<ビルドID>/AtlasSubBoard.asb` を生成し、Subだけを指定して更新する。サンプルレートは50000（既定）と62500から選ぶ。TIM2でADC1を起動し、受光入力PA1と電池分圧PB0を順次変換してDMAで記録する。両入力の変換開始は約6.5 µsずれる。PB0はVDDAの直接測定には使えない。
+`python Script/build_can.py --ir-dark --dark-rate 50000` で `build/ir-dark/<生成時刻ns>/AtlasSubBoard.asb` を生成し、Subだけを指定して更新する。サンプルレートは50000（既定）と62500から選ぶ。TIM2でADC1を起動し、受光入力PA1と電池分圧PB0を順次変換してDMAで記録する。両入力の変換開始は約6.5 µsずれる。PB0はVDDAの直接測定には使えない。
 
 RGBドライバ停止2区間、比較用の緑点灯2区間の順で繰り返す。各区間で設定後200 ms以上待ち、4096組を取得してからUSART2で出力する。通常ログは停止する。区間間は連続していない。
 

@@ -62,7 +62,10 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
 )
 
-# Generate the Unix timestamp only before a real link so no-op builds keep the same CRC.
+# VERSION変更時も再リンクする。
+set_property(TARGET ${CMAKE_PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS
+    "${CMAKE_SOURCE_DIR}/VERSION" "${CMAKE_SOURCE_DIR}/cmake/fw_stamp.cmake"
+    "${CMAKE_SOURCE_DIR}/../../cm4/firmware/fw_identity.py")
 add_custom_command(TARGET ${CMAKE_PROJECT_NAME} PRE_LINK
     COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_CURRENT_BINARY_DIR}/fw_stamp.rsp -P ${CMAKE_SOURCE_DIR}/cmake/fw_stamp.cmake
     BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/fw_stamp.rsp)

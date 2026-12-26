@@ -4,7 +4,10 @@
 from __future__ import annotations
 
 import argparse
-import datetime as dt
+if __package__:
+    from .fw_identity import describe as build_time, valid
+else:
+    from fw_identity import describe as build_time, valid
 import struct
 import time
 from pathlib import Path
@@ -81,15 +84,9 @@ def identity(image: bytes) -> tuple[int, int]:
     if len(image) < 0x408:
         raise ValueError("image is too small")
     magic, build_id = struct.unpack_from("<II", image, 0x400)
-    if magic != FW_VERSION_MAGIC or build_id == 0:
+    if magic != FW_VERSION_MAGIC or not valid(build_id):
         raise ValueError("FW version descriptor not found")
     return build_id, crc32c(image)
-
-
-def build_time(build_id: int) -> str:
-    if build_id == 0:
-        return "-"
-    return dt.datetime.fromtimestamp(build_id, dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%SZ")
 
 
 def main() -> None:
@@ -104,12 +101,12 @@ def main() -> None:
     print(f"active_slot={'AB'[active_slot] if active_slot in (0, 1) else '?'}")
     if masks & EXTENDED:
         print(f"pending={bool(masks & PENDING)} confirmed={bool(masks & CONFIRMED)} ready={bool(masks & READY)}")
-    print("TARGET       BUILD_ID    BUILD_TIME            CRC32C     STATUS")
+    print("TARGET       BUILD_ID    DATE VERSION            CRC32C     STATUS")
     for index, (target, (build_id, image_crc)) in enumerate(zip(TARGETS, entries)):
         expected_path = getattr(args, target)
         if not present_mask & (1 << index):
             status = "UNREACHABLE"
-        elif not valid_mask & (1 << index) or build_id == 0:
+        elif not valid_mask & (1 << index) or not valid(build_id):
             status = "INVALID"
         elif expected_path is None:
             status = "INSTALLED"
@@ -117,10 +114,8 @@ def main() -> None:
             expected_build, expected_crc = image_identity(expected_path)
             if build_id == expected_build and image_crc == expected_crc:
                 status = "SAME"
-            elif build_id < expected_build:
-                status = "OLDER"
-            elif build_id > expected_build:
-                status = "NEWER"
+            elif build_id != expected_build:
+                status = "DIFFERENT"
             else:
                 status = "CRC_MISMATCH"
         print(f"{target:12} {build_id:10d}  {build_time(build_id):20}  {image_crc:08X}  {status}")

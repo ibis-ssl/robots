@@ -1,5 +1,20 @@
 # MCUファームウェア更新
 
+## FWバージョンの更新
+
+1. アプリFWの変更を確定する単位で、対象基板直下の `VERSION` を1増やしてから配布用にビルドする。ファイルは十進整数1～65535の1行。ビルド自体は番号を変更しない。試行中の再ビルド、同じ成果物の再配布、文書だけの変更では増やさない。上限では折り返さず形式を見直す。
+2. 連番は機種・基板種別ごとに管理する。同じ変更を両機種に入れたら各対象を更新する。Main A/B、同一FWを使う左右BLDCやステア2枚はそれぞれ1つの版を共有する。A/Bの起動世代は機体ごとにブートが管理する。
+3. 変更とVERSIONを同じコミットに含め、作業ログに対象・日付・版・CRC32C・試験結果を記録する。履歴は例として `git log -p -- atlas/main/VERSION` で追える。日付と版が同じ再ビルドでもCRCが変わり得るため、A/Bは同時に作った組を保管し、復旧には元の成果物を使う。
+
+| 機種 | 版の管理ファイル |
+| --- | --- |
+| Orion | [Main](../orion/main/VERSION)・[BLDC](../orion/bldc/VERSION)・[Sub](../orion/sub/VERSION)・[Power](../orion/power/VERSION) |
+| Atlas | [Main](../atlas/main/VERSION)・[Steer](../atlas/steer/VERSION)・[Sub](../atlas/sub/VERSION)・[Power](../atlas/power/VERSION) |
+
+[共通仕様](../specs/common/firmware_update.md#アプリのビルド識別子)に従い、[共通の生成処理](../cm4/firmware/fw_identity.py)で日本時間のビルド日と連番を32ビットIDにまとめる。各基板をrobotsのディレクトリ構成でビルドする。旧Unix秒の画面表示は日付と `legacy`（OLEDでは版欄が `--`）。ID全体が0なら版不明。新形式の版0は無効。イメージごとの更新用CRC32Cを照合し、番号の大小だけでは更新しない。
+
+OrionはCM4の `fw_version_reader.py` と `mcu_update.py`、AtlasはPC経由のA7Z照会と[MainのOLED](../atlas/main/doc/design/local_modes_oled.md)で確認する。CM4のツールを手動配備するときは `cm4/firmware/fw_identity.py` も同じ場所に置く。AtlasのPC更新ツールは自動転送する。
+
 ## Cubie A7Zから全基板をSPIで更新する
 
 PCからSSHでA7Zの0番機（192.168.20.100）に接続し、Main、Sub、ステアID 0、ID 1、電源の順でアプリを更新する。Main自身はJ15のSPI、SubとステアID 0はMainのCAN1、ステアID 1と電源はCAN2を使う。[保守転送](../specs/common/atlas_spi.md)と[停止・復旧条件](../specs/common/atlas_firmware_update.md)を参照する。
@@ -27,7 +42,7 @@ uv run --frozen --extra fleet python -m host.apps.atlas_update --machine-no 0 al
 | 引数 | 既定のリポジトリ | 使用する成果物 |
 |---|---|---|
 | `--main-repo` | `atlas/main` | `build/slot0/app.bin` と `build/slot1/app.bin` |
-| `--sub-repo` | `atlas/sub` | `build/can/<ビルドID>/AtlasSubBoard.asb` の最新。ファイル指定は `--package` |
+| `--sub-repo` | `atlas/sub` | `build/can/<生成時刻ns>/AtlasSubBoard.asb` の最新。ファイル指定は `--package` |
 | `--steer-repo` | `atlas/steer` | `build/Release/G474_SWCLDvier.bin` |
 | `--power-repo` | `atlas/power` | `Debug/F303_boost_app.bin`。Windowsのmake.exeは `C:/ST` 以下のCubeIDEから検索し、`--make` で指定できる |
 

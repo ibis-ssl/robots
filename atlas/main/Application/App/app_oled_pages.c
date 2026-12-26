@@ -1,5 +1,8 @@
 /* SH1106の8行×21桁を使う。上位制御だけ画面を送り、試験操作とは兼用しない。 */
 #include "App/app_oled_pages.h"
+#ifdef ATLAS_SLOT
+#include "boot_image.h"
+#endif
 #include "App/app_yaw.h"
 #include "App/app_sbc_spi.h"
 #include "App/app_sub_update.h"
@@ -56,6 +59,7 @@ typedef enum {
     IMU,
     INPUTS,
     FW,
+    FW_CRC,
     RPC,
     ORION,
     PAGE_COUNT
@@ -72,9 +76,8 @@ static user_switch_t key;
 static bool neutral;
 static uint32_t key_at, mode_at, fw_poll_at;
 static struct {
-    uint32_t crc, requested_at, received_at;
-    uint16_t reply_id;
-    bool pending, seen, valid;
+    uint32_t build, crc, requested_at, received_at;
+    bool pending, seen;
 } steer_version[2];
 static struct {
     uint32_t build, crc, requested_at, received_at;
@@ -126,20 +129,15 @@ bool app_oled_pages_accept(board_can_bus_t bus, const board_can_frame_t *frame)
         memcpy(&sub_version.crc, frame->data + 4, 4);
         return true;
     }
-    if (!steer_version[bus].pending || frame->id != steer_version[bus].reply_id || frame->length != 8U ||
-        frame->data[0] != 4U || frame->received_ms - steer_version[bus].requested_at >= FW_REPLY_MS) {
+    if (!steer_version[bus].pending || frame->id != 0x680U + bus || frame->length != 8U ||
+        frame->received_ms - steer_version[bus].requested_at >= FW_REPLY_MS || app_steer_update_locked()) {
         return false;
     }
     steer_version[bus].pending = false;
     steer_version[bus].seen = true;
     steer_version[bus].received_at = frame->received_ms;
-    steer_version[bus].valid = frame->data[1] == 0U;
-    if (steer_version[bus].valid) {
-        const uint8_t *p = frame->data + 4;
-        steer_version[bus].crc =
-            (uint32_t)p[0] | (uint32_t)p[1] << 8U | (uint32_t)p[2] << 16U | (uint32_t)p[3] << 24U;
-        steer_version[bus].valid = true;
-    }
+    memcpy(&steer_version[bus].build, frame->data, 4);
+    memcpy(&steer_version[bus].crc, frame->data + 4, 4);
     return true;
 }
 
@@ -153,14 +151,15 @@ static void poll_fw(uint32_t now)
         fw_poll_at = now - FW_REFRESH_MS;
         return;
     }
-    if (mode != raw_mode || mode > 2U || page != FW) {
+    if (mode != raw_mode || mode > 2U || (page != FW && page != FW_CRC)) {
         sub_version.pending = false;
         return;
     }
     if (now - fw_poll_at < FW_REFRESH_MS) {
-        // Stagger the read-only query after the steering requests. Never enter update mode.
+        /* 同じ0x611を使うステアと送信時刻をずらす。 */
         if (sub_version.attempts && now - sub_version.requested_at >= FW_REPLY_MS) {
             static const uint8_t query[8] = {4};
+            if (sub_version.attempts == 3) (void)app_power_version_request();
             --sub_version.attempts;
             sub_version.requested_at = now;
             sub_version.pending = board_can_send_immediate(BOARD_CAN_1, 0x611U, query, 8);
@@ -172,19 +171,13 @@ static void poll_fw(uint32_t now)
     sub_version.pending = false;
     sub_version.requested_at = now - FW_REPLY_MS + 20U;
     for (unsigned int bus = 0; bus < BOARD_CAN_COUNT; ++bus) {
-        uint8_t offset;
-        if (!app_board_reset_steer_offset((board_can_bus_t)bus, &offset)) {
-            continue;
-        }
-        /* 既存更新プロトコルのアプリCRC読取りだけを使う。 */
-        const uint8_t crc_request[8] = {4};
-        if (board_can_send_immediate((board_can_bus_t)bus, 0x600U + offset, crc_request, 8)) {
+        /* J15と同じ版照会の第0ページでビルドIDと更新用CRC32Cを取得する。 */
+        const uint8_t query[8] = {32U + bus};
+        if (board_can_send_immediate((board_can_bus_t)bus, 0x611U, query, 8)) {
             steer_version[bus].requested_at = now;
-            steer_version[bus].reply_id = (uint16_t)(0x602U + offset);
             steer_version[bus].pending = true;
         }
     }
-    (void)app_power_version_request();
 }
 
 static void select_page(page_t next, uint32_t now)
@@ -192,7 +185,7 @@ static void select_page(page_t next, uint32_t now)
     page = next;
     selection = 0;
     center_held = center_pending = false;
-    if (page == FW) {
+    if (page == FW || page == FW_CRC) {
         fw_poll_at = now - FW_REFRESH_MS;
     }
 }
@@ -611,6 +604,35 @@ static void wheel_page(uint32_t now, const motor_debug_status_t *motor)
     }
 }
 
+/* 新形式は2020年起点の日数。旧Unix秒も日本時間の日付で表示する。 */
+static void fw_row(unsigned line, const char *name, uint32_t id, uint32_t crc, bool seen, bool stale)
+{
+    bool packed = (id >> 31) != 0;
+    unsigned version = id & 0xffffU;
+    if (!seen || stale || !id || (packed && !version)) {
+        row(line, "%s %s", name, !seen ? "--" : stale ? "STALE" : "N/A");
+        return;
+    }
+    if (page == FW_CRC) {
+        row(line, "%-4s %08lX", name, (unsigned long)crc);
+        return;
+    }
+    unsigned days = packed ? (id >> 16) & 0x7fffU : (id + 9U * 3600U) / 86400U;
+    unsigned year = packed ? 2020U : 1970U;
+    unsigned month = 1;
+    static const uint8_t lengths[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+    for (;;) {
+        bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+        unsigned n = lengths[month-1] + (month == 2 && leap);
+        if (days < n) break;
+        days -= n;
+        if (++month == 13) { month = 1; ++year; }
+    }
+    unsigned date = year % 100 * 10000 + month * 100 + days + 1;
+    if (packed) row(line, "%-4s %06u %05u", name, date, version);
+    else row(line, "%-4s %06u --", name, date);
+}
+
 static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board_status_t *p,
                         const motor_debug_status_t *motor, app_power_test_status_t test)
 {
@@ -618,7 +640,7 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
         "HOME",       "FAULT",    "CAN1 AGE MS", "CAN1 STATS",  "CAN2 AGE MS", "CAN2 STATS",   "AUX AGE MS",
         "RX DETAIL",  "C610 RX",  "C610 CTRL",   "C610 TIME",   "STEER RX",    "STEER REF",    "STEER CAL",
         "LIMIT MRAD", "POWER RX", "POWER FLAGS", "BUS VOLTAGE", "MOUSE",     "MOUSE ODOM",  "ATLAS SUB",  "COMMAND LINK",   "COMMAND",
-        "VISION",     "SYSTEM",   "IMU",         "INPUTS",      "FW INFO",     "RPC / UPDATE", "ORION RX"};
+        "VISION",     "SYSTEM",   "IMU",         "INPUTS",      "FW INFO", "FW CRC32C",     "RPC / UPDATE", "ORION RX"};
     row(0, "%u.%u %s", group + 1, page - first[group] + 1, titles[page]);
     upper_input_t upper = app_upper_input_read(now);
     const char *source = upper.source == UPPER_RTT ? "RTT" : upper.source == UPPER_CM4 ? "SPI" : "NONE";
@@ -994,36 +1016,27 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
         row(7, "ADC ERR %lu", (unsigned long)board_user_adc_error_count());
         break;
     }
-    case FW: {
-        uint32_t build, crc;
-        row(1, "%s %s", __DATE__, __TIME__);
+    case FW:
+    case FW_CRC: {
+        row(1, "%s", page == FW ? "     DATE   VER" : "     CRC32C");
+#ifdef ATLAS_SLOT
+        const boot_image_metadata_t *m = (const void *)(ATLAS_SLOT ? BOOT_METADATA_SLOT_B_BASE : BOOT_METADATA_SLOT_A_BASE);
+        fw_row(2, "MAIN", ATLAS_BUILD, m->image_crc32c, true, false);
+        if (page == FW_CRC) {
+            row(7, "SLOT %c GEN %lu", 'A' + ATLAS_SLOT, (unsigned long)m->generation);
+        }
+#else
+        row(2, "MAIN --");
+#endif
         for (unsigned i = 0; i < 2; ++i) {
-            if (!steer_version[i].seen) {
-                row(2 + i, "S%u CRC --", i);
-            } else if (now - steer_version[i].received_at > FW_REFRESH_MS + FW_REPLY_MS) {
-                row(2 + i, "S%u CRC STALE", i);
-            } else if (!steer_version[i].valid) {
-                row(2 + i, "S%u CRC N/A", i);
-            } else {
-                row(2 + i, "S%u CRC %08lX", i, (unsigned long)steer_version[i].crc);
-            }
+            fw_row(3+i, i ? "S1" : "S0", steer_version[i].build, steer_version[i].crc,
+                   steer_version[i].seen, now - steer_version[i].received_at > FW_REFRESH_MS + FW_REPLY_MS);
         }
-        if (app_power_version_read(&build, &crc)) {
-            row(4, "PWR ID  %08lX", (unsigned long)build);
-            row(5, "PWR CRC %08lX", (unsigned long)crc);
-        } else {
-            row(4, "PWR --");
-        }
-        if (!sub_version.seen) {
-            row(6, "SUB --");
-        } else if (now - sub_version.received_at > FW_REFRESH_MS + FW_REPLY_MS) {
-            row(6, "SUB STALE");
-        } else if (!sub_version.build) {
-            row(6, "SUB N/A");
-        } else {
-            row(6, "SUB ID  %lu", (unsigned long)sub_version.build);
-            row(7, "SUB CRC %08lX", (unsigned long)sub_version.crc);
-        }
+        uint32_t build, crc;
+        bool seen = app_power_version_read(&build, &crc);
+        fw_row(5, "PWR", build, crc, seen, false);
+        fw_row(6, "SUB", sub_version.build, sub_version.crc, sub_version.seen,
+               now - sub_version.received_at > FW_REFRESH_MS + FW_REPLY_MS);
         break;
     }
     case RPC: {

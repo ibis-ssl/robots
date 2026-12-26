@@ -1295,7 +1295,7 @@ static void test_oled_groups(void)
         {"6.1 ATLAS SUB"},
         {"7.1 COMMAND LINK","7.2 COMMAND","7.3 VISION"},
         {"8.1 SYSTEM","8.2 IMU","8.3 INPUTS"},
-        {"9.1 FW INFO","9.2 RPC / UPDATE","9.3 ORION RX"}
+        {"9.1 FW INFO","9.2 FW CRC32C","9.3 RPC / UPDATE","9.4 ORION RX"}
     };
     mock_oled_enable();
     assert(app_init());
@@ -1387,14 +1387,15 @@ static void test_oled_groups(void)
                 board_can_frame_t f = {.id=0x664,.length=8,.received_ms=mock_tick};
                 memcpy(f.data,"ASB1APP1",8);
                 assert(!app_oled_pages_accept(BOARD_CAN_1,&f));
-                memcpy(f.data,(uint8_t[8]){0x15,0xcd,0x5b,7,0x97,0x9e,0x3b,0x6d},8);
+                memcpy(f.data,(uint8_t[8]){1,0,59,0x80,0x97,0x9e,0x3b,0x6d},8);
                 assert(!app_oled_pages_accept(BOARD_CAN_2,&f));
                 assert(app_oled_pages_accept(BOARD_CAN_1,&f));
                 assert(!app_oled_pages_accept(BOARD_CAN_1,&f));
                 motor_ticks(180,4095,true,3);
-                assert_oled_row(6,"SUB ID  123456789");
-                motor_ticks(180,4095,true,3);
-                assert_oled_row(7,"SUB CRC 6D3B9E97");
+                assert_oled_row(6,"SUB  200229 00001");
+                oled_key(300);
+                assert_oled_row(6,"SUB  6D3B9E97");
+                oled_key(2500);
                 motor_ticks(5600,4095,true,3);
                 assert_oled_row(6,"SUB STALE");
                 f.received_ms=mock_tick;
@@ -1525,21 +1526,27 @@ static void test_upper_oled(void)
     assert(app_upper_input_read(mock_tick).speed_mm_s == 5000);
 
     motor_ticks(40, 3500, true, 3); /* 概要から左へ、FWページへ直接移動 */
-    assert(latest_tx(0, 0x610U)->data[0] == 4U && latest_tx(1, 0x600U)->data[0] == 4U);
+    assert(latest_tx(0, 0x611U)->data[0] == 32U);
+    assert(latest_tx(1, 0x611U)->data[0] == 33U);
+    motor_ticks(25, 4095, true, 3);
     assert(latest_tx(1, 0x611U)->data[0] == 100U);
-    const uint8_t steer0[] = {4,0,0,0,0x78,0x56,0x34,0x12};
+    const uint8_t steer0[] = {49,0,1,0x80,0x78,0x56,0x34,0x12};
     const uint8_t steer1[] = {4,0,0,0,0x12,0x34,0x56,0x78};
     const uint8_t power[] = {0x10,0,0,0,0xF0,0,0,0};
-    inject(0, 0x612U, steer0);
-    inject(1, 0x602U, steer1);
+    inject(0, 0x680U, steer0);
+    inject(1, 0x681U, steer1);
     inject(1, 0x6C4U, power);
     HAL_FDCAN_RxFifo0Callback(&hfdcan1, 0);
     HAL_FDCAN_RxFifo0Callback(&hfdcan2, 0);
     rx_position[0] = rx_position[1] = 0;
     motor_ticks(190, 4095, true, 3);
-    assert_oled_row(4, "PWR ID  00000010");
+    assert_oled_row(5, "PWR  700101 --");
     motor_ticks(190, 4095, true, 3);
-    assert_oled_row(2, "S0 CRC 12345678");
+    assert_oled_row(3, "S0   200102 00049");
+    oled_key(300);
+    assert_oled_row(3, "S0   12345678");
+    motor_ticks(190, 4095, true, 3);
+    assert_oled_row(4, "S1   78563412");
 
     mock_gpio_low = 8U;
     mock_initial_angle = 123;
@@ -3223,7 +3230,7 @@ int main(int argc, char **argv)
     if (argc>1 && strcmp(argv[1],"power")==0) { test_power_supply(); puts("PASS: power keepalive, HV standby and shutdown"); return 0; }
     if (argc>1 && strcmp(argv[1],"pad-ball")==0) { test_pad_ball(argc>2); puts("PASS: pad ball"); return 0; }
     if (argc>1 && strcmp(argv[1],"power-bench")==0) { test_power_bench(); puts("PASS: power limits, mouse and kicker mode interlock"); return 0; }
-    if (argc>1 && strcmp(argv[1],"oled-groups")==0) { test_oled_groups(); puts("PASS: OLED 30 pages"); return 0; }
+    if (argc>1 && strcmp(argv[1],"oled-groups")==0) { test_oled_groups(); puts("PASS: OLED 31 pages"); return 0; }
     if (argc>1 && strcmp(argv[1],"upper-oled")==0) { test_upper_oled(); puts("PASS: SW7, RTT priority, firmware IDs and OLED pages"); return 0; }
     if (argc>1 && strcmp(argv[1],"link-diag")==0) { test_link_diagnostics(); puts("PASS: J15 link diagnostics"); return 0; }
     if (argc>1 && strcmp(argv[1],"disconnect")==0) { test_disconnect(false); puts("PASS: J15 reset"); return 0; }

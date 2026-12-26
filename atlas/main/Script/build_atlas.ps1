@@ -10,7 +10,8 @@ function Invoke-AtlasBuild {
 $files = (Get-ChildItem Bootloader/Src/*.c).FullName
 Invoke-AtlasBuild arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard -std=gnu11 -DSTM32G474xx -O2 -g3 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -IBootloader/Inc -IDrivers/CMSIS/Device/ST/STM32G4xx/Include -IDrivers/CMSIS/Include "-TBootloader/STM32G474RETX_BOOT.ld" -nostartfiles --specs=nano.specs --specs=nosys.specs "-Wl,-Map=build/atlas-boot.map,--gc-sections" startup_stm32g474xx.s @files -o build/atlas-boot.elf
 Invoke-AtlasBuild arm-none-eabi-objcopy -O binary build/atlas-boot.elf build/atlas-boot.bin
-$buildId = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+$buildId = python ../../cm4/firmware/fw_identity.py .
+if ($LASTEXITCODE) { throw "Invalid Main VERSION" }
 foreach ($slot in 0,1) {
     $d = "build/slot$slot"
     Invoke-AtlasBuild cmake --preset Release -B $d "-DATLAS_SLOT=$slot" "-DATLAS_BUILD_ID=$buildId"

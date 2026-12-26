@@ -82,7 +82,7 @@ GUIはFW書込にST-Linkを譲り、完了後は診断だけを復帰する。�
 ## 通信とログ
 
 標準の更新入口は上記ST-Link方式。CAN更新はV4用`Script/can_fw_update.py`を使い、対象を対応する更新モードへ移してhardware/V3/TARGETを確認する。通常CAN無効・監視状態のままで更新要求を受け付けるとは扱わない。アダプターの競合、CANRushの接続・初期化と混在バス条件を確認してから使用する。
-OFW対応ブートを導入する場合は基板ごとにST-Linkで `Script/initial_flash.ps1 -Configuration Release` を実行する。ブートの+0x20Cに `OFW2` があると、アプリの版照会で能力bit 0が返る。未対応のブートでも新版アプリはV4方式で更新できる。アプリの+0x400に `FWVR` とリンク時のUnix秒を記録する。CRC32Cは起動時に一度だけアプリ全体から計算される。ブート更新後は設定の一致、起動、版照会、CAN更新後のCRCを確認する。
+OFW対応ブートを導入する場合は基板ごとにST-Linkで `Script/initial_flash.ps1 -Configuration Release` を実行する。ブートの+0x20Cに `OFW2` があると、アプリの版照会で能力bit 0が返る。未対応のブートでも新版アプリはV4方式で更新できる。アプリの+0x400に `FWVR` と[リンク時の日付と版](../../../../doc/firmware_update.md#fwバージョンの更新)を記録する。CRC32Cは起動時に一度だけアプリ全体から計算される。ブート更新後は設定の一致、起動、版照会、CAN更新後のCRCを確認する。
 
 詳細は[通信](../can_protocol.md)。旧1ステア更新文書のnode・形式を現行契約として採用しない。
 

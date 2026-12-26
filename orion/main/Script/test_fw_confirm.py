@@ -42,12 +42,12 @@ static void collect(unsigned mask)
   fw_version_start();
   assert(!fw_confirm_allowed);
   FDCAN_HandleTypeDef bus1 = {1}, bus2 = {2};
-  uint8_t data[8] = {1};
+  uint8_t data[8] = {1, 0, 1, 0x80};
   assert(!fw_version_can_rx(&bus1, 0x671, data));
   if (mask & 1) fw_version_can_rx(&bus1, 0x664, data);
   if (mask & 2) fw_version_can_rx(&bus1, 0x670, data);
   if (mask & 4) fw_version_can_rx(&bus2, 0x671, data);
-  data[0] = (mask & 8) != 0;
+  if (!(mask & 8)) memset(data, 0, sizeof(data));
   fw_version_can_rx(&bus2, 0x6c4, data);
   now_ms += 250;
   fw_version_process();
@@ -65,7 +65,7 @@ int main(void)
               MAP_ANONYMOUS|MAP_PRIVATE|MAP_FIXED_NOREPLACE, -1, 0) == base);
   SCB->VTOR = BOOT_SLOT_B_BASE;
   fw_version_t *v = (void *)(BOOT_SLOT_B_BASE + 0x400);
-  *v = (fw_version_t){FW_VERSION_MAGIC, 5};
+  *v = (fw_version_t){FW_VERSION_MAGIC, 0x80010002U};
   boot_image_metadata_t *m = (void *)BOOT_METADATA_SLOT_B_BASE;
   *m = (boot_image_metadata_t){BOOT_IMAGE_METADATA_MAGIC, 1, sizeof(*m), 1,
       BOOT_IMAGE_STATE_PENDING, 1, BOOT_SLOT_B_BASE, 4096, 0x12345678, 0};
@@ -83,6 +83,8 @@ int main(void)
   now_ms = UINT32_MAX - 500;
   collect(15);
   assert(fw_confirm_allowed && sent[5] == 1 && sent[6] == 0xfe && sent[7] == 0xbc);
+  assert(fw_version_response.entry[1].build_id == 0x80010002U);
+  for (int i = 2; i < 6; ++i) assert(fw_version_response.entry[i].build_id == 0x80010001U);
   assert(fw_version_response.entry[1].image_crc32c == 0x12345678);
   now_ms += 1999;
   fw_version_process();

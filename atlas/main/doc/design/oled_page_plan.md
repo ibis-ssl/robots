@@ -19,7 +19,7 @@
 
 ## ページ一覧
 
-9分類・30ページ。分類5はPower、6はSub、7はCommand。
+9分類・31ページ。分類5はPower、6はSub、7はCommand。
 
 | 番号 | 画面 | 主に表示する情報 |
 | --- | --- | --- |
@@ -48,9 +48,10 @@
 | 8.1 | SYSTEM | Main制御周期の超過・最大実行時間・遅延、OLED・IMU・ADC異常数 |
 | 8.2 | IMU | 加速度・角速度、温度、Z軸の校正・バイアス・補正結果 |
 | 8.3 | INPUTS | SW7、各スイッチ、U_BTNのADC値と押下状態 |
-| 9.1 | FW INFO | Mainビルド日時、ステアCRC、Power・SubのビルドIDとCRC |
-| 9.2 | RPC / UPDATE | 起動照合、ステア・Powerの更新進捗、CRC、失敗段階 |
-| 9.3 | ORION RX | Orion互換解析で受理した受信値 |
+| 9.1 | FW INFO | Main・S0・S1・Power・Subのビルド日と版 |
+| 9.2 | FW CRC32C | 各基板の更新用CRC32C、Mainのスロットと起動世代 |
+| 9.3 | RPC / UPDATE | 起動照合、ステア・Powerの更新進捗、CRC、失敗段階 |
+| 9.4 | ORION RX | Orion互換解析で受理した受信値 |
 
 ## 重複表示と例外
 

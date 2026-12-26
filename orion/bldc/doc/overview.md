@@ -405,7 +405,7 @@ OTA node IDはFlashの`board_id` 0/1に対して16/17である。アプリがCAN
 
 ## 開発用FW識別
 
-- アプリ先頭`0x08004000`から`+0x400`へ`FWVR` magicとUnix秒build IDを配置する。
+- アプリ先頭`0x08004000`から`+0x400`へ`FWVR` magicと[日付・版のビルドID](../../../doc/firmware_update.md#fwバージョンの更新)を配置する。
 - CAN ID `0x611`でFlash設定由来のnode 16/17を指定すると、`0x660 + node`でbuild IDとimage CRC32Cを返す。通常アプリとbootloaderの双方が応答する。
 - アプリ／bootloaderビルド時は`Script/Logs/Build/`へGit hashとdirty状態をJSON保存する。
 

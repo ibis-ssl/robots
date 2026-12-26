@@ -134,10 +134,15 @@ if(DEFINED ATLAS_SLOT)
     else()
         message(FATAL_ERROR "ATLAS_SLOT must be 0 or 1")
     endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" "${CMAKE_CURRENT_SOURCE_DIR}/../../cm4/firmware/fw_identity.py")
     if(DEFINED ATLAS_BUILD_ID)
         set(atlas_build "${ATLAS_BUILD_ID}")
+        unset(ATLAS_BUILD_ID CACHE)
     else()
-        string(TIMESTAMP atlas_build "%s" UTC)
+        execute_process(COMMAND python "${CMAKE_CURRENT_SOURCE_DIR}/../../cm4/firmware/fw_identity.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}" OUTPUT_VARIABLE atlas_build OUTPUT_STRIP_TRAILING_WHITESPACE
+            COMMAND_ERROR_IS_FATAL ANY)
     endif()
     target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE ATLAS_SLOT=${ATLAS_SLOT} ATLAS_BUILD=${atlas_build}U)
     target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE Bootloader/Inc)

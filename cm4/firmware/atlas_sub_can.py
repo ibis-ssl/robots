@@ -2,6 +2,11 @@
 import argparse, secrets, struct, time
 from pathlib import Path
 
+if __package__:
+    from .fw_identity import describe, valid
+else:
+    from fw_identity import describe, valid
+
 
 def crc32c(data):
     crc = 0xFFFFFFFF
@@ -25,7 +30,7 @@ def validate(pkg):
     if (
         magic != b"FWVR"
         or model != b"ASB1"
-        or not build
+        or not valid(build)
         or base != 0x08002000
         or sp != 0x20008000
         or not pc & 1
@@ -148,14 +153,14 @@ def run(port, package=None, *, plan=False, skip_equal=False):
             mode = bus.query()
             old, checksum = bus.query(version=True)
             print(
-                f"{mode.decode()} build={old} CRC32C={checksum:08X} seen={sorted(map(hex, seen))}",
+                f"{mode.decode()} build={old} CRC32C={checksum:08X} {describe(old)} seen={sorted(map(hex, seen))}",
                 flush=True,
             )
             if not package:
                 return
             same = mode == APP and (old, checksum) == (build, crc)
             print(
-                f"Target build={build} CRC32C={crc:08X}",
+                f"Target build={build} CRC32C={crc:08X} {describe(build)}",
                 "current" if same else "update required",
             )
             if plan or (same and skip_equal):
@@ -170,7 +175,7 @@ def run(port, package=None, *, plan=False, skip_equal=False):
             bus.query(expected=APP)
             if bus.query(version=True) != (build, crc):
                 raise RuntimeError("Running version mismatch")
-            print(f"Verified ASB1APP1 build={build} CRC32C={crc:08X}")
+            print(f"Verified ASB1APP1 build={build} CRC32C={crc:08X} {describe(build)}")
         finally:
             stream.write(b"C\r")
             stream.flush()

@@ -1,10 +1,14 @@
 # Build both Atlas G431 images, the SWD factory binary and the CAN package.
 import argparse, json, struct, time, subprocess as sp
 from pathlib import Path
-from can_update import crc32c, validate
+import sys
 
 root = Path(__file__).resolve().parents[1]
-stamp = int(time.time())
+sys.path.insert(0, str(root.parents[1] / "cm4/firmware"))
+import fw_identity
+from can_update import crc32c, validate
+
+stamp = fw_identity.build_id(root)
 parser = argparse.ArgumentParser()
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--ir-step", action="store_true", help="IR発光停止による応答試験（静止専用）")
@@ -21,7 +25,7 @@ if args.ir_step:
     variant = "ir-step"
 if args.ir_dark:
     variant = "ir-dark"
-dest = root / "build" / variant / str(stamp)
+dest = root / "build" / variant / str(time.time_ns())
 dest.mkdir(parents=True)
 print(dest, flush=True)
 hal = root / "Drivers/STM32G4xx_HAL_Driver"

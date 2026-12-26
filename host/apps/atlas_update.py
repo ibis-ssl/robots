@@ -20,7 +20,7 @@ from host.lib.main_network import neutral_command
 ROOT = Path(__file__).resolve().parents[2]
 FIRMWARE = ROOT / "cm4/firmware"
 MODULES = ("atlas_spi_update", "atlas_sub_spi", "atlas_sub_can", "atlas_updater",
-           "main_ab_updater", "fw_version_reader", "mcu_update", "sub_can_updater_v2")
+           "main_ab_updater", "fw_version_reader", "fw_identity", "mcu_update", "sub_can_updater_v2")
 TARGETS = {"main": ("main_a", "main_b"), "sub": ("sub",), "steer": ("steer0", "steer1"),
            "power": ("power",), "steer0": ("steer0",), "steer1": ("steer1",)}
 TARGETS["all"] = (*TARGETS["main"], "sub", *TARGETS["steer"], "power")

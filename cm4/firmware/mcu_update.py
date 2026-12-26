@@ -53,7 +53,7 @@ def identify(machine, name, image):
             if image[0x408:0x40c] != b"BID1" or len(image) < 0x410:
                 raise ValueError("Atlas MainにBID1がありません")
             build, = struct.unpack_from("<I", image, 0x40c)
-            if not build:
+            if not vr.valid(build):
                 raise ValueError("Atlas Mainのbuild ID不正")
             return Version(build, ab.crc32c(image), len(image))
         ab.validate_image(image, slot)
@@ -74,7 +74,7 @@ def atlas_info(link):
     for name in (*SLOTS, *ATLAS):
         slot = SLOTS.index(name) if name in SLOTS else 0
         r = at.read_version(link, ATLAS.get(name, at.MAIN), slot)
-        valid = (r.state == at.DONE and not r.error and (r.build or name in SLOTS)
+        valid = (r.state == at.DONE and not r.error and (vr.valid(r.build) or (not r.build and name in SLOTS))
                  and (r.size or name == "power"))
         versions[name] = Version(r.build, r.crc, r.size, r.step == 1) if valid else None
     inv = Inventory(current.step, versions, current.state == 4, current.error == 1)
@@ -89,7 +89,7 @@ def orion_info(port):
     versions = {}
     for i, (name, entry) in enumerate(zip(vr.TARGETS, entries)):
         valid = masks & (0x100 << i) or (i == active and masks & vr.PENDING)
-        versions[name] = Version(*entry) if entry[0] and masks & (1 << i) and valid else None
+        versions[name] = Version(*entry) if vr.valid(entry[0]) and masks & (1 << i) and valid else None
     extended = bool(masks & vr.EXTENDED)
     return Inventory(active, versions, bool(masks & vr.CONFIRMED) if extended else
                      active in (0, 1) and versions[SLOTS[active]] is not None,
@@ -121,7 +121,7 @@ def execute(machine, read, write, images, expected, apply):
     inv = read()
     print(f"active={inv.running} confirmed={inv.confirmed} ready={inv.ready}")
     for name, v in inv.versions.items():
-        value = f"build={v.build} crc32c={v.crc:08x}" if v else "UNKNOWN"
+        value = f"build={v.build} crc32c={v.crc:08X} {vr.build_time(v.build)}" if v else "UNKNOWN"
         if v and v.size:
             value += f" size={v.size}"
         if v and name.startswith("steer"):

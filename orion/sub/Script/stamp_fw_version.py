@@ -11,7 +11,11 @@ import pathlib
 import struct
 import subprocess
 import tempfile
+import sys
 import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "cm4/firmware"))
+import fw_identity
 
 MAGIC = 0x52565746
 
@@ -35,7 +39,9 @@ def main() -> None:
 
     if not args.log_only and (args.elf is None or args.objcopy is None):
         parser.error("elf and --objcopy are required unless --log-only is used")
-    build_id = args.build_id if args.build_id is not None else int(time.time())
+    build_id = args.build_id
+    if build_id is None:
+        build_id = int(time.time()) if args.log_only else fw_identity.build_id(args.repo)
     if not 1 <= build_id <= 0xFFFFFFFF:
         raise ValueError("build ID is outside uint32 range")
 

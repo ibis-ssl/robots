@@ -89,7 +89,7 @@ bxCANの自動復帰後、Bus-Offの解除、全送信メールボックスの�
 
 ## 開発用FW識別
 
-- アプリ先頭`0x08004000`から`+0x400`へ`FWVR` magicとUnix秒build IDを配置する。
+- アプリ先頭`0x08004000`から`+0x400`へ`FWVR` magicと[日付・版のビルドID](../../../doc/firmware_update.md#fwバージョンの更新)を配置する。
 - CAN ID `0x611`でnode 100を指定すると、`0x6C4`でbuild IDとmetadataのimage CRC32Cを返す。通常アプリとbootloaderの双方に実装した。
 - アプリ／bootloaderビルド時は`Script/Logs/Build/`へGit hashとdirty状態をJSON保存する。
 

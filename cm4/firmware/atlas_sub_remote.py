@@ -21,7 +21,7 @@ def execute(client, password, action, package):
     work = "/home/radxa/sub-" + secrets.token_hex(8)
     with client.open_sftp() as ftp:
         ftp.mkdir(work, mode=0o700)
-        for name in ("atlas_sub_spi.py", "atlas_sub_can.py"):
+        for name in ("atlas_sub_spi.py", "atlas_sub_can.py", "fw_identity.py"):
             ftp.put(str(Path(__file__).with_name(name)), work + "/" + name)
         if package is not None:
             with ftp.file(work + "/image.asb", "wb") as dest:
@@ -56,7 +56,7 @@ runuser -u radxa -- /usr/bin/python3 -Bu atlas_sub_spi.py {arg}
         raise RuntimeError("Sub update job failed: check atlas-sub-update journal")
     with client.open_sftp() as ftp:
         for name in ftp.listdir(work):
-            if name in ("atlas_sub_spi.py", "atlas_sub_can.py", "image.asb"):
+            if name in ("atlas_sub_spi.py", "atlas_sub_can.py", "fw_identity.py", "image.asb"):
                 ftp.remove(work + "/" + name)
         if not ftp.listdir(work):
             ftp.rmdir(work)
