@@ -1,6 +1,7 @@
 """色相境界とデバッグ配信の画像・座標の一致を実機なしで確認する。"""
 import io
 import struct
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -12,6 +13,29 @@ from host.lib import cm4_camera_client as client
 
 
 class CameraTests(unittest.TestCase):
+    def test_mode_permissions(self):
+        api = server.app.test_client()
+        self.assertFalse(api.get("/params").json["mode_switch"])
+        self.assertEqual(api.post("/mode", json={"mode": "wide"}).status_code, 403)
+        with patch.object(server, "debug_only", True):
+            self.assertTrue(api.get("/params").json["mode_switch"])
+            self.assertEqual(api.post("/mode", json={"mode": "x"}).status_code, 400)
+            with server.switch_lock:
+                self.assertEqual(api.post("/mode", json={"mode": "fast"}).status_code, 409)
+
+    @patch.object(server, "debug_only", True)
+    def test_switch_mode(self):
+        api = server.app.test_client()
+        requested = threading.Event()
+        with patch.object(server, "requested_wide", requested):
+            for mode, shape in (("wide", (540, 960)), ("fast", (240, 320))):
+                with patch.object(server, "debug_pair", (np.zeros(shape),)):
+                    self.assertEqual(api.post("/mode", json={"mode": mode}).status_code, 200)
+                    self.assertEqual(requested.is_set(), mode == "wide")
+            with patch.object(server.frame_ready, "wait_for", return_value=False):
+                self.assertEqual(api.post("/mode", json={"mode": "wide"}).status_code, 504)
+                self.assertFalse(requested.is_set())
+
     def test_wide_decode(self):
         image = np.zeros((1080, 1920, 3), dtype=np.uint8)
         image[:, :240, 2] = 255

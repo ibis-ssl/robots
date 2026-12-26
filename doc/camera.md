@@ -54,7 +54,9 @@ sudo systemd-run --unit=orion-camera-debug --uid=ibis \
   --hsv-config /home/ibis/robots/cm4/runtime/cam_server_v3_hsv.json
 ```
 
-PCで `uv run cam-viewer --machine-no 7` を実行します。ビューアーから機体のカメラサーバーは起動されません。初回のHSV設定取得に失敗した場合、2秒待ってから再試行されます。
+PCで `uv run cam-viewer --machine-no 7` を実行します。上部の「高速」「広角」を押すとカメラが再初期化され、約2～3秒後に受信画像の解像度が表示されます。変更はこのプロセスの終了まで有効です。`--fhd-debug` で起動するたびに広角から始まり、高速に切り替えても制御用UDPと座標multicastは送信されません。通常の制御起動では切り替えボタンは無効です。
+
+ビューアーから機体のカメラサーバーは起動されません。初回のHSV設定取得に失敗した場合、2秒待ってから再試行されます。
 
 通常の制御を開始する前に、SSHで直接起動した場合はCtrl+Cで、systemdで起動した場合は `sudo systemctl stop orion-camera-debug` で配信を止めてください。
 
@@ -71,7 +73,9 @@ PCで `uv run cam-viewer --machine-no 7` を実行します。ビューアーか
 - `GET /frame/mask`
   - HSV マスク画像を JPEG で返します。
 - `GET /params`
-  - 現在の HSV パラメータを JSON で返します。
+  - HSV設定とモード切り替えの可否（`mode_switch`）を返します。
+- `POST /mode`
+  - `{"mode":"fast"}` または `{"mode":"wide"}` を指定します。通常起動時は403、切り替え中は409が返ります。6秒以内に対象解像度の検出処理が終わらなければ元のモードに戻り、504が返ります。
 - `POST /params`
   - `hsv_min` と `hsv_max` を更新します。
   - 更新後、CM4 側の設定ファイルへ保存します。

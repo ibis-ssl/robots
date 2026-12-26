@@ -100,6 +100,13 @@ def fetch_frame(machine_no, image_name, timeout=DEFAULT_TIMEOUT):
     return response.content
 
 
+def set_camera_mode(machine_no, mode):
+    """カメラの再初期化と最初の検出を待つ。"""
+    url = build_connection_config(machine_no)["api_server"] + "/mode"
+    response = requests.post(url, json={"mode": mode}, timeout=(1, 8))
+    response.raise_for_status()
+
+
 def fetch_hsv_params(machine_no, timeout=DEFAULT_TIMEOUT):
     config = build_connection_config(machine_no)
     response = requests.get(f"{config['api_server']}/params", timeout=timeout)

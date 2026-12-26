@@ -39,6 +39,10 @@ last_mask  = None
 frame_lock = threading.Lock()
 frame_ready = threading.Condition(frame_lock)
 debug_pair = None
+# 起動時にUDP送信を無効にしたデバッグ専用プロセスだけが切り替えを受け付ける。
+debug_only = False
+requested_wide = threading.Event()
+switch_lock = threading.Lock()
 OPEN_KERNEL = np.ones((5, 5), np.uint8)
 
 # FPS 計測用
@@ -243,8 +247,22 @@ def open_camera(device, wide):
     return cap
 
 
-def capture_loop(device=0, wide=False):
-    cap = open_camera(device, wide)
+def capture_loop(device=0):
+    while True:
+        wide = requested_wide.is_set()
+        cap = None
+        try:
+            cap = open_camera(device, wide)
+            capture_mode(cap, device, wide)
+        except (cv2.error, RuntimeError) as exc:
+            print(f"カメラ再接続: {exc}", file=sys.stderr, flush=True)
+            time.sleep(0.5)
+        finally:
+            if cap is not None:
+                cap.release()
+
+
+def capture_mode(cap, device, wide):
     if os.getenv("ORION_CAMERA_EXPOSURE"):
         # ストリーム開始直後のUVC内部初期化が終わるまで古い露出の画像を捨てる。
         until = time.monotonic() + 1.2
@@ -255,7 +273,7 @@ def capture_loop(device=0, wide=False):
             configure_uvc(device)
         except (KeyError, ValueError, OSError, subprocess.SubprocessError) as exc:
             print(f"UVC設定エラー: {exc}", file=sys.stderr, flush=True)
-    while True:
+    while requested_wide.is_set() == wide:
         if not cap.grab():
             time.sleep(0.005); continue
         ret, frame = cap.retrieve()
@@ -377,8 +395,35 @@ def get_params():
     with hsv_lock:
         return jsonify({
             "hsv_min": hsv_min.tolist(),
-            "hsv_max": hsv_max.tolist()
+            "hsv_max": hsv_max.tolist(),
+            "mode_switch": debug_only,
         })
+
+@app.post("/mode")
+def switch_mode():
+    if not debug_only:
+        return jsonify(error="control active"), 403
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or data.get("mode") not in ("fast", "wide"):
+        return jsonify(error="expected fast or wide"), 400
+    if not switch_lock.acquire(blocking=False):
+        return jsonify(error="busy"), 409
+    try:
+        wide = data["mode"] == "wide"
+        shape = (540, 960) if wide else (240, 320)
+        previous = requested_wide.is_set()
+        with frame_ready:
+            (requested_wide.set if wide else requested_wide.clear)()
+            if not frame_ready.wait_for(
+                lambda: debug_pair is not None and debug_pair[0].shape[:2] == shape,
+                timeout=6,
+            ):
+                (requested_wide.set if previous else requested_wide.clear)()
+                return jsonify(error="camera timeout"), 504
+        return jsonify(mode=data["mode"])
+    finally:
+        switch_lock.release()
+
 
 @app.route("/params", methods=["POST"])
 def set_params():
@@ -519,7 +564,9 @@ if __name__ == "__main__":
     if args.fhd_debug:
         # 広角モードの座標は通常の320×240制御系へ渡さない。
         mcast_grp = local_cam_addr = None
-    threading.Thread(target=capture_loop, kwargs={"wide": args.fhd_debug}, daemon=True).start()
+        debug_only = True
+        requested_wide.set()
+    threading.Thread(target=capture_loop, daemon=True).start()
     threading.Thread(
         target=detect_loop,
         args=(mcast_grp, mcast_port, args.mcast_if, args.mcast_if_ip, local_cam_addr),

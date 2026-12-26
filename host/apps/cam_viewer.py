@@ -15,6 +15,7 @@ from host.lib.cm4_camera_client import (
     fetch_frame,
     iter_frame_pairs,
     fetch_hsv_params,
+    set_camera_mode,
 )
 
 try:
@@ -114,6 +115,7 @@ class ViewerSignals(QObject):
     coords_ready = Signal(str)
     connection_ready = Signal(str)
     message_ready = Signal(str)
+    mode_done = Signal(object, str)
     params_ready = Signal(object, object)
     roi_estimated = Signal(dict)
 
@@ -137,6 +139,7 @@ class CameraWindow(QWidget):
         self.signals.coords_ready.connect(self.update_coords)
         self.signals.connection_ready.connect(self.update_connection_label)
         self.signals.message_ready.connect(self.set_message)
+        self.signals.mode_done.connect(self.finish_mode_switch)
         self.signals.params_ready.connect(self.apply_server_params)
         self.signals.roi_estimated.connect(self.apply_estimated_params)
 
@@ -161,6 +164,14 @@ class CameraWindow(QWidget):
         update_button = QPushButton("接続先を更新")
         update_button.clicked.connect(self.on_apply_connection)
         header_layout.addWidget(update_button)
+        self.mode_label = QLabel()
+        self.mode_buttons = {}
+        for mode, title in (("fast", "高速"), ("wide", "広角")):
+            button = QPushButton(title)
+            button.clicked.connect(lambda checked=False, m=mode: self.switch_mode(m))
+            self.mode_buttons[mode] = button
+            header_layout.addWidget(button)
+        header_layout.addWidget(self.mode_label)
         header_layout.addStretch()
         root_layout.addLayout(header_layout)
 
@@ -218,6 +229,11 @@ class CameraWindow(QWidget):
 
     def apply_connection(self, machine_no):
         self.machine_no = machine_no
+        self.mode_busy = False
+        self.mode_enabled = False
+        self.current_mode = None
+        self.mode_size = None
+        self.refresh_modes()
         config = build_debug_connection_config(machine_no)
         self.coords_text = "000,000,000,000"
         self.coords_received = False
@@ -266,6 +282,8 @@ class CameraWindow(QWidget):
                 "機体側のカメラサーバーが起動しているか確認してください。"
             )
             return
+        self.mode_enabled = params.get("mode_switch") is True
+        self.refresh_modes()
         hsv_min = params.get("hsv_min", [])
         hsv_max = params.get("hsv_max", [])
         if len(hsv_min) != 3 or len(hsv_max) != 3:
@@ -279,6 +297,45 @@ class CameraWindow(QWidget):
         self.slider_map["s_max"].setValue(int(hsv_max[1]))
         self.slider_map["v_min"].setValue(int(hsv_min[2]))
         self.slider_map["v_max"].setValue(int(hsv_max[2]))
+
+    def refresh_modes(self):
+        for mode, button in self.mode_buttons.items():
+            button.setEnabled(self.mode_enabled and not self.mode_busy and mode != self.current_mode)
+        text = "映像待ち"
+        if self.mode_size:
+            width, height = self.mode_size
+            title = "広角" if self.current_mode == "wide" else "高速"
+            text = f"{title} {width}×{height}"
+        if self.mode_busy:
+            text = "切り替え中…"
+        elif not self.mode_enabled:
+            text += "（切り替え不可）"
+        self.mode_label.setText(text)
+
+    def switch_mode(self, mode):
+        number, cancel = self.machine_no, self._params_cancel
+        self.mode_busy = True
+        self.refresh_modes()
+        self.raw_label.clear_selection()
+        self.last_estimated_params = None
+
+        def worker():
+            error = ""
+            try:
+                set_camera_mode(number, mode)
+            except Exception as exc:
+                error = str(exc)
+            if not cancel.is_set():
+                self.signals.mode_done.emit(cancel, error)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def finish_mode_switch(self, cancel, error):
+        if cancel.is_set():
+            return
+        self.mode_busy = False
+        self.refresh_modes()
+        self.set_message(f"モード切り替え失敗: {error}" if error else "撮影モードを変更しました")
 
     def on_apply_hsv(self):
         hsv_min = [self.slider_map["h_min"].value(), self.slider_map["s_min"].value(), self.slider_map["v_min"].value()]
@@ -347,7 +404,7 @@ class CameraWindow(QWidget):
         while self.running:
             number = self.machine_no
             try:
-                for raw, mask, coords in iter_frame_pairs(number):
+                for raw, mask, coords in iter_frame_pairs(number, timeout=5):
                     if not self.running or self.machine_no != number:
                         break
                     self.queue_pair(number, raw, mask, coords)
@@ -431,8 +488,14 @@ class CameraWindow(QWidget):
                 if self.raw_label.source_size != (width, height):
                     self.raw_label.clear_selection()
                 self.raw_label.source_size = (width, height)
-                if paired is not None and (wide or height == 180):
-                    self.coords_label.setText("FHD  " + ", ".join(map(str, paired)))
+                mode = "wide" if wide or height == 180 else "fast"
+                if self.mode_size != (width, height):
+                    self.mode_size = (width, height)
+                    self.current_mode = mode
+                    self.refresh_modes()
+                if paired is not None and (mode == "wide" or self.mode_enabled):
+                    self.coords_label.setText(("FHD  " if mode == "wide" else "高速  ")
+                                              + ", ".join(map(str, paired)))
 
             coords = list(map(str, paired)) if paired is not None else self.coords_text.split(",")
             if (
