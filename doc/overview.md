@@ -21,11 +21,11 @@
 
 ### Orion_CM4の振り分け
 
-[SBCの図解資料（PDF）](sbc_layers.pdf)の1・2ページは現行実装、3ページは配置案です。
+[SBC全体構成図（PDF）](sbc_layers.pdf)
 
 | 移行する部分 | 配置先と扱い |
 | --- | --- |
-| `cm4/bridge/`、`cm4/control/`、`cm4/camera/` | [指令・帰還と機種別制御の分割案](sbc_layers.md)を参照。`shared/sbc/` は仮の空フォルダで、移行先は未決定 |
+| `cm4/bridge/`、`cm4/control/`、`cm4/camera/` | [SBC全体構成図](sbc_layers.md)を参照。`shared/sbc/` は仮の空フォルダで、移行先は未決定 |
 | `cm4/firmware/`、`cm4/deploy/`、`cm4/hardware/`、起動・ビルドスクリプト | 機種共通の処理と、接続方法・起動手順・更新対象に依存する処理を分けて検討する |
 | `host/apps/`、`host/lib/`、`host/robot-manager/` | [host/](../host/) に各フォルダ名を維持して置く |
 | `host/atlas_sim/`、`cm4/bridge/cm4_sim.cpp` | [atlas/simulation/](../atlas/simulation/) にAtlasの走行評価、[orion/simulation/](../orion/simulation/) にOrionのシミュレータ用プロセスを置く案。制御器は各実機と共用する |

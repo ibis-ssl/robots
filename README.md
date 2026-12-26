@@ -1,14 +1,14 @@
 # robots
 
-AtlasとOrionのFW、機体上のソフトウェア、PCツールをまとめる公開リポジトリです。現在は移行先のフォルダ、[移行対象一覧](doc/overview.md)、[Orion_CM4の処理と分割案](doc/sbc_layers.md)を用意しています。実装と基板資料はまだ取り込んでいません。
+AtlasとOrionのFW、機体上のソフトウェア、PCツールをまとめる公開リポジトリです。現在は移行先のフォルダ、[移行対象一覧](doc/overview.md)、[SBCの全体構成図](doc/sbc_layers.md)を用意しています。実装と基板資料はまだ取り込んでいません。
 
-[SBCの図解資料（PDF・3ページ）](doc/sbc_layers.pdf)では、指令と帰還の流れ、UARTとSPIの違い、共通処理と機種別処理の配置案を確認できます。
+[SBC全体構成図（PDF）](doc/sbc_layers.pdf)
 
 | 場所 | 内容 |
 | --- | --- |
 | [atlas/](atlas/) | Main・ステア・Sub・[電源](atlas/power/)のFW、シミュレーション、Atlasの機体資料 |
 | [orion/](orion/) | Main・BLDC・Sub・[電源](orion/power/)のFW、シミュレーション、Orionの機体資料 |
-| [shared/](shared/) | 両機種で使うソフトウェアの配置候補。[SBCの分割案](doc/sbc_layers.md)を検討中 |
+| [shared/](shared/) | 両機種で使うソフトウェアの配置候補。SBCの配置は検討中 |
 | [host/](host/) | PCでの操作、診断、機体管理、配備 |
 | [tools/](tools/) | 複数の基板にまたがる開発ツール |
 | [tests/integration/](tests/integration/) | PC、SBC、基板を組み合わせる試験 |
