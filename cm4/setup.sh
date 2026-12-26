@@ -19,6 +19,7 @@ APT_PACKAGES=(
   bc
   python3
   python3-dev
+  python3-gi
   python3-tk
   libturbojpeg0
   python3-pip

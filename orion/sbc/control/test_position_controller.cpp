@@ -15,6 +15,8 @@
 #include <math.h>
 #include <stdio.h>
 
+#include <initializer_list>
+
 #include "position_controller.h"
 
 using orion::PositionControllerConfig;
@@ -519,6 +521,7 @@ static void testDefaultGainsAreIdenticalToProportional(void)
   PositionControllerConfig cfg;
   check(cfg.integral_gain == 0.0f, "Defaults: ki の既定は 0");
   check(cfg.derivative_gain == 0.0f, "Defaults: kd の既定は 0");
+  cfg.latency_comp_s = 0.f;  // PID だけを見る（補償があると指令の履歴で出力が変わる）
 
   PositionControllerState state;
   PositionControllerInput in = freshInput();
@@ -745,6 +748,7 @@ static void testDerivativeDoesNotKickOnTargetStep(void)
   PositionControllerConfig cfg;
   cfg.position_gain = 1.0f;
   cfg.derivative_gain = 1.0f;
+  cfg.latency_comp_s = 0.f;  // D 項だけを見る
 
   PositionControllerState state;
   PositionControllerInput in = freshInput();
@@ -795,6 +799,306 @@ static void testZeroDtDoesNotProduceNaN(void)
   check(finite, "ZeroDt: dt = 0 でも NaN/inf を出さない");
 }
 
+// ---------------------------------------------------------------------------
+// 遅延補償 (latency_comp_s)
+// ---------------------------------------------------------------------------
+
+// 時刻を step ms 目にする（指令と feedback は常に最新）。
+static void setStep(PositionControllerInput * in, int step)
+{
+  in->now_ms = 1000 + static_cast<uint64_t>(step);
+  in->command_time_ms = in->now_ms;
+  in->feedback_time_ms = in->now_ms;
+}
+
+// 同じ入力（位置と目標は動かさない）で step を [from, to) の 1 ms 刻みに回す。
+static void runSteps(PositionControllerInput * in, const PositionControllerConfig & cfg, PositionControllerState * state, int from, int to)
+{
+  for (int step = from; step < to; ++step) {
+    setStep(in, step);
+    computePositionControl(*in, cfg, state);
+  }
+}
+
+struct DelayedRun
+{
+  float overshoot = 0.f;      // 目標を超えた最大距離 [m]
+  float settle_s = 1e9f;      // 目標から 5 cm 以内に入り続けた最初の時刻 [s]
+  float max_backtrack = 0.f;  // 目標方向と逆へ戻った最大距離 [m]（手前停止→再発進の検出用）
+  float final_error = 0.f;
+  bool finite = true;
+};
+
+// 速度指令を delay_s 遅らせ、加速度上限 a_max で追従する 1 次元ロボットの閉ループ。
+// 制御器へ渡す位置は実位置（実機では Vision + odom の外挿値で、指令への応答は速い）。
+static DelayedRun runDelayedPlant(const PositionControllerConfig & cfg, float delay_s, float a_max, float target, float vlim)
+{
+  const float dt = 0.001f;
+  const int delay_steps = static_cast<int>(delay_s / dt + 0.5f);
+  float queue[2048] = {};
+  PositionControllerState state;
+  PositionControllerInput in = freshInput();
+  in.target_global_pos[0] = target;
+  in.linear_velocity_limit = vlim;
+
+  float px = 0.f, v = 0.f, peak = 0.f;
+  DelayedRun run;
+  int inside = 0;
+  for (int step = 0; step < 8000; ++step) {
+    in.current_pos[0] = px;
+    setStep(&in, step);
+    const PositionControllerOutput out = computePositionControl(in, cfg, &state);
+    const float cmd = out.polar_velocity_r * cosf(out.polar_velocity_theta);
+    if (!isfinite(cmd)) run.finite = false;
+    queue[step % 2048] = cmd;
+    const float applied = (step >= delay_steps) ? queue[(step - delay_steps) % 2048] : 0.f;
+    const float dv = applied - v;
+    const float limit = a_max * dt;
+    v += (dv > limit) ? limit : (dv < -limit) ? -limit : dv;
+    px += v * dt;
+    if (px > peak) peak = px;
+    // 到達（5 cm 以内）してからの戻り量
+    if (fabsf(target - px) <= 0.05f) {
+      if (++inside == 1 && run.settle_s > 1e8f) run.settle_s = step * dt;
+    } else {
+      inside = 0;
+      if (run.settle_s < 1e8f && step * dt > run.settle_s + 0.2f) run.settle_s = 1e9f;  // 出てしまったら未収束扱い
+    }
+    if (v < -0.02f) run.max_backtrack = fmaxf(run.max_backtrack, -v);
+  }
+  run.overshoot = fmaxf(0.f, peak - target);
+  run.final_error = fabsf(target - px);
+  return run;
+}
+
+static void testBodyMapClampIsReflectedInHistory(void)
+{
+  // 左右方向に 0.88 倍しか進まない機体に、上限いっぱいの速度を左右方向へ出す。補正（1/0.88 倍）は上限で
+  // 消えるので、実際には上限の 0.88 倍で進む。予測位置の移動量もそれに合うこと。
+  PositionControllerConfig cfg;
+  cfg.latency_comp_s = 0.2f;
+  check(setBodyVelocityMap(&cfg, 1.f, 0.f, 0.f, 0.88f), "BodyMapHistory: 写像は受理される");
+  PositionControllerInput in = freshInput();
+  in.target_global_pos[0] = 30.f;
+  in.linear_velocity_limit = 2.0f;
+  in.has_heading = true;
+  in.heading = 1.5707963f;  // グローバル x が機体の左右方向
+  PositionControllerState state;
+  runSteps(&in, cfg, &state, 0, 300);
+  const float pos[2] = {0.f, 0.f};
+  float predicted[2];
+  predictPosition(state, cfg, pos, 1000 + 300, predicted);
+  checkClose(predicted[0], 2.0f * 0.88f * 0.2f, 0.01f, "BodyMapHistory: 上限で縮んだ速度で予測する");
+
+  // 上限に当たらなければ、意図した速度のまま
+  in.linear_velocity_limit = 3.0f;
+  in.target_global_pos[0] = 0.5f;  // kp 2.0 と補償で 1 m/s 未満
+  PositionControllerState slow;
+  PositionControllerConfig plain = cfg;
+  plain.body_map_enabled = false;
+  PositionControllerState slow_plain;
+  runSteps(&in, cfg, &slow, 0, 300);
+  runSteps(&in, plain, &slow_plain, 0, 300);
+  float a[2], b[2];
+  predictPosition(slow, cfg, pos, 1000 + 300, a);
+  predictPosition(slow_plain, plain, pos, 1000 + 300, b);
+  checkClose(a[0], b[0], 1e-5f, "BodyMapHistory: 上限に当たらなければ履歴は変わらない");
+}
+
+static void testLatencyCompIsOnByDefault(void)
+{
+  // 設定を忘れた機体が補償なしで走ると、crane の既定の kp で行き過ぎる。既定で入っていることを固定する。
+  const PositionControllerConfig cfg;
+  checkClose(cfg.latency_comp_s, 0.1f, 1e-6f, "LatencyComp: 既定で 100 ms が入る");
+}
+
+static void testLatencyCompZeroOrInvalidDisables(void)
+{
+  // 明示的な 0 と範囲外の値（負・NaN）は、どれも補償なしの同じ軌道になる。
+  // kp を高くして制動エンベロープが支配的になる条件（経路追従の終端と同じ。余裕がなく、遅れがそのまま行き過ぎになる）で見る。
+  PositionControllerConfig base;
+  base.position_gain = 8.0f;
+  base.deceleration = 4.5f;
+  base.latency_comp_s = 0.f;  // 補償なし
+  const DelayedRun a = runDelayedPlant(base, 0.1f, 4.5f, 1.3f, 2.0f);
+  PositionControllerConfig zero = base;
+  zero.latency_comp_s = 0.f;
+  PositionControllerConfig neg = base;
+  neg.latency_comp_s = -0.1f;
+  PositionControllerConfig nan_cfg = base;
+  nan_cfg.latency_comp_s = NAN;
+  const DelayedRun b = runDelayedPlant(zero, 0.1f, 4.5f, 1.3f, 2.0f);
+  const DelayedRun c = runDelayedPlant(neg, 0.1f, 4.5f, 1.3f, 2.0f);
+  const DelayedRun d = runDelayedPlant(nan_cfg, 0.1f, 4.5f, 1.3f, 2.0f);
+  check(a.overshoot == b.overshoot && a.overshoot == c.overshoot && a.overshoot == d.overshoot, "LatencyComp: 0・負・NaN は補償なしと同じ軌道");
+  check(a.overshoot > 0.1f, "LatencyComp: 遅れ 0.1 s のプラントでは補償なしだと 10 cm 超えて行き過ぎる（テストの前提）");
+}
+
+static void testLatencyCompReducesOvershoot(void)
+{
+  PositionControllerConfig base;
+  base.position_gain = 8.0f;
+  base.deceleration = 4.5f;
+  base.latency_comp_s = 0.f;  // 補償なし
+  const DelayedRun none = runDelayedPlant(base, 0.1f, 4.5f, 1.3f, 2.0f);
+
+  PositionControllerConfig comp = base;
+  comp.latency_comp_s = 0.1f;
+  const DelayedRun with = runDelayedPlant(comp, 0.1f, 4.5f, 1.3f, 2.0f);
+  check(with.finite, "LatencyComp: 出力が有限");
+  check(with.overshoot < none.overshoot * 0.5f, "LatencyComp: 行き過ぎが半分未満になる");
+  check(with.overshoot < 0.03f, "LatencyComp: 行き過ぎが 3 cm 未満");
+  check(with.settle_s <= none.settle_s + 1e-3f, "LatencyComp: 収束時間が悪化しない");
+  check(with.max_backtrack < 0.3f, "LatencyComp: 手前停止から大きく戻らない");
+  checkClose(with.final_error, 0.f, 0.011f, "LatencyComp: 最終的に許容誤差内で止まる");
+
+  // τ が実際の遅れから ±30 % ずれても不安定にならない
+  for (float scale : {0.7f, 1.3f}) {
+    PositionControllerConfig off = base;
+    off.latency_comp_s = 0.1f * scale;
+    const DelayedRun r = runDelayedPlant(off, 0.1f, 4.5f, 1.3f, 2.0f);
+    check(r.finite && r.overshoot < none.overshoot * 0.5f, "LatencyComp: τ が ±30 % ずれても補償なしの半分未満の行き過ぎ");
+    check(r.settle_s < 1e8f, "LatencyComp: τ が ±30 % ずれても収束する");
+    checkClose(r.final_error, 0.f, 0.011f, "LatencyComp: τ が ±30 % ずれても許容誤差内で止まる");
+  }
+}
+
+static void testLatencyCompAtTargetUsesRealPosition(void)
+{
+  // 到達判定は実位置。予測位置が目標に入っても、実位置が許容外なら止まらない。
+  PositionControllerConfig cfg;
+  cfg.latency_comp_s = 0.2f;
+  PositionControllerState state;
+  PositionControllerInput in = freshInput();
+  in.target_global_pos[0] = 1.0f;
+  in.linear_velocity_limit = 2.0f;
+  runSteps(&in, cfg, &state, 0, 199);  // 実位置は動かさず、指令だけ積み上げる
+  setStep(&in, 199);
+  PositionControllerOutput out = computePositionControl(in, cfg, &state);
+  checkReason(out.reason, PositionControllerReason::Ok, "LatencyComp: 実位置が目標から遠い間は AtTarget にならない");
+
+  // AtTarget に入ったら履歴を捨てる（再発進時に古い指令が効かない）
+  in.current_pos[0] = 1.0f;
+  in.now_ms += 1;
+  in.command_time_ms = in.now_ms;
+  in.feedback_time_ms = in.now_ms;
+  out = computePositionControl(in, cfg, &state);
+  checkReason(out.reason, PositionControllerReason::AtTarget, "LatencyComp: 実位置が許容内なら AtTarget");
+  float predicted[2];
+  const float pos[2] = {1.0f, 0.f};
+  orion::predictPosition(state, cfg, pos, in.now_ms, predicted);
+  checkClose(predicted[0], 1.0f, 1e-6f, "LatencyComp: AtTarget で履歴が消える");
+}
+
+static void testLatencyCompStopClearsHistory(void)
+{
+  PositionControllerConfig cfg;
+  cfg.latency_comp_s = 0.2f;
+  PositionControllerState state;
+  PositionControllerInput in = freshInput();
+  in.target_global_pos[0] = 1.0f;
+  in.linear_velocity_limit = 2.0f;
+  runSteps(&in, cfg, &state, 0, 100);
+  in.stop_emergency = true;
+  const PositionControllerOutput out = computePositionControl(in, cfg, &state);
+  checkReason(out.reason, PositionControllerReason::StopEmergency, "LatencyComp: 非常停止");
+  float predicted[2];
+  const float pos[2] = {0.f, 0.f};
+  orion::predictPosition(state, cfg, pos, in.now_ms, predicted);
+  checkClose(predicted[0], 0.f, 1e-6f, "LatencyComp: 安全停止で履歴が消える");
+}
+
+static void testPredictPositionIntegratesWindow(void)
+{
+  // 0.1 s 間 1.0 m/s、続く 0.1 s 間 2.0 m/s を出した後の τ=0.15 s の予測移動量は
+  // 0.05 s × 1.0 + 0.1 s × 2.0 = 0.25 m。
+  PositionControllerConfig cfg;
+  cfg.latency_comp_s = 0.15f;
+  PositionControllerState state;
+  PositionControllerInput in = freshInput();
+  in.target_global_pos[0] = 30.f;
+  in.linear_velocity_limit = 1.0f;
+  runSteps(&in, cfg, &state, 0, 100);
+  in.linear_velocity_limit = 2.0f;
+  runSteps(&in, cfg, &state, 100, 200);
+  float predicted[2];
+  const float pos[2] = {0.f, 0.f};
+  orion::predictPosition(state, cfg, pos, 1000 + 200, predicted);
+  checkClose(predicted[0], 0.25f, 0.02f, "PredictPosition: 窓の重なりだけを積分する");
+}
+
+// ---------------------------------------------------------------------------
+// 機体座標の速度の写像の補正（--body-map）
+// ---------------------------------------------------------------------------
+
+static void testBodyMapCompensatesDirection(void)
+{
+  // 実際 = M · 指令 の機体で、補正した指令を M に通すと、意図した方向に進む（向きを変えても同じ）。
+  const float m00 = 0.993f, m01 = 0.089f, m10 = 0.102f, m11 = 0.88f;
+  PositionControllerConfig cfg;
+  cfg.position_gain = 2.0f;
+  cfg.deceleration = 100.0f;
+  check(setBodyVelocityMap(&cfg, m00, m01, m10, m11), "BodyMap: 妥当な行列は受理される");
+  for (float heading : {0.0f, 0.7f, -2.0f, 3.0f}) {
+    PositionControllerInput in = freshInput();
+    in.target_global_pos[0] = 0.6f;
+    in.target_global_pos[1] = 0.0f;
+    in.linear_velocity_limit = 10.0f;
+    in.has_heading = true;
+    in.heading = heading;
+    const PositionControllerOutput out = computeOnce(in, cfg);
+    const float c = cosf(heading), s = sinf(heading);
+    const float bx = c * vx(out) + s * vy(out), by = -s * vx(out) + c * vy(out);
+    const float ax = m00 * bx + m01 * by, ay = m10 * bx + m11 * by;  // 機体が実際に進む速度（機体座標）
+    const float gx = c * ax - s * ay, gy = s * ax + c * ay;           // グローバル
+    checkClose(gx, 1.2f, 1e-3f, "BodyMap: 補正後の実際の速度 x は意図どおり (kp x 0.6)");
+    checkClose(gy, 0.0f, 1e-3f, "BodyMap: 補正後の実際の速度 y は意図どおり (0)");
+  }
+}
+
+static void testBodyMapDisabledOrNoHeadingIsIdentical(void)
+{
+  PositionControllerConfig plain;
+  PositionControllerConfig mapped;
+  setBodyVelocityMap(&mapped, 0.993f, 0.089f, 0.102f, 0.88f);
+  PositionControllerInput in = freshInput();
+  in.target_global_pos[0] = 0.5f;
+  in.target_global_pos[1] = 0.3f;
+  in.has_heading = false;  // 向きが無ければ補正しない
+  const PositionControllerOutput a = computeOnce(in, plain);
+  const PositionControllerOutput b = computeOnce(in, mapped);
+  check(a.polar_velocity_r == b.polar_velocity_r && a.polar_velocity_theta == b.polar_velocity_theta, "BodyMap: 向きが無ければ出力は変わらない");
+  in.has_heading = true;
+  in.heading = 0.4f;
+  const PositionControllerOutput c = computeOnce(in, plain);
+  check(a.polar_velocity_r == c.polar_velocity_r && a.polar_velocity_theta == c.polar_velocity_theta, "BodyMap: 無効（既定）なら向きがあっても変わらない");
+}
+
+static void testBodyMapRejectsBadMatrix(void)
+{
+  PositionControllerConfig cfg;
+  check(!setBodyVelocityMap(&cfg, 0.2f, 0.f, 0.f, 1.f), "BodyMap: 単位行列から大きく外れた行列は拒否");
+  check(!setBodyVelocityMap(&cfg, NAN, 0.f, 0.f, 1.f), "BodyMap: 非有限値は拒否");
+  check(!setBodyVelocityMap(&cfg, 0.6f, 0.45f, 0.45f, 0.6f), "BodyMap: 行列式が小さい行列は拒否");
+  check(!cfg.body_map_enabled, "BodyMap: 拒否したら有効にならない");
+}
+
+static void testBodyMapKeepsSpeedLimit(void)
+{
+  PositionControllerConfig cfg;
+  cfg.position_gain = 8.0f;
+  cfg.deceleration = 100.0f;
+  setBodyVelocityMap(&cfg, 0.993f, 0.089f, 0.102f, 0.88f);
+  PositionControllerInput in = freshInput();
+  in.target_global_pos[0] = 0.0f;
+  in.target_global_pos[1] = 5.0f;  // 機体の左右方向（拡大率が小さい側）へ上限いっぱい
+  in.linear_velocity_limit = 1.5f;
+  in.has_heading = true;
+  in.heading = 0.0f;
+  const PositionControllerOutput out = computeOnce(in, cfg);
+  check(out.polar_velocity_r <= 1.5f + 1e-4f, "BodyMap: 補正しても速度の上限を超えない");
+}
+
 int main(void)
 {
   printf("position_controller unit test\n");
@@ -839,6 +1143,21 @@ int main(void)
   testNoUnsignedUnderflow();
   testVisionUnavailableStops();
   testStaleVisionStops();
+
+  printf("\n-- 遅延補償 --\n");
+  testBodyMapClampIsReflectedInHistory();
+  testLatencyCompIsOnByDefault();
+  testLatencyCompZeroOrInvalidDisables();
+  testLatencyCompReducesOvershoot();
+  testLatencyCompAtTargetUsesRealPosition();
+  testLatencyCompStopClearsHistory();
+  testPredictPositionIntegratesWindow();
+
+  printf("\n-- 機体座標の速度の写像の補正 --\n");
+  testBodyMapCompensatesDirection();
+  testBodyMapDisabledOrNoHeadingIsIdentical();
+  testBodyMapRejectsBadMatrix();
+  testBodyMapKeepsSpeedLimit();
 
   printf("\n%s (%d failure%s)\n", g_failures == 0 ? "PASS" : "FAIL", g_failures, g_failures == 1 ? "" : "s");
   return g_failures == 0 ? 0 : 1;

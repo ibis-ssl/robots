@@ -43,6 +43,7 @@
 #include "position_controller.h"
 #include "cm4_sim_feedback_adapter.h"
 #include "config_packet.h"
+#include "control_options.h"
 #include "diag_packet.h"
 #include "feedback_subscribers.h"
 #include "path_follower.h"
@@ -132,6 +133,9 @@ void printUsage(const char * argv0)
     "  --no-feedback-relay       購読者への feedback 再配信を行わない\n"
     "  --rate-hz 1000            制御レート\n"
     "  --path-follow             mode 4 の経路 (PATH_*) で目標点と通過速度を決める (既定は無効)\n"
+    "  --latency-comp-ms <ms>    速度指令から位置に反映されるまでの遅れの補償 (既定 100、0 で無効)\n"
+    "  --path-corner-brake       経路追従で、通過してよい頂点の速度の上限を tolerance の円に入る時点で満たす (既定は無効)\n"
+    "  --path-brake-lag-ms <ms>  経路追従の制動曲線に入れる応答の遅れ (既定 0 = 無効、上限 500)\n"
     "  --rx-delay-ms 0           crane -> CM4 経路への固定遅延\n"
     "  --rx-jitter-ms 0          同 ジッタ (一様分布 +-)\n"
     "  --rx-loss-rate 0.0        同 パケットロス率 0.0..1.0\n"
@@ -256,6 +260,17 @@ bool parseOptions(int argc, char * argv[], Options * o)
     } else if (a == "--decel") {
       if (!next(&v)) return false;
       o->control.deceleration = atof(v);
+    } else if (a == "--latency-comp-ms") {
+      if (!next(&v)) return false;
+      o->control.latency_comp_s = atof(v) * 0.001f;
+    } else if (a == "--body-map") {
+      if (!next(&v)) return false;
+      if (!orion::parseBodyMapOption(v, &o->control)) return false;
+    } else if (a == "--path-corner-brake") {
+      o->control.path_corner_brake_at_tolerance = true;
+    } else if (a == "--path-brake-lag-ms") {
+      if (!next(&v)) return false;
+      o->control.path_brake_lag_s = atof(v) * 0.001f;
     } else if (a == "--tolerance") {
       if (!next(&v)) return false;
       o->control.position_tolerance = atof(v);
@@ -653,6 +668,7 @@ int main(int argc, char * argv[])
   printf("  制御            : kp %.2f decel %.2f tol %.3f cmd_timeout %ums fb_timeout %ums\n", static_cast<double>(opt.control.position_gain),
     static_cast<double>(opt.control.deceleration), static_cast<double>(opt.control.position_tolerance), opt.control.command_timeout_ms,
     opt.control.feedback_timeout_ms);
+  printf("  遅延補償        : %.0f ms\n", static_cast<double>(orion::effectiveLatencyComp(opt.control)) * 1000.0);
   printf("  feedback を 1 度も受けるまでは r=0 を出し続ける (simulator の vision キャッシュを埋めるため)\n");
   fflush(stdout);
 
@@ -828,8 +844,7 @@ int main(int argc, char * argv[])
         orion::PathCommand path_cmd;
         decodePathCommand(st.command, &path_cmd);
         orion::PathFollowInput path_in;
-        path_in.current_pos[0] = st.feedback_pos[0];
-        path_in.current_pos[1] = st.feedback_pos[1];
+        orion::predictPosition(st.control_state, opt.control, st.feedback_pos, now_ms, path_in.current_pos);
         path_in.linear_velocity_limit = cmd.linear_velocity_limit;
         path_in.feedback_time_ms = st.feedback_time_ms;
         path_in.now_ms = now_ms;

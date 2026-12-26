@@ -54,12 +54,44 @@ struct PositionControllerConfig
   // CLI オプションを生やしていないのは、実機と食い違った値を現地で設定できて
   // しまうと「CM4 は走らせているのに G474 は止めている」状態を作れるからである。
   uint32_t vision_age_limit_ms = 500;
+  // 速度指令から実際の位置に反映されるまでの遅れ [s]。既定は 0.1 s。0 を明示したときだけ無効。
+  //
+  // crane の既定の kp（12）は遅延補償があることを前提にした値で、補償なしでは行き過ぎる。
+  // 設定を忘れた機体が補償なしで走らないように、既定で有効にしている。
+  //
+  // 位置 current_pos は G474 が Vision の遅れ分の odom 移動量を足した外挿値で、指令への応答は
+  // 速いが、指令から実速度が追従し終わるまでの遅れ（Main の加減速ランプ・UART・路面）は残る。
+  // この遅れの間に出した速度指令の移動量を現在位置へ足した予測位置で、P 項と制動エンベロープを
+  // 計算する。到達判定と積分は実位置のまま。許容範囲は 0..kMaxLatencyCompS。
+  float latency_comp_s = 0.1f;
+  // 機体座標の速度の写像 M（実際に進む速度 = M · 指令した速度、行優先 m00 m01 m10 m11）の逆行列。
+  // 重心の偏りなどで、指令した方向と実際に進む方向が機体の向きに対して違う機体の補正に使う。
+  // body_map_enabled が false（既定）なら何もしない。設定は setBodyVelocityMap() で行う。
+  bool body_map_enabled = false;
+  float body_map_inv[4] = {1.f, 0.f, 0.f, 1.f};
+  // 経路追従で、通過してよい頂点の速度の上限 v_i を、頂点の tolerance の円に入る時点で満たすように制動する
+  // （制動曲線の距離から tolerance を引く）。区間の切り替えは tolerance の円に入った時点で起きるので、
+  // 頂点そのものに v_i を課すと、曲がり始めの速度が sqrt(v_i^2 + 2·a_p·tolerance) まで上がり、
+  // 遅れの間に角の外へ膨らむ。既定は無効（従来どおり）。
+  bool path_corner_brake_at_tolerance = false;
+  // 経路追従の制動曲線（頂点・終点の速度の上限）に入れる応答の遅れ [s]（0..0.5）。
+  // 予測位置（latency_comp_s）では補えない、指令の減速から実際の減速までの遅れを見込む。
+  // 遅れの間は今の速度のまま進むとして v·τ + (v² − v_j²)/(2a) ≤ d を満たす v を上限にする
+  // （頂点の速度 v_j は下回らない）。0（既定）なら従来の sqrt(v_j² + 2·a·d)。
+  float path_brake_lag_s = 0.f;
 };
+
+// 機体座標の速度の写像 M（実際 = M · 指令）から補正用の逆行列を作って config へ入れる。
+// M が単位行列から大きく外れるとき（各要素の差が 0.5 以上、行列式が 0.3 以下）や非有限値は拒否して false。
+bool setBodyVelocityMap(PositionControllerConfig * config, float m00, float m01, float m10, float m11);
 
 struct PositionControllerInput
 {
   // --- crane からの mode 4 指令（デコード済み。パケットの生バイトは渡さない） ---
   float target_global_pos[2] = {0.f, 0.f};   // byte 32..35
+  // 機体の向き（グローバル座標、ラジアン）。機体座標の遅延補償と速度の写像の補正にだけ使う。
+  bool has_heading = false;
+  float heading = 0.f;
   float terminal_velocity_xy[2] = {0.f, 0.f};  // byte 24..27 (mode 4 の mode_args)
   float terminal_velocity = 0.f;             // byte 36..37 (到達時の速度上限スカラー)
   float linear_velocity_limit = 0.f;         // byte 14..15
@@ -118,9 +150,20 @@ constexpr float kImplausibleMagnitude = 32.0f;
 // 微分先行形で使う実測速度の 1 次ローパス時定数 [s]。
 constexpr float kDerivativeFilterTimeConstantS = 0.02f;
 
+// 遅延補償に使う速度指令の履歴の大きさと記録間隔。間隔 × 点数が kMaxLatencyCompS を超えること。
+constexpr int kCommandHistorySize = 128;
+constexpr uint64_t kCommandHistoryPeriodMs = 5;
+constexpr float kMaxLatencyCompS = 0.4f;
+
 // 積分・微分の状態。呼び出し側がロボットごとに所有する。
 struct PositionControllerState
 {
+  // 出力した速度指令（グローバル座標 [m/s]）の履歴。latency_comp_s > 0 のときだけ記録する。
+  uint64_t history_time_ms[kCommandHistorySize] = {};
+  float history_vx[kCommandHistorySize] = {};
+  float history_vy[kCommandHistorySize] = {};
+  int history_head = 0;   // 次に書く位置
+  int history_count = 0;  // 有効な点数
   float integral[2] = {0.f, 0.f};
   float measured_velocity[2] = {0.f, 0.f};
   float last_pos[2] = {0.f, 0.f};
@@ -144,6 +187,15 @@ struct PositionControllerOutput
 
 // crane からのパケットが途絶したか。
 bool isCommandStale(bool has_command, uint64_t command_time_ms, uint64_t now_ms, const PositionControllerConfig & config);
+
+// 実際に使う一律の遅延補償 [s]。範囲外の設定は 0..kMaxLatencyCompS に丸める（負・NaN は 0）。
+float effectiveLatencyComp(const PositionControllerConfig & config);
+
+// 遅延補償の予測位置 = current_pos + 過去 latency_comp_s 秒に出した速度指令の移動量。
+// latency_comp_s <= 0 のときは current_pos をそのまま返す。経路追従の入力にも同じ位置を使うこと。
+void predictPosition(
+  const PositionControllerState & state, const PositionControllerConfig & config, const float current_pos[2],
+  uint64_t now_ms, float predicted[2]);
 
 // 位置指令から速度指令を計算する。
 PositionControllerOutput computePositionControl(

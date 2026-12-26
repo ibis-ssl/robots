@@ -65,6 +65,14 @@ systemctl is-active control_server.service
 
 元に戻すときは `cd /boot/firmware` で移動し、`diff -u config.txt.pre-orion-power config.txt` で差分を確認します。初回適用後に加えた別の変更がなければ、`sudo cp config.txt.pre-orion-power config.txt` を実行して再起動します。別の変更があれば、音声、PCIe、Ethernetの設定だけを戻してください。
 
+### Orion（CM4）のWi-Fi
+
+`orion-wifi-no-bgscan.service` が、接続中の定期スキャンだけを止めます。NetworkManagerは接続先を登録するとき、300秒ごと（電波が-65 dBm未満なら30秒ごと）のスキャンを付けます。スキャンの約3秒間は指令が約130 msずつ途切れ、機体が細かく止まるためです。接続が切れたときのスキャンと再接続はこれまでどおりで、ルーターを固定しません。
+
+配備だけでは、つながっている接続には効きません。初回の配備後は、機体停止中に再起動してください。`journalctl -b -u orion-wifi-no-bgscan` に「定期スキャンを止めました」と出れば有効です。
+
+接続中はより電波の強いアクセスポイントへ自動で移らなくなります。同じSSIDのアクセスポイントを複数置く場合は注意してください。
+
 ### Atlas 0番機のWi-Fi
 
 0番機ではホスト名を `atlas-00`、配備ユーザーを `ibis` にします。デバイスツリーの機種名は `Radxa Cubie A7Z` です。`wlan0` の `SSL_ibis` には固定IPv4 `192.168.20.100/24` とゲートウェイ `192.168.20.1` を設定し、Wi-Fi省電力を無効にします。`ip -4 addr show dev wlan0` で確認してください。

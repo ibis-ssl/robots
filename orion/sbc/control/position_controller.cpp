@@ -62,12 +62,85 @@ PositionControllerOutput stopped(PositionControllerReason reason, bool stop_emer
 
 constexpr float kGainEpsilon = 1e-6f;
 
+// 範囲外（負・NaN・大きすぎ）の設定は 0..kMaxLatencyCompS に丸める。否定形は NaN を弾くため。
+float clampLatency(float tau)
+{
+  if (!(tau > 0.f)) return 0.f;
+  return std::min(tau, kMaxLatencyCompS);
+}
+
+}  // namespace
+
+float effectiveLatencyComp(const PositionControllerConfig & config) { return clampLatency(config.latency_comp_s); }
+
+namespace
+{
+// [now - tau, now] に出した速度指令の移動量。各点の指令は次の点の時刻まで（最後の点は now まで）保持される。
+void integrateRecentCommands(const PositionControllerState & state, uint64_t now_ms, float tau, double out[2])
+{
+  out[0] = 0.0;
+  out[1] = 0.0;
+  if (tau <= 0.f || state.history_count == 0) return;
+  const double window_start = static_cast<double>(now_ms) - static_cast<double>(tau) * 1000.0;
+  for (int n = 0; n < state.history_count; ++n) {
+    const int i = (state.history_head - state.history_count + n + 2 * kCommandHistorySize) % kCommandHistorySize;
+    const double t0 = static_cast<double>(state.history_time_ms[i]);
+    double t1 = static_cast<double>(now_ms);
+    if (n + 1 < state.history_count) {
+      t1 = static_cast<double>(state.history_time_ms[(i + 1) % kCommandHistorySize]);
+    }
+    const double a = std::max(t0, window_start);
+    const double b = std::min(t1, static_cast<double>(now_ms));
+    if (b <= a) continue;
+    out[0] += static_cast<double>(state.history_vx[i]) * (b - a) * 1e-3;
+    out[1] += static_cast<double>(state.history_vy[i]) * (b - a) * 1e-3;
+  }
+}
+
+void clearCommandHistory(PositionControllerState * state)
+{
+  state->history_head = 0;
+  state->history_count = 0;
+}
+
+// 速度指令を履歴へ足す。間隔が kCommandHistoryPeriodMs 未満なら直前の点を上書きして、
+// 呼び出しが 1 kHz でも履歴が τ ぶんの長さを保つ。
+void recordCommand(PositionControllerState * state, uint64_t now_ms, float vx, float vy)
+{
+  if (state->history_count > 0) {
+    const int last = (state->history_head + kCommandHistorySize - 1) % kCommandHistorySize;
+    if (elapsedMs(now_ms, state->history_time_ms[last]) < kCommandHistoryPeriodMs && now_ms >= state->history_time_ms[last]) {
+      state->history_vx[last] = vx;
+      state->history_vy[last] = vy;
+      return;
+    }
+  }
+  const int i = state->history_head;
+  state->history_time_ms[i] = now_ms;
+  state->history_vx[i] = vx;
+  state->history_vy[i] = vy;
+  state->history_head = (i + 1) % kCommandHistorySize;
+  if (state->history_count < kCommandHistorySize) state->history_count++;
+}
+
 }  // namespace
 
 void resetPositionControllerState(PositionControllerState * state)
 {
   if (state == nullptr) return;
   *state = PositionControllerState();
+}
+
+void predictPosition(
+  const PositionControllerState & state, const PositionControllerConfig & config, const float current_pos[2], uint64_t now_ms,
+  float predicted[2])
+{
+  predicted[0] = current_pos[0];
+  predicted[1] = current_pos[1];
+  double d[2];
+  integrateRecentCommands(state, now_ms, effectiveLatencyComp(config), d);
+  predicted[0] += static_cast<float>(d[0]);
+  predicted[1] += static_cast<float>(d[1]);
 }
 
 bool isCommandStale(bool has_command, uint64_t command_time_ms, uint64_t now_ms, const PositionControllerConfig & config)
@@ -106,6 +179,14 @@ PositionControllerOutput computePositionControl(
   const float error_y = input.target_global_pos[1] - input.current_pos[1];
   const float error_norm = std::hypot(error_x, error_y);
 
+  // 遅延補償: P 項と制動エンベロープは予測位置からの誤差で計算する。到達判定と積分は実位置のまま。
+  // （予測位置で到達判定すると、走行中に予測が目標へ入った時点で速度 0 になり手前で止まる。）
+  float predicted_pos[2];
+  predictPosition(*state, config, input.current_pos, input.now_ms, predicted_pos);
+  const float p_error_x = input.target_global_pos[0] - predicted_pos[0];
+  const float p_error_y = input.target_global_pos[1] - predicted_pos[1];
+  const float p_error_norm = std::hypot(p_error_x, p_error_y);
+
   // 実測速度の更新 (feedback 更新周期のみ。目標変化によるキックを防ぐため微分先行形)
   const float dt = state->has_last_feedback ? (elapsedMs(input.feedback_time_ms, state->last_feedback_time_ms) / 1000.f) : 0.f;
   if (!state->has_last_feedback) {
@@ -143,6 +224,7 @@ PositionControllerOutput computePositionControl(
     state->measured_velocity[0] = 0.f;
     state->measured_velocity[1] = 0.f;
     state->has_last_feedback = false;
+    clearCommandHistory(state);
     PositionControllerOutput at_target;
     at_target.polar_velocity_r = 0.f;
     at_target.polar_velocity_theta = 0.f;
@@ -158,11 +240,11 @@ PositionControllerOutput computePositionControl(
   const float d_term_x = -config.derivative_gain * state->measured_velocity[0];
   const float d_term_y = -config.derivative_gain * state->measured_velocity[1];
 
-  float vx = config.position_gain * error_x + i_term_x + d_term_x + ff_x;
-  float vy = config.position_gain * error_y + i_term_y + d_term_y + ff_y;
+  float vx = config.position_gain * p_error_x + i_term_x + d_term_x + ff_x;
+  float vy = config.position_gain * p_error_y + i_term_y + d_term_y + ff_y;
 
   const float max_velocity = std::max(0.f, input.linear_velocity_limit);
-  const float braking_limit = std::sqrt(ff_norm * ff_norm + 2.f * std::max(0.f, config.deceleration) * error_norm);
+  const float braking_limit = std::sqrt(ff_norm * ff_norm + 2.f * std::max(0.f, config.deceleration) * p_error_norm);
   const float speed_limit = std::min(max_velocity, braking_limit);
   const bool saturated = std::hypot(vx, vy) > speed_limit;
   clampNorm(vx, vy, speed_limit);
@@ -178,6 +260,37 @@ PositionControllerOutput computePositionControl(
     clampNorm(state->integral[0], state->integral[1], max_integral);
   }
 
+  float history_vx = vx;
+  float history_vy = vy;
+
+  // 機体座標の写像の補正（出力する指令だけを事前に歪ませる。遅延補償の履歴には、実際に進むと見込む速度を残す）
+  if (config.body_map_enabled && input.has_heading && std::isfinite(input.heading)) {
+    const float c = std::cos(input.heading);
+    const float s = std::sin(input.heading);
+    const float bx = c * vx + s * vy;    // グローバル → 機体
+    const float by = -s * vx + c * vy;
+    const float* m = config.body_map_inv;
+    const float cx = m[0] * bx + m[1] * by;
+    const float cy = m[2] * bx + m[3] * by;
+    vx = c * cx - s * cy;                // 機体 → グローバル
+    vy = s * cx + c * cy;
+    const float corrected = std::hypot(vx, vy);
+    clampNorm(vx, vy, std::max(max_velocity, 0.f));  // 補正で上限を超えないようにする
+    // 上限で縮めた分だけ、実際に進む速度も意図した速度より遅くなる。履歴も同じ比率で縮めないと、
+    // 予測位置が実際より先へ進む
+    if (corrected > 1e-6f) {
+      const float ratio = std::hypot(vx, vy) / corrected;
+      history_vx *= ratio;
+      history_vy *= ratio;
+    }
+  }
+
+  if (effectiveLatencyComp(config) > 0.f) {
+    recordCommand(state, input.now_ms, history_vx, history_vy);
+  } else {
+    clearCommandHistory(state);
+  }
+
   PositionControllerOutput out;
   out.polar_velocity_r = std::hypot(vx, vy);
   out.polar_velocity_theta = std::atan2(vy, vx);
@@ -185,6 +298,20 @@ PositionControllerOutput computePositionControl(
   out.reason = PositionControllerReason::Ok;
   out.feedforward_rejected = feedforward_rejected;
   return out;
+}
+
+bool setBodyVelocityMap(PositionControllerConfig * config, float m00, float m01, float m10, float m11)
+{
+  if (!std::isfinite(m00) || !std::isfinite(m01) || !std::isfinite(m10) || !std::isfinite(m11)) return false;
+  if (std::fabs(m00 - 1.f) >= 0.5f || std::fabs(m11 - 1.f) >= 0.5f || std::fabs(m01) >= 0.5f || std::fabs(m10) >= 0.5f) return false;
+  const float det = m00 * m11 - m01 * m10;
+  if (!(det > 0.3f)) return false;
+  config->body_map_inv[0] = m11 / det;
+  config->body_map_inv[1] = -m01 / det;
+  config->body_map_inv[2] = -m10 / det;
+  config->body_map_inv[3] = m00 / det;
+  config->body_map_enabled = true;
+  return true;
 }
 
 const char * toString(PositionControllerReason reason)
