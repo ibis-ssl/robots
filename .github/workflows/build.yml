@@ -1,0 +1,38 @@
+# SBCの実機用バイナリとシミュレータをビルドし、実機不要の試験を実行する。
+name: build
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build & test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 依存パッケージ
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libboost-dev python3-venv
+          python3 -m venv "$RUNNER_TEMP/sbc-test"
+          "$RUNNER_TEMP/sbc-test/bin/pip" install paramiko requests pyserial
+          echo "$RUNNER_TEMP/sbc-test/bin" >> "$GITHUB_PATH"
+      - name: 中継・制御・シミュレータのビルドと結合試験
+        run: ./cm4/build.sh
+      - name: 配備・復旧・帰還の単体試験
+        run: |
+          python3 -m unittest cm4.deploy.test_install host.lib.fleet.test_profiles \
+            host.lib.fleet.test_ssh host.lib.feedback.test_receiver host.lib.feedback.test_packet_layout
+      - name: OrionとAtlasのFW更新の模擬試験
+        working-directory: cm4/firmware
+        run: |
+          python3 -m unittest test_fw_version_reader test_all_can_updater test_mcu_update \
+            test_atlas_spi_update test_atlas_sub_spi test_atlas_updater

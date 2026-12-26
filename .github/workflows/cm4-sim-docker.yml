@@ -1,0 +1,62 @@
+# craneで使うOrionシミュレータを検査し、mainからのみGHCRへ公開する。
+name: cm4-sim docker
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'cm4/build.sh'
+      - 'cm4/Dockerfile'
+      - 'shared/**'
+      - 'orion/sbc/**'
+      - 'orion/simulation/**'
+      - '.github/workflows/cm4-sim-docker.yml'
+  pull_request:
+    paths:
+      - 'cm4/build.sh'
+      - 'cm4/Dockerfile'
+      - 'shared/**'
+      - 'orion/sbc/**'
+      - 'orion/simulation/**'
+      - '.github/workflows/cm4-sim-docker.yml'
+
+concurrency:
+  group: cm4-sim-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build cm4-sim image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/ibis-ssl/orion-cm4-sim
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: シミュレータのビルド
+        run: |
+          docker build -f cm4/Dockerfile -t "$IMAGE:$GITHUB_SHA" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+      - name: craneと同じ起動方法で確認
+        run: docker run --rm --entrypoint tini "$IMAGE:$GITHUB_SHA" -- cm4_sim --help
+      - name: SHAタグとlatestを公開して匿名で再取得
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
+          docker logout ghcr.io
+          export DOCKER_CONFIG="$(mktemp -d)"
+          docker pull "$IMAGE:$GITHUB_SHA"
+          docker pull "$IMAGE:latest"
+          test "$(docker inspect -f '{{.Id}}' "$IMAGE:$GITHUB_SHA")" = "$(docker inspect -f '{{.Id}}' "$IMAGE:latest")"
+          docker run --rm "$IMAGE:$GITHUB_SHA" cm4_sim --help
