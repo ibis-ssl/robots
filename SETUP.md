@@ -34,7 +34,7 @@ python3 cm4/deploy/device.py check
 
 ### Atlas 0番機のWi-Fi
 
-0番機では `wlan0` の固定IPv4を `192.168.20.100/24` に設定します。`ip -4 addr show dev wlan0` で確認してください。
+0番機ではホスト名を `atlas-00`、配備ユーザーを `ibis` にします。デバイスツリーの機種名は `Radxa Cubie A7Z` です。`wlan0` の `SSL_ibis` には固定IPv4 `192.168.20.100/24` とゲートウェイ `192.168.20.1` を設定し、Wi-Fi省電力を無効にします。`ip -4 addr show dev wlan0` で確認してください。
 
 ## 起動と確認
 

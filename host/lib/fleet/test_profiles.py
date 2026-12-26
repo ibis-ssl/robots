@@ -25,6 +25,7 @@ class Profiles(unittest.TestCase):
 
     def test_atlas_number_and_install_root(self):
         cfg = resolve(dict(profile="atlas-cubie-a7z", machine_no=7))
+        self.assertEqual(cfg["board"], "Radxa Cubie A7Z")
         unit = render(cfg, "radxa", "/home/radxa", "/home/radxa/robots")[TARGET]
         self.assertIn("device.py check atlas-cubie-a7z 7", unit)
         self.assertIn("atlas_spi.py 7", unit)

@@ -13,7 +13,7 @@ uv sync --extra fleet
 ```json
 {
   "hosts": [
-    {"machine_no": 0, "profile": "atlas-cubie-a7z", "ssh_user": "radxa"},
+    {"machine_no": 0, "profile": "atlas-cubie-a7z", "ssh_user": "ibis"},
     {"machine_no": 1, "profile": "orion-cm4", "ssh_user": "ibis"}
   ]
 }

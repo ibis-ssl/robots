@@ -1,5 +1,5 @@
 {
-  "machine": "atlas", "board": "CubieA7Z",
+  "machine": "atlas", "board": "Radxa Cubie A7Z",
   "enabled": true, "startup": "direct", "camera": false,
   "interface": "wlan0"
 }
