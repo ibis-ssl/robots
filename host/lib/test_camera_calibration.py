@@ -12,6 +12,54 @@ import numpy as np
 from cm4.camera import calibration as cal, cam_server_v3 as server
 
 
+from host.lib.ball_calibration import (
+    BackgroundScan, background_colors, front_roi, merge_exclusions, register_ball,
+)
+
+
+class ColorTest(unittest.TestCase):
+    def setUp(self):
+        hsv = np.zeros((480, 640, 3), np.uint8)
+        hsv[:] = (55, 130, 180)
+        cv2.circle(hsv, (320, 380), 25, (179, 215, 240), -1)
+        hsv[320:425, 460:580] = (2, 190, 150)
+        self.frame = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+        self.p = dict(cal.DEFAULT, **register_ball(self.frame, [front_roi(self.frame)]))
+
+    def test_manual_exclusion(self):
+        def detect():
+            return cal.detect(self.frame, self.p, server.camera_accel.color_mask)
+        self.assertGreater(detect()[0], 450)
+        colors = background_colors(self.frame, self.p)
+        removed, added, protected = merge_exclusions(self.p, colors)
+        self.assertEqual((added, protected), (1, 1))
+        self.p.update(exclude_bins=removed)
+        self.assertEqual(detect()[:2], (320, 380))
+        self.assertEqual(merge_exclusions(self.p, colors)[1], 0)
+        self.frame[:, :420] = 0
+        self.assertEqual(detect()[2], 0)
+        with self.assertRaises(ValueError):
+            front_roi(self.frame)
+
+    def test_scan_and_validation(self):
+        scan = BackgroundScan("fast")
+        for _ in range(2):
+            scan.add(np.array([12, 13]))
+        self.assertFalse(scan.colors())
+        scan.add(np.array([13]))
+        self.assertEqual(scan.colors(), [13])
+        for ids in [[-1], [cal.BIN_COUNT], [1.2], self.p["ball_bins"]]:
+            with self.assertRaises(ValueError):
+                cal.normalize(dict(self.p, exclude_bins=ids))
+        with self.assertRaises(ValueError):
+            register_ball(self.frame, [(0, 0, 50, 50)])
+
+    def test_endpoints(self):
+        hsv = np.array([[[0, 0, 0], [179, 255, 255]]], dtype=np.uint8)
+        bgr = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
+        self.assertEqual(cal.color_bins(bgr).tolist(), [0, cal.BIN_COUNT - 1])
+
+
 class CalibrationTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -117,4 +165,44 @@ class CalibrationTest(unittest.TestCase):
             self.assertEqual(panel.config["gain"], 35)
             self.assertEqual(json.loads(self.path.read_text()), self.old)
             panel.pause()
+            app.processEvents()
+
+    def test_exclusion_widgets(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from host.apps import cam_viewer as viewer
+        from host.apps.camera_calibration import recognize_live
+        app = viewer.QApplication.instance() or viewer.QApplication([])
+        with patch.object(viewer.threading.Thread, "start"), patch.object(
+                viewer, "build_debug_connection_config", return_value=dict(api_server="x", mcast_group="x", mcast_port=1)):
+            window = viewer.CameraWindow(7)
+            self.addCleanup(window.close)
+            panel = window.calibration
+            panel.connect_server(self.api.get("/params").json)
+            frame = np.zeros((480, 640, 3), np.uint8)
+            cv2.circle(frame, (320, 300), 25, (179, 220, 230), -1)
+            frame[200:300, 440:570] = (2, 195, 145)
+            frame = cv2.cvtColor(frame, cv2.COLOR_HSV2BGR)
+            panel.finish(window._params_cancel, "frame", cv2.imencode(".png", frame)[1].tobytes())
+            panel.front()
+            self.assertTrue(panel.config["ball_bins"])
+            panel.region((465, 250, 5, 5), True)
+            panel.exclude_regions()
+            self.assertEqual(window.paired_coords[:2], (320, 300))
+            panel.clear_exclusions()
+            panel.begin_scan()
+            self.assertIsNotNone(panel.scan)
+            self.assertFalse(panel.freeze.isEnabled())
+            frame[:, :400] = 0
+            raw = cv2.imencode(".png", frame)[1].tobytes()
+            for _ in range(4):
+                panel.display_live(panel.stats_generation, recognize_live(raw, panel.config, False, True))
+            panel.end_scan(True)
+            self.assertTrue(panel.config["exclude_bins"])
+            panel.fields["gain"].setValue(36)
+            self.assertTrue(panel.config["exclude_bins"])
+            self.assertEqual(recognize_live(raw, panel.config, False)[2][2], 0)
+            panel.begin_scan()
+            panel.end_scan(False)
+            self.assertTrue(panel.config["exclude_bins"])
+            self.assertEqual(json.loads(self.path.read_text()), self.old)
             app.processEvents()

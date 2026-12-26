@@ -1,4 +1,5 @@
 """CM4とPCで認識設定の検証、マスク処理、単一候補の選択を共有する。"""
+from functools import lru_cache
 import math
 
 import cv2
@@ -11,11 +12,20 @@ LIMITS = {
 }
 DEFAULT = dict(hsv_min=[0, 100, 100], hsv_max=[15, 255, 255],
                opening=5, min_area=0, max_area=0, min_radius=0, circularity=0)
+COLOR_KEYS = ("ball_bins", "exclude_bins")
+BIN_COUNT = 60 * 16 * 16
 UVC = ("exposure", "gain", "frequency")
 KERNELS = {n: np.ones((n, n), np.uint8) for n in (3, 5, 7)}
 
 
 def check(p):
+    for key in COLOR_KEYS:
+        bins = p.get(key, [])
+        if (not isinstance(bins, list) or len(bins) > BIN_COUNT
+                or any(type(i) is not int or not 0 <= i < BIN_COUNT for i in bins)):
+            raise ValueError(key)
+    if set(p.get("ball_bins", [])).intersection(p.get("exclude_bins", [])):
+        raise ValueError("球の保護色が除外色に含まれています")
     for key in ("hsv_min", "hsv_max"):
         v = p.get(key)
         if not isinstance(v, list) or len(v) != 3 or any(
@@ -44,7 +54,7 @@ def normalize(data, defaults=DEFAULT):
         raise ValueError("modes")
     base = {**defaults, **data}
     base.pop("modes", None)
-    allowed = set(DEFAULT) | set(UVC)
+    allowed = set(DEFAULT) | set(UVC) | set(COLOR_KEYS)
     if base.keys() - allowed:
         raise ValueError("未対応の設定項目があります")
     check(base)
@@ -89,8 +99,34 @@ def select(mask, p=DEFAULT, overlay=None):
     return result
 
 
+def color_bins(bgr):
+    """Hを3刻み、S・Vを16刻みに分け、各画素を1個の整数にする。"""
+    hsv = cv2.cvtColor(bgr.reshape(-1, 1, 3), cv2.COLOR_BGR2HSV).reshape(-1, 3)
+    h, s, v = hsv.T
+    return (h.astype(np.uint16) // 3) * 256 + (s & 240) + (v >> 4)
+
+
+@lru_cache(maxsize=4)
+def exclusion_table(bins):
+    table = np.zeros(BIN_COUNT, np.uint8)
+    table[list(bins)] = 255
+    return table
+
+
+def remove_colors(frame, mask, excluded):
+    # 候補だけHSVに変換し、通常のNEON経路で全画面の色変換を避ける。
+    points = cv2.findNonZero(mask)
+    if points is not None:
+        x, y = points[:, 0, :].T
+        ids = color_bins(frame[y, x])
+        reject = exclusion_table(tuple(excluded))[ids] != 0
+        mask[y[reject], x[reject]] = 0
+
+
 def detect(frame, p, color_mask, overlay=None):
     mask = color_mask(frame, np.asarray(p["hsv_min"]), np.asarray(p["hsv_max"]))
+    if p.get("exclude_bins"):
+        remove_colors(frame, mask, p["exclude_bins"])
     if p["opening"]:
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, KERNELS[p["opening"]])
     return (*select(mask, p, overlay), mask)

@@ -77,7 +77,9 @@ class FrameLabel(QLabel):
             self._selection_end = event.position().toPoint()
             rect = QRect(self._selection_start, self._selection_end).normalized()
             rect = rect.intersected(self.rect())
-            if rect.width() > 3 and rect.height() > 3:
+            if event.button() == Qt.RightButton and rect.width() <= 3 and rect.height() <= 3:
+                rect = QRect(self._selection_start, self._selection_start)
+            if (rect.width() > 3 and rect.height() > 3) or (event.button() == Qt.RightButton and not rect.isEmpty()):
                 scale_x = self.source_size[0] / self.width()
                 scale_y = self.source_size[1] / self.height()
                 roi = (
@@ -286,7 +288,7 @@ class CameraWindow(QWidget):
 
     def refresh_modes(self):
         for mode, button in self.mode_buttons.items():
-            button.setEnabled(self.calibration.frozen is None and self.mode_enabled and not self.mode_busy and mode != self.current_mode)
+            button.setEnabled(self.calibration.scan is None and self.calibration.frozen is None and self.mode_enabled and not self.mode_busy and mode != self.current_mode)
         text = "映像待ち"
         if self.mode_size:
             width, height = self.mode_size

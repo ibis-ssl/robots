@@ -18,34 +18,8 @@ from PySide6.QtWidgets import (
 
 from cm4.camera import calibration as cal, camera_accel
 from host.lib.cm4_camera_client import build_connection_config
-
-
-def estimate(samples, background):
-    """球の色相を円周上で展開し、背景と重なる余白を各軸で削る。"""
-    h = samples[:, 0].astype(float)
-    center = np.angle(np.exp(1j * h * np.pi / 90).mean()) * 90 / np.pi
-
-    def unwrap(a):
-        v = a.astype(float)
-        v[:, 0] = (v[:, 0] - center + 90) % 180 - 90 + center
-        return v
-
-    lo, hi = np.percentile(unwrap(samples), (2, 98), axis=0)
-    lower, upper = lo - [6, 35, 35], hi + [6, 35, 35]
-    if len(background):
-        bg = unwrap(background)
-        bg = bg[((bg >= lower) & (bg <= upper)).all(axis=1)]
-        for i in range(3):
-            left, right = bg[:, i][bg[:, i] < lo[i]], bg[:, i][bg[:, i] > hi[i]]
-            if left.size:
-                lower[i] = (left.max() + lo[i]) / 2
-            if right.size:
-                upper[i] = (right.min() + hi[i]) / 2
-
-    def bounds(a):
-        return [int(a[0]) % 180, *a[1:].clip(0, 255).astype(int).tolist()]
-
-    return bounds(np.floor(lower)), bounds(np.ceil(upper))
+from host.lib.ball_calibration import (BackgroundScan, background_colors, front_roi,
+                                       merge_exclusions, register_ball)
 
 
 def graph(data, histogram=False):
@@ -66,7 +40,7 @@ def graph(data, histogram=False):
     return pix
 
 
-def recognize_live(raw, config, outlines):
+def recognize_live(raw, config, outlines, collecting=False):
     """受信したJPEGを一度だけ展開し、PCで単一フレームの認識と計測を行う。"""
     image = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
     if image is None or image.shape[:2] not in ((480, 640), (720, 1280)):
@@ -85,7 +59,8 @@ def recognize_live(raw, config, outlines):
     dx, dy = ((x - w/2) / scale, (y - h/2) / scale) if area else (0, 0)
     edge = bool(area and radius >= min(x, y, w-x, h-y))
     sample = (dx, dy, radius / scale, area / scale**2, edge, elapsed)
-    return image, mask, (x, y, area), mode, sample
+    colors = background_colors(image, p, min_pixels=4) if collecting else None
+    return image, mask, (x, y, area), mode, sample, colors
 
 
 class Calibration(QWidget):
@@ -97,6 +72,7 @@ class Calibration(QWidget):
         self.viewer = viewer
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="camera-preview")
         self.recognized.connect(self.display_live)
+        self.scan = None
         self.processing = False
         self.samples = deque(maxlen=200)
         self.times = deque(maxlen=200)
@@ -175,11 +151,12 @@ class Calibration(QWidget):
                 grid.addWidget(self.manual, 0, 3)
                 grid.addWidget(QLabel("撮影条件はPCでは試せません。「機体に保存」で反映されます。"), 1, 3)
             elif title == "色抽出":
-                self.hist = QLabel("固定画像で球を左、背景を右ドラッグ")
+                self.hist = QLabel("球全体を左ドラッグで囲んでください。背景の指定は任意です。")
                 grid.addWidget(self.hist, 0, 6, 3, 1)
                 tools = QHBoxLayout()
                 grid.addLayout(tools, 3, 0, 1, 7)
-                button(tools, "HSV推定", self.suggest)
+                button(tools, "正面の球を登録", self.front)
+                button(tools, "左選択の球を登録", self.suggest)
                 button(tools, "選択解除", self.clear_samples)
                 self.compare = QCheckBox("固定時の設定で比較")
                 self.compare.toggled.connect(self.preview)
@@ -197,6 +174,24 @@ class Calibration(QWidget):
         self.no_ball.toggled.connect(self.reset_stats)
         layout.addWidget(self.no_ball)
         button(layout, "計測開始", self.reset_stats)
+        self.background_tab = QWidget()
+        self.tabs.addTab(self.background_tab, "背景色の除外")
+        controls = QVBoxLayout(self.background_tab)
+        self.color_summary = QLabel()
+        controls.addWidget(self.color_summary)
+        manual = QHBoxLayout()
+        controls.addLayout(manual)
+        manual.addWidget(QLabel("① 手動　画像を固定し、誤検出した色を右クリックまたは右ドラッグ"))
+        self.exclude_button = button(manual, "指定色を除外", self.exclude_regions)
+        controls.addWidget(QLabel("② 走査　球を画角から外し、収集中にカメラをゆっくり動かしてください。"))
+        scan_bar = QHBoxLayout()
+        controls.addLayout(scan_bar)
+        self.begin_button = button(scan_bar, "背景収集開始", self.begin_scan)
+        self.end_button = button(scan_bar, "終了して除外", lambda: self.end_scan(True))
+        self.cancel_button = button(scan_bar, "収集を破棄", lambda: self.end_scan(False))
+        self.clear_button = button(scan_bar, "除外色をクリア", self.clear_exclusions)
+        self.progress = QLabel()
+        controls.addWidget(self.progress)
         actions = QHBoxLayout()
         root.addLayout(actions)
         self.live = QCheckBox("PCライブ試行")
@@ -209,6 +204,13 @@ class Calibration(QWidget):
         button(actions, "読込", lambda: self.file(False))
         button(actions, "書出", lambda: self.file(True))
         button(actions, "初期値を編集欄へ", lambda: self.load(self.defaults))
+        self.locked_widgets = [self.scope, self.freeze, self.exclude_button, self.begin_button,
+                               self.clear_button, self.live]
+        for layout in (bar, actions):
+            for i in range(layout.count()):
+                widget = layout.itemAt(i).widget()
+                if isinstance(widget, QPushButton):
+                    self.locked_widgets.append(widget)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.render = QTimer(self)
@@ -251,7 +253,7 @@ class Calibration(QWidget):
             return
         generation = self.stats_generation
         self.processing = True
-        task = self.pool.submit(recognize_live, raw, config, self.outlines.isChecked())
+        task = self.pool.submit(recognize_live, raw, config, self.outlines.isChecked(), self.scan is not None)
 
         def complete(future):
             if self.viewer.running and not future.cancelled():
@@ -267,7 +269,17 @@ class Calibration(QWidget):
         if isinstance(result, Exception):
             self.status.setText(str(result))
             return
-        image, mask, coords, mode, sample = result
+        image, mask, coords, mode, sample, colors = result
+        if self.scan is not None:
+            if mode != self.scan.mode:
+                self.end_scan(False)
+                self.viewer.set_message("撮影モードが変わったため、収集を破棄しました。")
+                return
+            self.scan.add(colors)
+            if self.scan.frames == 1 or self.scan.frames % 5 == 0:
+                p = cal.effective(self.config, mode)
+                _, added, kept = merge_exclusions(p, self.scan.colors())
+                self.progress.setText(f"収集中 {self.scan.frames} 枚　追加候補 {added} 色　球と重複 {kept} 色")
         now = time.monotonic()
         if self.sample_mode != mode or (self.times and now - self.times[-1] > 1):
             self.invalidate_stats()
@@ -279,6 +291,9 @@ class Calibration(QWidget):
 
     def reset(self):
         self.timer.stop()
+        self.scan = None
+        self.lock_scan(False)
+        self.progress.clear()
         self.live.setChecked(False)
         self.invalidate_stats()
         self.setEnabled(False)
@@ -324,6 +339,7 @@ class Calibration(QWidget):
         self.loading = False
         self.manual.setEnabled("exposure" not in self.defaults and not self.mode)
         self.enable_uvc()
+        self.show_colors()
 
     def enable_uvc(self):
         for key in cal.UVC:
@@ -347,6 +363,8 @@ class Calibration(QWidget):
         d = {k: values[k] for k in cal.LIMITS if self.manual.isChecked() or k not in cal.UVC}
         for side in ("min", "max"):
             d["hsv_" + side] = [values[c + "_" + side] for c in "hsv"]
+        existing = self.config["modes"].get(self.mode, {}) if self.mode else self.config
+        d.update({k: existing[k] for k in cal.COLOR_KEYS if k in existing})
         if self.mode:
             self.config["modes"][self.mode] = {k: v for k, v in d.items() if self.config.get(k) != v}
         else:
@@ -464,7 +482,7 @@ class Calibration(QWidget):
 
     def clear_samples(self):
         self.regions = []
-        self.hist.setText("固定画像で球を左、背景を右ドラッグ")
+        self.hist.setText("球全体を左ドラッグで囲んでください。背景の指定は任意です。")
         self.region_label.clear()
         self.viewer.raw_label.clear_selection()
         self.compare.setChecked(False)
@@ -472,29 +490,159 @@ class Calibration(QWidget):
 
     def region(self, roi, bg=False):
         if self.frozen is None:
-            self.viewer.set_message("先に「画像を固定」を押し、球の内側を左、背景を右ドラッグしてください。")
+            self.viewer.set_message("「画像を固定」を押し、球全体を左ドラッグで囲んでください。")
             return
         self.regions.append((bg, roi))
         self.viewer.raw_label.clear_selection()
         self.suggest(False)
+        if bg:
+            self.tabs.setCurrentWidget(self.background_tab)
+            self.viewer.set_message("背景を選択しました。「指定色を除外」で編集欄に反映します。")
         self.preview()
 
     def suggest(self, apply=True):
-        samples = [[], []]
-        for bg, (x,y,w,h) in self.regions:
-            samples[int(bg)].append(cv2.cvtColor(self.frozen[y:y+h,x:x+w], cv2.COLOR_BGR2HSV).reshape(-1,3))
-        self.region_label.setText(f"球 {len(samples[0])}  背景 {len(samples[1])}  ヒストグラム H / S / V")
-        if not samples[0]:
+        samples = []
+        for bg, (x, y, w, h) in self.regions:
+            if not bg:
+                roi = self.frozen[y:y+h, x:x+w]
+                samples.append(cv2.cvtColor(roi, cv2.COLOR_BGR2HSV).reshape(-1, 3))
+        self.region_label.setText(f"球 {len(samples)}  背景 {len(self.regions)-len(samples)}  H / S / V")
+        if not samples:
+            if apply:
+                self.viewer.set_message("固定した画像で球全体を左ドラッグで囲んでください。")
             return
-        ball = np.concatenate(samples[0])
-        self.hist.setPixmap(graph(ball.T, True))
-        if apply:
-            low, high = estimate(ball, np.concatenate(samples[1]) if samples[1] else [])
-            target = self.config["modes"].setdefault(self.mode, {}) if self.mode else self.config
-            target.update(hsv_min=low, hsv_max=high)
-            self.change_scope()
+        self.hist.setPixmap(graph(np.concatenate(samples).T, True))
+        if not apply:
+            return
+        if self.mode and self.mode != self.frame_mode():
+            self.viewer.set_message("固定画像と編集対象の撮影モードを合わせてください。")
+            return
+        target = self.color_target()
+        if target is None:
+            return
+        try:
+            settings = register_ball(self.frozen, [roi for bg, roi in self.regions if not bg])
+        except ValueError as exc:
+            self.viewer.set_message(str(exc))
+            return
+        target.update(settings)
+        self.change_scope()
+        self.compare.setChecked(False)
+        self.preview()
+        self.viewer.set_message(
+            f"球を登録しました。HSV {settings['hsv_min']} ～ {settings['hsv_max']}。"
+            "除外色はリセットされました。次は「背景色の除外」で調整してください。")
+
+    def front(self):
+        if self.frozen is None:
+            self.viewer.set_message("カメラの左右中央に球を置き、「画像を固定」を押してください。")
+            return
+        try:
+            roi = front_roi(self.frozen)
+        except ValueError as exc:
+            self.viewer.set_message(str(exc))
+            return
+        self.clear_samples()
+        self.regions.append((False, roi))
+        self.suggest()
+
+    def color_target(self):
+        mode = self.frame_mode() if self.frozen is not None else self.viewer.current_mode
+        if self.mode and self.mode != mode:
+            self.viewer.set_message("編集対象を現在の撮影モードに合わせてください。")
+            return None
+        if self.mode:
+            return self.config["modes"].setdefault(self.mode, {})
+        keys = {"hsv_min", "hsv_max", *cal.COLOR_KEYS}
+        if any(keys.intersection(patch) for patch in self.config["modes"].values()):
+            self.viewer.set_message("モード別の色設定があります。編集対象を現在の撮影モードに合わせてください。")
+            return None
+        return self.config
+
+    def show_colors(self):
+        p = cal.effective(self.config, self.mode)
+        self.color_summary.setText(f"球の保護色 {len(p.get('ball_bins', []))}　除外色 {len(p.get('exclude_bins', []))}"
+                                   "　球と重複する色は除外しません。")
+
+    def apply_exclusions(self, ids):
+        target = self.color_target()
+        if target is None:
+            return
+        p = cal.effective(self.config, self.mode)
+        colors, added, kept = merge_exclusions(p, ids)
+        target["exclude_bins"] = colors
+        self.progress.setText(f"追加 {added} 色　球と重複して保護 {kept} 色　機体は未変更です。")
+        self.show_colors()
+        self.invalidate_stats()
+        self.compare.setChecked(False)
+        self.preview()
+
+    def exclude_regions(self):
+        boxes = [roi for bg, roi in self.regions if bg]
+        if self.frozen is None or not boxes:
+            self.viewer.set_message("固定画像で誤検出した色を右クリックまたは右ドラッグしてください。")
+            return
+        p = cal.effective(self.config, self.mode)
+        colors = set()
+        for x, y, w, h in boxes:
+            colors.update(background_colors(self.frozen[y:y+h, x:x+w], p))
+        self.apply_exclusions(colors)
+        self.regions = [(bg, roi) for bg, roi in self.regions if not bg]
+        self.suggest(False)
+        self.preview()
+
+    def clear_exclusions(self):
+        target = self.color_target()
+        if target is not None:
+            target["exclude_bins"] = []
+            self.progress.setText("除外色をクリアしました。")
+            self.show_colors()
+            self.invalidate_stats()
             self.compare.setChecked(False)
             self.preview()
+
+    def lock_scan(self, locked):
+        for widget in self.locked_widgets:
+            widget.setEnabled(not locked)
+        for i in range(self.tabs.count() - 1):
+            self.tabs.setTabEnabled(i, not locked)
+        self.end_button.setEnabled(locked)
+        self.cancel_button.setEnabled(locked)
+
+    def begin_scan(self):
+        if self.viewer.mode_busy or not self.viewer.current_mode or self.color_target() is None:
+            return
+        try:
+            cal.normalize(self.config, self.defaults)
+        except ValueError as exc:
+            self.viewer.set_message(str(exc))
+            return
+        if self.frozen is not None:
+            self.pause()
+        self.live.setChecked(True)
+        self.invalidate_stats()
+        self.scan = BackgroundScan(self.viewer.current_mode)
+        self.tabs.setCurrentWidget(self.background_tab)
+        self.lock_scan(True)
+        self.viewer.refresh_modes()
+        self.progress.setText("収集中　映像待ち")
+        self.viewer.set_message("球を映さずカメラを動かし、完了したら「終了して除外」を押してください。")
+
+    def end_scan(self, apply):
+        if self.scan is None:
+            return
+        if apply and self.scan.frames < 3:
+            self.viewer.set_message("3枚以上の画像が必要です。")
+            return
+        scan, self.scan = self.scan, None
+        self.lock_scan(False)
+        self.viewer.refresh_modes()
+        self.invalidate_stats()
+        if apply:
+            self.apply_exclusions(scan.colors())
+        else:
+            self.progress.setText("今回の収集を破棄しました。")
+        self.viewer.set_message("PCライブ試行で結果を確認してください。")
 
     def save_image(self):
         if self.frozen is None:
