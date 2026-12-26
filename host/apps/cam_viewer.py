@@ -5,13 +5,11 @@ import sys
 import threading
 import time
 
+from host.apps.camera_calibration import Calibration
 from host.lib.cm4_camera_client import (
     DEFAULT_MACHINE_NO,
-    apply_hsv_params,
-    build_connection_config,
     build_debug_connection_config,
     create_coord_socket,
-    estimate_hsv_params_from_frame_bytes,
     fetch_frame,
     iter_frame_pairs,
     fetch_hsv_params,
@@ -24,12 +22,9 @@ try:
     from PySide6.QtWidgets import (
         QApplication,
         QCheckBox,
-        QFormLayout,
-        QGroupBox,
         QHBoxLayout,
         QLabel,
         QPushButton,
-        QSlider,
         QSpinBox,
         QVBoxLayout,
         QWidget,
@@ -41,12 +36,11 @@ except ImportError as exc:
 SOURCE_FRAME_SIZE = (320, 240)
 DISPLAY_FRAME_SIZE = (480, 360)
 FRAME_FETCH_INTERVAL = 0.1
-HSV_DEFAULTS = {"h_min": 0, "h_max": 15, "s_min": 100, "s_max": 255, "v_min": 100, "v_max": 255}
-HSV_LIMITS = {"h_min": 180, "h_max": 180, "s_min": 255, "s_max": 255, "v_min": 255, "v_max": 255}
 
 
 class FrameLabel(QLabel):
     roi_selected = Signal(tuple)
+    background_selected = Signal(tuple)
 
     def __init__(self):
         super().__init__()
@@ -67,7 +61,7 @@ class FrameLabel(QLabel):
         self.update()
 
     def mousePressEvent(self, event):
-        if event.button() == Qt.LeftButton:
+        if event.button() in (Qt.LeftButton, Qt.RightButton):
             self._selection_start = event.position().toPoint()
             self._selection_end = self._selection_start
             self.update()
@@ -80,7 +74,7 @@ class FrameLabel(QLabel):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton and self._selection_start is not None:
+        if event.button() in (Qt.LeftButton, Qt.RightButton) and self._selection_start is not None:
             self._selection_end = event.position().toPoint()
             rect = QRect(self._selection_start, self._selection_end).normalized()
             rect = rect.intersected(self.rect())
@@ -93,7 +87,8 @@ class FrameLabel(QLabel):
                     max(1, int(rect.width() * scale_x)),
                     max(1, int(rect.height() * scale_y)),
                 )
-                self.roi_selected.emit(roi)
+                (self.roi_selected if event.button() == Qt.LeftButton else self.background_selected).emit(roi)
+            self.clear_selection()
             self.update()
         super().mouseReleaseEvent(event)
 
@@ -119,7 +114,6 @@ class ViewerSignals(QObject):
     mode_done = Signal(object, str)
     mode_access = Signal(object, bool)
     params_ready = Signal(object, object)
-    roi_estimated = Signal(dict)
 
 
 class CameraWindow(QWidget):
@@ -134,8 +128,6 @@ class CameraWindow(QWidget):
         self.signals = ViewerSignals()
         self._pair_lock = threading.Lock()
         self._pending_pair = None
-        self.slider_map = {}
-        self.last_raw_frame_bytes = None
 
         self._setup_ui()
         self.signals.frame_ready.connect(self.show_latest_pair)
@@ -145,7 +137,6 @@ class CameraWindow(QWidget):
         self.signals.mode_done.connect(self.finish_mode_switch)
         self.signals.mode_access.connect(self.update_mode_access)
         self.signals.params_ready.connect(self.apply_server_params)
-        self.signals.roi_estimated.connect(self.apply_estimated_params)
 
         self.apply_connection(self.machine_no)
         threading.Thread(target=self.frame_loop, daemon=True).start()
@@ -183,11 +174,12 @@ class CameraWindow(QWidget):
         root_layout.addWidget(self.connection_label)
 
         self.message_label = QLabel("Ready")
+        self.message_label.setWordWrap(True)
         root_layout.addWidget(self.message_label)
 
         image_layout = QHBoxLayout()
         self.raw_label = FrameLabel()
-        self.raw_label.roi_selected.connect(self.on_roi_selected)
+
 
         self.mask_label = QLabel()
         self.mask_label.setFixedSize(*DISPLAY_FRAME_SIZE)
@@ -204,7 +196,7 @@ class CameraWindow(QWidget):
             image_layout.addWidget(panel)
         root_layout.addLayout(image_layout)
 
-        root_layout.addWidget(QLabel("raw 画像をドラッグすると ROI から HSV を推定します。"))
+
         coords_layout = QHBoxLayout()
         self.common_coords = QCheckBox("共通座標（中心原点）")
         self.common_coords.setChecked(True)
@@ -214,30 +206,13 @@ class CameraWindow(QWidget):
         coords_layout.addWidget(self.coords_label, 1)
         root_layout.addLayout(coords_layout)
 
-        hsv_group = QGroupBox("HSV")
-        hsv_layout = QFormLayout(hsv_group)
-        for key in ("h_min", "h_max", "s_min", "s_max", "v_min", "v_max"):
-            slider = QSlider(Qt.Horizontal)
-            slider.setRange(0, HSV_LIMITS[key])
-            slider.setValue(HSV_DEFAULTS[key])
-            self.slider_map[key] = slider
-            hsv_layout.addRow(key.upper(), slider)
-        root_layout.addWidget(hsv_group)
-
-        button_layout = QHBoxLayout()
-        estimate_button = QPushButton("ROI 推定値を再適用")
-        estimate_button.clicked.connect(self.on_reapply_last_roi)
-        button_layout.addWidget(estimate_button)
-
-        apply_button = QPushButton("Apply")
-        apply_button.clicked.connect(self.on_apply_hsv)
-        button_layout.addWidget(apply_button)
-        button_layout.addStretch()
-        root_layout.addLayout(button_layout)
-
-        self.last_estimated_params = None
+        self.calibration = Calibration(self)
+        root_layout.addWidget(self.calibration)
+        self.raw_label.roi_selected.connect(self.calibration.region)
+        self.raw_label.background_selected.connect(lambda roi: self.calibration.region(roi, True))
 
     def closeEvent(self, event):
+        self.calibration.timer.stop()
         self.running = False
         self._params_cancel.set()
         super().closeEvent(event)
@@ -246,6 +221,7 @@ class CameraWindow(QWidget):
         self.apply_connection(self.machine_spin.value())
 
     def apply_connection(self, machine_no):
+        self.calibration.reset()
         self.machine_no = machine_no
         self.mode_busy = False
         self.mode_enabled = False
@@ -256,8 +232,6 @@ class CameraWindow(QWidget):
         self.coords_text = "000,000,000,000"
         self.coords_received = False
         self.paired_coords = None
-        self.last_raw_frame_bytes = None
-        self.last_estimated_params = None
         self.raw_label.clear_selection()
         host_interface = config.get("host_interface") or "unknown"
         host_ip = config.get("host_ip") or "unknown"
@@ -303,19 +277,11 @@ class CameraWindow(QWidget):
             return
         self.mode_enabled = params.get("mode_switch") is True
         self.refresh_modes()
-        hsv_min = params.get("hsv_min", [])
-        hsv_max = params.get("hsv_max", [])
-        if len(hsv_min) != 3 or len(hsv_max) != 3:
-            self.set_message("カメラのHSV設定が不正です")
-            return
-        self.set_message(f"機体{self.machine_no} の現在パラメータを取得しました")
-
-        self.slider_map["h_min"].setValue(int(hsv_min[0]))
-        self.slider_map["h_max"].setValue(int(hsv_max[0]))
-        self.slider_map["s_min"].setValue(int(hsv_min[1]))
-        self.slider_map["s_max"].setValue(int(hsv_max[1]))
-        self.slider_map["v_min"].setValue(int(hsv_min[2]))
-        self.slider_map["v_max"].setValue(int(hsv_max[2]))
+        if "config" in params:
+            self.calibration.connect_server(params)
+            self.set_message("画像を固定して色・形状を比較できます。試行・保存は機体の認識にも反映されます。")
+        else:
+            self.set_message("機体のカメラサーバーを更新すると調整機能が使えます。")
 
     def update_mode_access(self, cancel, enabled):
         if not cancel.is_set():
@@ -324,7 +290,7 @@ class CameraWindow(QWidget):
 
     def refresh_modes(self):
         for mode, button in self.mode_buttons.items():
-            button.setEnabled(self.mode_enabled and not self.mode_busy and mode != self.current_mode)
+            button.setEnabled(self.calibration.frozen is None and self.mode_enabled and not self.mode_busy and mode != self.current_mode)
         text = "映像待ち"
         if self.mode_size:
             width, height = self.mode_size
@@ -339,9 +305,10 @@ class CameraWindow(QWidget):
     def switch_mode(self, mode):
         number, cancel = self.machine_no, self._params_cancel
         self.mode_busy = True
+        self.calibration.invalidate_stats()
+        self.calibration.freeze.setEnabled(False)
         self.refresh_modes()
         self.raw_label.clear_selection()
-        self.last_estimated_params = None
 
         def worker():
             error = ""
@@ -358,71 +325,9 @@ class CameraWindow(QWidget):
         if cancel.is_set():
             return
         self.mode_busy = False
+        self.calibration.freeze.setEnabled(True)
         self.refresh_modes()
         self.set_message(f"モード切り替え失敗: {error}" if error else "撮影モードを変更しました")
-
-    def on_apply_hsv(self):
-        hsv_min = [self.slider_map["h_min"].value(), self.slider_map["s_min"].value(), self.slider_map["v_min"].value()]
-        hsv_max = [self.slider_map["h_max"].value(), self.slider_map["s_max"].value(), self.slider_map["v_max"].value()]
-        machine_no = self.machine_no
-
-        def worker():
-            try:
-                apply_hsv_params(machine_no, hsv_min, hsv_max)
-                self.signals.message_ready.emit(f"機体{machine_no} へ HSV を送信しました")
-            except Exception as exc:
-                self.signals.message_ready.emit(f"HSV 送信失敗: {exc}")
-
-        threading.Thread(target=worker, daemon=True).start()
-
-    def on_roi_selected(self, roi):
-        if self.last_raw_frame_bytes is None:
-            self.set_message("raw 画像が未取得のため ROI 推定できません")
-            return
-
-        frame_bytes = self.last_raw_frame_bytes
-        machine_no = self.machine_no
-
-        def worker():
-            try:
-                estimated = estimate_hsv_params_from_frame_bytes(frame_bytes, roi)
-                self.signals.roi_estimated.emit(estimated)
-                apply_hsv_params(machine_no, estimated["hsv_min"], estimated["hsv_max"])
-                self.signals.message_ready.emit(
-                    f"ROI 推定を適用: H={estimated['hsv_min'][0]}..{estimated['hsv_max'][0]} "
-                    f"S={estimated['hsv_min'][1]}..{estimated['hsv_max'][1]} "
-                    f"V={estimated['hsv_min'][2]}..{estimated['hsv_max'][2]}"
-                )
-            except Exception as exc:
-                self.signals.message_ready.emit(f"ROI 推定失敗: {exc}")
-
-        threading.Thread(target=worker, daemon=True).start()
-
-    def apply_estimated_params(self, estimated):
-        self.last_estimated_params = estimated
-        self.slider_map["h_min"].setValue(int(estimated["hsv_min"][0]))
-        self.slider_map["h_max"].setValue(int(estimated["hsv_max"][0]))
-        self.slider_map["s_min"].setValue(int(estimated["hsv_min"][1]))
-        self.slider_map["s_max"].setValue(int(estimated["hsv_max"][1]))
-        self.slider_map["v_min"].setValue(int(estimated["hsv_min"][2]))
-        self.slider_map["v_max"].setValue(int(estimated["hsv_max"][2]))
-
-    def on_reapply_last_roi(self):
-        if self.last_estimated_params is None:
-            self.set_message("再適用できる ROI 推定値がありません")
-            return
-
-        estimated = self.last_estimated_params
-        machine_no = self.machine_no
-
-        def worker():
-            try:
-                apply_hsv_params(machine_no, estimated["hsv_min"], estimated["hsv_max"])
-                self.signals.message_ready.emit(f"ROI 推定値を機体{machine_no}へ再適用しました")
-            except Exception as exc:
-                self.signals.message_ready.emit(f"ROI 推定値の再適用失敗: {exc}")
-
-        threading.Thread(target=worker, daemon=True).start()
 
     def frame_loop(self):
         previous = None
@@ -470,8 +375,10 @@ class CameraWindow(QWidget):
             self.update_pair(*pair)
 
     def update_pair(self, number, raw, mask, coords):
-        if number == self.machine_no:
+        if number == self.machine_no and self.calibration.frozen is None:
             self.update_frame("raw", raw, coords)
+            if self.calibration.outlines.isChecked() and coords:
+                mask = self.calibration.outline_mask(mask, coords)
             self.update_frame("mask", mask, coords)
 
     def coord_loop(self):
@@ -576,7 +483,6 @@ class CameraWindow(QWidget):
                     painter.end()
 
             if image_name == "raw":
-                self.last_raw_frame_bytes = image_bytes
                 self.raw_label.set_frame_pixmap(pixmap)
             else:
                 self.mask_label.setPixmap(pixmap)

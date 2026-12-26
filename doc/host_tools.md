@@ -165,7 +165,7 @@ uv run cm4-camera roi-calibrate --machine-no 10 --left 90 --top 180 --width 40 -
 
 ### `cam-viewer`
 
-CM4 側カメラサーバーの raw/mask 画像、座標、HSV 設定を確認する Qt GUI です。
+CM4の原画像・マスク・座標を表示し、撮影条件と認識条件を調整するQt GUIです。[キャリブレーション手順](camera.md#ボール認識のキャリブレーション)を参照してください。
 
 ```powershell
 uv run cam-viewer --machine-no 10
