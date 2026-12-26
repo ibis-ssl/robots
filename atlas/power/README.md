@@ -1,5 +1,7 @@
 # F303_boost
 
+[基板別の開発ルール](../../doc/board_rules.md)・[記録と整理](../../doc/work_log_rules.md)・[作業ログ](../../doc/work_log.md)・[保管一覧](../../doc/work_log/archive/README.md)
+
 STM32F303CBT6を使用した、Orion向け昇圧・キッカー・電源監視基板のファームウェアです。
 
 ## 開発環境

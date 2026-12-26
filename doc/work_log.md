@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-26 | [基板別の開発ルールと作業記録の統合](work_log/active/2026-12-26-board-rules.md) |
 | 2026-12-26 | [開発ルールと作業ログの整理](work_log/active/2026-12-26-log-management.md) |
 | 2026-12-26 | [球の色登録と背景色の除外](work_log/active/2026-12-26-background-colors.md) |
 | 2026-12-26 | [PCライブ試行と共通座標の統一](work_log/active/2026-12-26-live-preview.md) |
@@ -21,3 +22,40 @@
 | 2026-12-26 | [Atlas 0番機のA7Z移行](work_log/active/2026-12-26-atlas-00.md) |
 | 2026-12-26 | [機体統合後の通信仕様とcraneの参照確認](work_log/active/2026-12-26-specs-crane.md) |
 | 2026-12-26 | [AtlasのSPI専用化と機体上の配置](work_log/active/2026-12-26-atlas-spi.md) |
+
+## 基板別の記録
+
+| 日付 | 作業 |
+| --- | --- |
+| 2026-12-26 | [Atlas Subの単体起動確認](work_log/active/2026-12-26-atlas-sub-bringup.md) |
+| 2026-12-26 | [Atlas MainのJ15更新と再転送](work_log/active/2026-12-26-atlas-main-j15-update.md) |
+| 2026-12-26 | [Atlas MainのDualSenseの補機指令](work_log/active/2026-12-26-atlas-main-aux.md) |
+| 2026-12-25 | [Atlas MainのSubのCAN更新](work_log/active/2026-12-25-atlas-main-sub-update.md) |
+| 2026-12-25 | [Atlas MainのSPI2の接続と転送試験](work_log/active/2026-12-25-atlas-main-spi.md) |
+| 2026-12-25 | [Atlas MainのJ15の指令・帰還とSubの応答](work_log/active/2026-12-25-atlas-main-j15-control.md) |
+| 2026-12-20 | [Atlasステアの互換ブートとRESET応答](work_log/active/2026-12-20-atlas-steer-reset.md) |
+| 2026-12-19 | [Atlasステアの温度・電圧帰還と校正通知](work_log/active/2026-12-19-atlas-steer-temp.md) |
+| 2026-12-18 | [Atlasステアの操舵方向の確認](work_log/active/2026-12-18-atlas-steer-atlas-steer-direction.md) |
+| 2026-12-17 | [Atlasステアの単体CANとID 1のLED・Duty](work_log/active/2026-12-17-atlas-steer-id1-duty.md) |
+| 2026-12-17 | [Atlas Mainの公開コマンドの起動確認](work_log/active/2026-12-17-atlas-main-tools.md) |
+| 2026-12-13 | [Atlas Mainの駆動状態通知](work_log/active/2026-12-13-atlas-main-drive-status.md) |
+| 2026-12-04 | [Atlas Mainの診断ツールとセンサーの確認](work_log/active/2026-12-04-atlas-main-dualsense-dpad.md) |
+| 2026-12-04 | [Atlas MainのRTTによる駆動・操作試験](work_log/active/2026-12-04-atlas-main-main-rtt-10a.md) |
+| 2026-12-03 | [Atlasステアの初期化上限と中立移動PID](work_log/active/2026-12-03-atlas-steer-atlas-init-limits.md) |
+| 2026-11-22 | [Atlas MainのRTTによる駆動・操作試験](work_log/active/2026-11-22-atlas-main-main-rtt-accel-ff.md) |
+| 2026-11-22 | [Atlas MainのC610とモーターの駆動評価](work_log/active/2026-11-22-atlas-main-c610-500hz.md) |
+| 2026-11-21 | [Atlas Mainの診断ツールとセンサーの確認](work_log/active/2026-11-21-atlas-main-boot-board-reset.md) |
+| 2026-11-21 | [Atlas MainのデバッグUARTの表示](work_log/active/2026-11-21-atlas-main-debug-uart.md) |
+| 2026-11-21 | [Atlas MainのステアのFault調査と更新](work_log/active/2026-11-21-atlas-main-steer-fault-capture.md) |
+| 2026-11-21 | [Atlas MainのRTTによる駆動・操作試験](work_log/active/2026-11-21-atlas-main-main-rtt-gui.md) |
+| 2026-11-21 | [Atlas MainのCAN2での電源接続](work_log/active/2026-11-21-atlas-main-power-on-can2.md) |
+| 2026-11-21 | [Atlas MainのC610とモーターの駆動評価](work_log/active/2026-11-21-atlas-main-c610-baseline.md) |
+| 2026-11-20 | [AtlasステアのC610の通信と速度表示](work_log/active/2026-11-20-atlas-steer-c610-can-timing.md) |
+| 2026-11-19 | [Atlasステアの操舵ゲインとパラメーター](work_log/active/2026-11-19-atlas-steer-steering-gain-live.md) |
+| 2026-11-19 | [AtlasステアのC610の通信と速度表示](work_log/active/2026-11-19-atlas-steer-c610-gui-speed.md) |
+| 2026-11-18 | [Atlasステアの初回書き込みと2基板のCAN接続](work_log/active/2026-11-18-atlas-steer-atlas-can-fw.md) |
+| 2026-11-14 | [Atlasステアの電流計測と電流制限](work_log/active/2026-11-14-atlas-steer-drv8231a-current-regulation-review.md) |
+| 2026-10-10 | [Orion BLDCのビルドと解析DB](work_log/active/2026-10-10-orion-bldc-build.md) |
+| 2026-08-27 | [Orion電源基板の昇圧中のOTAと復帰](work_log/active/2026-08-27-orion-power-ota.md) |
+| 2026-08-27 | [Orion Subのブート書き込みと更新照合](work_log/active/2026-08-27-orion-sub-ota.md) |
+| 2026-08-27 | [Orion BLDCのブート書き込みと更新照合](work_log/active/2026-08-27-orion-bldc-ota.md) |

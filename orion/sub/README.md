@@ -1,5 +1,7 @@
 # Orion_F303_sub
 
+[基板別の開発ルール](../../doc/board_rules.md)・[記録と整理](../../doc/work_log_rules.md)・[作業ログ](../../doc/work_log.md)・[保管一覧](../../doc/work_log/archive/README.md)
+
 STM32F303CBT6を使用したサブ基板用ファームウェアです。ドリブラーESC、サーボ、
 ボールセンサ、バッテリ電圧、CAN通信、ESCテレメトリを扱います。
 

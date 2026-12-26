@@ -1,6 +1,6 @@
 # 開発手順
 
-プロジェクトルートをカレントディレクトリにしたWindows PowerShellで実行します。ソース、文書、スクリプトはUTF-8で保存します。
+Windows PowerShellを使います。着手時のGit操作はrobotsのルートで、基板用のコマンドは `atlas/main/` で実行します。ソース、文書、スクリプトはUTF-8で保存します。
 
 ## 着手時の確認
 
@@ -30,30 +30,7 @@ uv run --locked python -m unittest discover -s Tests -p test_main_rtt_gui.py
 
 ## 共通仕様リポジトリ
 
-複数レイヤー・リポジトリにまたがる仕様は、`specs/`のGit submodule（`https://github.com/ibis-ssl/specs.git`）で参照します。新規取得時は次のコマンドを使用します。
-
-```powershell
-git clone --recurse-submodules https://github.com/ibis-ssl/4WS_MainFW.git
-```
-
-既存の作業コピーや親リポジトリの更新後は、プロジェクトルートで次を実行し、親リポジトリが記録したコミットを取得します。
-
-```powershell
-git submodule update --init --recursive
-```
-
-参照する仕様の版を変更する場合は、`specs/`内で対象コミットをcheckoutし、親リポジトリで`git add specs`して参照コミットの変更をコミットします。共通仕様の変更は仕様リポジトリ側で管理し、FW固有の実装状況・検証結果は本リポジトリの`doc/`へ記録します。submoduleの追加自体はFWの実装済み・実機検証済み範囲を変更しません。
-
-仕様の更新後は[管理境界](specs_migration.md)の照合コミット・参照リンクと、[通信仕様と実装状況](overview.md#通信仕様と実装状況)を確認します。Orion CANの契約はspecs、本FWの対応範囲・DLC差異は`doc/`に記載します。未実装案は`specs/proposals/`として区別し、仕様更新だけでFWが適合済みとは扱いません。
-
-specs内を編集するときは作業ブランチを作成します。機器間の契約・未決事項はspecsで更新し、FW側は参照と対応状況を更新します。
-
-```powershell
-# 作業ごとにブランチ名を決める
-git -C specs switch -c docs/4ws-spec-boundaries
-```
-
-specsの未コミット変更は親repoの参照コミットだけでは復元できません。共有するときはspecs側の変更をコミットし、そのコミットを親repoで記録します。設計案や契約へのリンクはsubmodule内への相対パスとし、mainの最新版へのリンクで参照版を迂回しません。
+robotsのルートで `git submodule update --init specs` を実行する。[共通仕様](../../../specs/README.md)の変更は[共通の開発手順](../../../doc/development.md#仕様と実装文書の更新)に従う。以降の基板用コマンドは `atlas/main/` から実行する。
 
 ## Atlas／C610の結合確認
 
@@ -219,4 +196,6 @@ uv run ./Script/test_drivers.py --cc "C:/Program Files/LLVM/bin/clang.exe"
 
 ## 検証記録
 
-[検証記録の一覧](records/README.md)を参照してください。
+[基板別の開発ルール](../../../doc/board_rules.md)・[記録と整理](../../../doc/work_log_rules.md)・[作業ログ](../../../doc/work_log.md)
+
+試験条件と結果は個別ログに残す。[既存の試験報告](records/README.md)も参照する。

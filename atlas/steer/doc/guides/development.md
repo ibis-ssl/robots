@@ -1,5 +1,7 @@
 # 現行2ステアFWの開発・更新
 
+[基板別の開発ルール](../../../../doc/board_rules.md)・[記録と整理](../../../../doc/work_log_rules.md)・[作業ログ](../../../../doc/work_log.md)
+
 リポジトリルートのPowerShellで実行する。FWはC11、CMake/Ninja/Arm GCC。GUI/CLIはPython、`uv run`を使う。
 旧1ステアの[開発記録](../archive/single_axis/development.md)は参考専用。現行コードは`Core/Dual/`とV4用`Boot/`。
 

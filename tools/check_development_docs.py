@@ -41,6 +41,18 @@ def links(page, errors):
 def check():
     errors = []
     rules = {DOC / "development.md", DOC / "work_log_rules.md", *DOC.glob("*_rules.md")}
+    rules.update({
+        ROOT / "atlas/main/doc/README.md",
+        ROOT / "atlas/main/doc/specs_migration.md",
+        ROOT / "atlas/steer/doc/README.md",
+        ROOT / "orion/main/doc/specs.md",
+    })
+    for board in ("atlas/main", "atlas/steer", "atlas/sub", "atlas/power",
+                  "orion/main", "orion/bldc", "orion/sub", "orion/power"):
+        page = ROOT / board / "README.md"
+        targets = {path for _, path in links(page, errors)}
+        for missing in {DOC / "board_rules.md", DOC / "work_log_rules.md", ACTIVE, ARCHIVE} - targets:
+            errors.append(f"{board}/README.md にリンクを追加してください {missing.relative_to(ROOT)}")
     for machine in ("atlas", "orion"):
         for page in (ROOT / machine).glob("*/doc/**/development.md"):
             if not {"archive", "history", "records"}.intersection(page.relative_to(ROOT).parts):
@@ -50,7 +62,13 @@ def check():
         targets = {path for _, path in links(entry, errors)}
         for missing in sorted(required - targets):
             errors.append(f"{entry.name} にリンクを追加してください {missing.relative_to(ROOT)}")
-    for page in sorted(rules | {DOC / "overview.md"}):
+    # 個別ログの移動時に基板側に残ったリンクも検出する。
+    sources = set()
+    for machine in ("atlas", "orion"):
+        for page in (ROOT / machine).glob("*/doc/**/*.md"):
+            if "/work_log/" in read(page):
+                sources.add(page)
+    for page in sorted(rules | sources | {DOC / "overview.md"}):
         list(links(page, errors))
 
     for path in LOGS.glob("*.md"):

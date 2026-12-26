@@ -12,7 +12,7 @@
 
 ## 文書の役割
 
-- [README](../README.md)と[AGENTS.md](../AGENTS.md)から開発ルールを参照する。
+- [README](../README.md)と[AGENTS.md](../AGENTS.md)から開発ルールを参照する。基板の作業前には[基板別の開発・検証ルール](board_rules.md)を確認する。
 - [全体構成](overview.md)、[セットアップ](../SETUP.md)、[SBCの運用](sbc_operations.md)から各機種の実装・設定・操作手順を参照する。
 - [共通仕様](../specs/README.md#文書の参照方向と更新ルール)で複数の機器にまたがる通信契約、単位、停止責務を管理する。[制御](control_packet.md)と[帰還](feedback_packet.md)には仕様へのリンクを置き、パケット表を複製しない。
 - [作業ログ一覧](work_log.md)には現在も参照する記録を、[保管一覧](work_log/archive/README.md)には前提の変わった記録を載せる。過去の計画資料は `doc/history/` に分ける。
@@ -37,6 +37,6 @@ specsから各repoへのリンクは実装詳細への入口とし、規範と�
 
 共通ルールは `doc/development.md` と `doc/*_rules.md`、基板別の開発手順は各機種の `doc/` 配下の `development.md` に置く。現在の基板別手順は[Atlas Main](../atlas/main/doc/development.md)と[Atlasステア](../atlas/steer/doc/guides/development.md)にある。
 
-追加・移動・改名・廃止では、ルートのREADME.mdとAGENTS.mdから該当する全ルールへ直接移動できるよう、両方のリンクを同じ変更で更新する。関連する一覧と本文中のリンクも更新する。別の命名や配置が必要なら、[検査スクリプト](../tools/check_development_docs.py)の対象も更新する。
+追加・移動・改名・廃止では、ルートのREADME.mdとAGENTS.mdから該当する全ルールへ直接移動できるよう、両方のリンクを同じ変更で更新する。各基板のREADMEから基板別ルール、記録手順、作業ログと保管の両一覧へ直接リンクする。関連する一覧と本文中のリンクも更新する。別の命名や配置が必要なら、[検査スクリプト](../tools/check_development_docs.py)の対象も更新する。
 
 リポジトリのルートで `python tools/check_development_docs.py` を実行する。[build](../.github/workflows/build.yml)でも同じ検査が実行される。specs内の参照を確認するときは先に `git submodule update --init specs` を実行する。ログの内容が今も有効かどうかは変更者が判断する。

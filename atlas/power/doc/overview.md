@@ -98,4 +98,4 @@ bxCANの自動復帰後、Bus-Offの解除、全送信メールボックスの�
 - metadataとアプリ全体CRC32Cが有効なら、bootloaderはCANを初期化せず直ちにアプリへ遷移する。通常の`0x010`/`0x110`が周期送信されていてもbootloaderに留まらない。
 - OTA開始時はMainが通常コマンドで充電許可と電源出力を無効化し、安全状態のstatusを3フレーム確認する。その後アプリがmetadataを無効化してresetし、bootloaderがCAN更新を無期限に待つ。
 - 転送中断、CRC不一致、書込み途中のresetではmetadataを確定しないため、不完全なアプリを実行しない。bootloaderの出力安全状態を維持したままCM4から再更新できる。
-- 2026-08-27、ST-Linkでbootloaderを書込み後、reset直後にUART起動ログと全自己診断を確認した。昇圧動作中からCM4→Main→Power OTAを実行し、`power_safe_state=confirmed`後に65,244 byteを13.848秒で更新した。更新前にUARTで`PW 0 / BV 0 / Ch 0`を確認し、更新後は待機せずアプリ起動ログへ復帰した。build IDとCRC32Cも期待バイナリと`SAME`である。
+- [Orion電源基板の昇圧中のOTAと復帰](../../../doc/work_log/active/2026-08-27-orion-power-ota.md)（CM4経由の試験）

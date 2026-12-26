@@ -10,6 +10,10 @@
 
 ## 開発ルールと作業記録
 
+基板を変更する前に[基板別の開発・検証ルール](doc/board_rules.md)で対象の基板と試験条件を確認する。
+
+- [Atlas Mainの文書管理](atlas/main/doc/README.md)・[Atlas Mainの仕様管理](atlas/main/doc/specs_migration.md)
+- [Atlasステアの文書管理](atlas/steer/doc/README.md)・[Orion Mainの仕様管理](orion/main/doc/specs.md)
 - [共通の開発手順と文書管理](doc/development.md)・[作業ログの記録と整理](doc/work_log_rules.md)
 - [Atlas Mainの開発手順](atlas/main/doc/development.md)・[Atlasステアの開発と更新](atlas/steer/doc/guides/development.md)
 - [共通仕様の更新ルール](specs/README.md#文書の参照方向と更新ルール)・[craneへの反映手順](specs/pc/crane_integration.md#仕様変更を取り込むとき)

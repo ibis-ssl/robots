@@ -19,7 +19,7 @@ VS Codeの「タスクの実行」から`コード解析DB更新 (Debug)`また�
 
 Ctrl+Shift+Bの`STM32 Debug ビルド`はDB更新後に`Script/build.ps1`を実行する。実機への書き込みは行わない。ビルドにはGCCがPATHに必要。初回の解析が終わるまで待ち、古い参照が残る場合は`C/C++: Reset IntelliSense Database`を実行する。
 
-2026-10-10の確認: Debugアプリとブートローダーの全再ビルドが成功。解析DBの全53 Cファイルについてコンパイラによる構文・インクルード解決、対象ソースの網羅性、設定JSONの構文を確認した。Release構成でもDB生成に成功し、最終的にDebug構成へ戻した。VS Code画面上でのF12操作は未検証。
+[Orion BLDCのビルドと解析DB](../../../doc/work_log/active/2026-10-10-orion-bldc-build.md)
 
 ## PC用CAN低層ドライバ
 
@@ -401,17 +401,17 @@ OTA node IDはFlashの`board_id` 0/1に対して16/17である。アプリがCAN
 
 初回導入は`Script/build_bootloader.ps1`、`Script/build_application.ps1`を実行後、`Script/install_bootloader.ps1`をdry-runし、バックアップを確認してから`-Execute`を指定する。初期導入スクリプトはpage 0～61を8ページ単位で消去し、ST-Linkの一時的な失敗を最大3回再試行する。設定page 62/63は消去しない。
 
-2026-08-26に左右2台へ初回導入し、CM4→Main→CAN1 node 16/CAN2 node 17の並列更新を確認した。63,592 byte、CRC32C `0xC22DAE9C`のDebug imageを通常13.965秒、UART/CAN複合故障注入時14.047秒で更新した。両台のapplication・metadata readbackは生成物とSHA-256一致、board ID 0/1保持、USART1 2 Mbps起動ログとCAN受信復帰を確認済みである。
+[Orion BLDCの初回導入と並列更新](../../../doc/work_log/archive/2026-08-26-orion-bldc-init.md)
 
 ## 開発用FW識別
 
 - アプリ先頭`0x08004000`から`+0x400`へ`FWVR` magicとUnix秒build IDを配置する。
 - CAN ID `0x611`でFlash設定由来のnode 16/17を指定すると、`0x660 + node`でbuild IDとimage CRC32Cを返す。通常アプリとbootloaderの双方が応答する。
-- アプリ／bootloaderビルド時は`Script/Logs/Build/`へGit hashとdirty状態をJSON保存する。2026-08-27に左右2台を並列更新し、CM4上で両方が期待バイナリと`SAME`になることを確認した。
+- アプリ／bootloaderビルド時は`Script/Logs/Build/`へGit hashとdirty状態をJSON保存する。
 
 ## ブート時の更新判定
 
 - metadataとアプリ全体CRC32Cが有効なら、bootloaderはCANを初期化せず直ちにアプリへ遷移する。通常起動をCANトラフィックの有無に依存させない。
 - アプリはOTA開始要求を受けるとモーターPWMを停止し、metadataを無効化してからresetする。無効な場合だけbootloaderがCAN更新を無期限に待つ。
 - 転送中断、CRC不一致、書込み途中のresetではmetadataを確定しないため、不完全なアプリを実行せず、CM4から再更新できる。
-- 2026-08-27にbootloaderを`-Werror`で再ビルドし、board ID 0/1の両実機へST-Linkで先頭領域を書込み・verifyした。周期CAN通信中のresetでも各board IDを保持して`start main loop!`へ復帰した。続いてCM4→Main経由で64,360 byteをCAN1 node 16へ17.157秒、CAN2 node 17へ14.300秒で更新した。両基板ともCAN受信、両モーター出力`+0.0 V`、期待CRC32C `0x53456172`との`SAME`を確認した。
+- [Orion BLDCのブート書き込みと更新照合](../../../doc/work_log/active/2026-08-27-orion-bldc-ota.md)
