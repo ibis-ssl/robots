@@ -46,8 +46,6 @@ last_mask  = None
 frame_lock = threading.Lock()
 frame_ready = threading.Condition(frame_lock)
 debug_pair = None
-# 起動時にUDP送信を無効にしたデバッグ専用プロセスだけが切り替えを受け付ける。
-debug_only = False
 requested_wide = threading.Event()
 switch_lock = threading.Lock()
 OPEN_KERNEL = np.ones((5, 5), np.uint8)
@@ -171,13 +169,14 @@ def clamp_uint8(value):
     return max(0, min(255, int(value)))
 
 
-def pack_local_camera_packet(x, y, radius, camera_fps):
+def pack_local_camera_packet(x, y, radius, camera_fps, wide=False):
     return struct.pack(
-        ">HHHB",
+        ">HHHBB",
         clamp_uint16(x),
         clamp_uint16(y),
         clamp_uint16(radius),
         clamp_uint8(round(camera_fps)),
+        int(wide),
     )
 
 
@@ -257,7 +256,7 @@ def capture_loop(device=0):
         try:
             cap = open_camera(device, wide)
             capture_mode(cap, device, wide)
-            while debug_only:
+            while True:
                 wide = requested_wide.is_set()
                 switch_resolution(cap, wide)
                 capture_mode(cap, device, wide, switching=True)
@@ -284,7 +283,7 @@ def capture_mode(cap, device, wide, switching=False):
             configure_uvc(device)
         except (KeyError, ValueError, OSError, subprocess.SubprocessError) as exc:
             print(f"UVC設定エラー: {exc}", file=sys.stderr, flush=True)
-        if debug_only:
+        if switching:
             # 設定前のバッファと、露出が安定するまでのフレームを除く。
             for _ in range(4):
                 if not cap.grab():
@@ -323,9 +322,20 @@ def process_frames():
         decoder.close()
 
 
-def control_coords(x, y, radius):
-    """640×480で検出した座標を従来のローカルUDPの画素単位に合わせる。"""
-    return x // 2, y // 2, (radius + 1) // 2
+def centered_coords(x, y, wide):
+    """高速画像を320×240に縮小したときの画素単位で、中心からの変位を返す。"""
+    w, h, _ = MODES[wide]
+    scale = w // 320
+    return (x - w // 2) // scale, (y - h // 2) // scale
+
+
+def control_coords(x, y, radius, wide=False):
+    """未検出のゼロ値を保ち、従来の左上原点に戻す。"""
+    if not radius:
+        return 0, 0, 0
+    dx, dy = centered_coords(x, y, wide)
+    scale = MODES[wide][0] // 320
+    return dx + 160, dy + 120, (radius + scale - 1) // scale
 
 
 # --- 検出＆UDP送信スレッド ---
@@ -343,6 +353,7 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
 
     last_report = time.monotonic()
     count = 0
+    last_mode = None
     latest = -1
     while True:
         stamp, wide, frame, detection = results.get()
@@ -359,6 +370,11 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
             frame_ready.notify_all()
         detected['x'], detected['y'], detected['area'], detected['radius'] = x, y, area, radius
 
+        # 切り替え前のfpsを新モードの観測に付けない。
+        if last_mode != wide:
+            last_mode = wide
+            fps = count = 0
+            last_report = time.monotonic()
         # FPS 更新
         count += 1
         now = time.monotonic()
@@ -367,13 +383,13 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
             count = 0
             last_report = now
 
-        # UDP 送信: x,y,area,fps
-        msg = f"{x},{y},{area},{fps:.1f}"
         if mcast_grp is not None:
+            dx, dy = centered_coords(x, y, wide) if radius else (0, 0)
+            msg = f"{x},{y},{area},{fps:.1f},{int(wide)},{dx},{dy}"
             sock.sendto(msg.encode(), (mcast_grp, mcast_port))
         if local_cam_sock is not None:
             try:
-                local_cam_sock.sendto(pack_local_camera_packet(*control_coords(x, y, radius), fps), local_cam_addr)
+                local_cam_sock.sendto(pack_local_camera_packet(*control_coords(x, y, radius, wide), fps, wide), local_cam_addr)
             except OSError as exc:
                 print(f"failed to send local camera packet: {exc}")
                 local_cam_sock.close()
@@ -431,17 +447,18 @@ def get_mask_frame():
 
 @app.route("/params", methods=["GET"])
 def get_params():
+    with frame_ready:
+        mode = None if debug_pair is None else ("wide" if debug_pair[0].shape[1] == 1280 else "fast")
     with hsv_lock:
         return jsonify({
             "hsv_min": hsv_min.tolist(),
             "hsv_max": hsv_max.tolist(),
-            "mode_switch": debug_only,
+            "mode_switch": True,
+            "mode": mode,
         })
 
 @app.post("/mode")
 def switch_mode():
-    if not debug_only:
-        return jsonify(error="control active"), 403
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or data.get("mode") not in ("fast", "wide"):
         return jsonify(error="expected fast or wide"), 400
@@ -588,7 +605,7 @@ if __name__ == "__main__":
     parser.add_argument('--local-cam-port', type=int, default=LOCAL_CAMERA_UDP_PORT,
                         help='local UDP port used by forward_ai_cmd_v2.cpp')
     parser.add_argument('--disable-local-cam-udp', action='store_true',
-                        help='disable 7-byte local camera UDP packet output')
+                        help='disable 8-byte local camera UDP packet output')
     parser.add_argument("--camera-debug", "--fhd-debug", dest="camera_debug", action="store_true",
                         help="1280×720で開始し、HTTPだけに配信")
     args = parser.parse_args()
@@ -603,7 +620,6 @@ if __name__ == "__main__":
     if args.camera_debug:
         # デバッグ中は両解像度とも制御系へ送信しない。
         mcast_grp = local_cam_addr = None
-        debug_only = True
         requested_wide.set()
     cv2.setNumThreads(1)
     print(f"Camera: TurboJPEG={bool(camera_accel.TURBO)} NEON={bool(camera_accel.NEON)} workers=2", flush=True)

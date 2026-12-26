@@ -59,7 +59,7 @@
 constexpr int AI_CMD_V2_SIZE = 64;
 constexpr int AI_CMD_V2_ROBOT_NUM = 11;
 constexpr int AI_CMD_V2_PACKET_SIZE = AI_CMD_V2_SIZE + 1;  // CHECK_COUNTER 1B + コマンド 64B
-constexpr int CAM_BUF_SIZE = 7;  // CM4内で受け取るローカルカメラUDP
+constexpr int CAM_BUF_SIZE = 8;  // CM4内で受け取るローカルカメラUDP
 constexpr int UART_UNDEFINED_SIZE = 7;  // G474向けフレームのbyte 64..70。意味は定義しない
 constexpr int UART_PACKET_SIZE = AI_CMD_V2_SIZE + UART_UNDEFINED_SIZE + 1;
 constexpr long long LOCAL_CAMERA_TIMEOUT_MS = 100;
@@ -155,7 +155,7 @@ void finishTimingTrace(TimingTrace * trace)
 typedef struct
 {
   int16_t pos_xy[2], radius;
-  uint8_t fps;
+  uint8_t fps, mode;
 } camera_t;
 
 // wlan0 の最終オクテット - 100 をロボット ID とする。
@@ -515,7 +515,7 @@ int main(int argc, char * argv[])
   struct sockaddr_in ai_cmd_addr;
   struct sockaddr_in feedback_addr;
 
-  char local_cam_buf[CAM_BUF_SIZE] = {};
+  char local_cam_buf[CAM_BUF_SIZE + 1] = {};
   char latest_local_cam_buf[CAM_BUF_SIZE] = {};
   char ai_cmd_buf[AI_CMD_V2_PACKET_SIZE] = {};
   char feedback_buf[FEEDBACK_PACKET_SIZE] = {};
@@ -804,7 +804,9 @@ int main(int argc, char * argv[])
 
     // --- ローカルカメラ ---
     const int cam_n = recv(local_cam_sock, local_cam_buf, sizeof(local_cam_buf), 0);
-    if (cam_n == CAM_BUF_SIZE) {
+    // 旧形式は高速固定。余分なバイトを持つ電文や未知のモードは捨てる。
+    if (cam_n == 7) local_cam_buf[7] = 0;
+    if ((cam_n == 7 || cam_n == CAM_BUF_SIZE) && (uint8_t)local_cam_buf[7] <= 1) {
       memcpy(latest_local_cam_buf, local_cam_buf, CAM_BUF_SIZE);
       diff_time = now_ms - pre_time;
       pre_time = now_ms;
@@ -901,11 +903,13 @@ int main(int argc, char * argv[])
       camera.pos_xy[1] = ((uint8_t)latest_local_cam_buf[2] << 8) + (uint8_t)latest_local_cam_buf[3];
       camera.radius = ((uint8_t)latest_local_cam_buf[4] << 8) + (uint8_t)latest_local_cam_buf[5];
       camera.fps = (uint8_t)latest_local_cam_buf[6];
+      camera.mode = (uint8_t)latest_local_cam_buf[7];
     } else {
       camera.pos_xy[0] = 0;
       camera.pos_xy[1] = 0;
       camera.radius = 0;
       camera.fps = 0;
+      camera.mode = 0;
     }
 
     // 機種不一致、Atlasでの位置制御、OrionでのAtlas専用要求は停止へ変換する。
@@ -970,7 +974,7 @@ int main(int argc, char * argv[])
       const bool crane_updated = last_logged_check_cnt != (int)(uint8_t)latest_cmd[CHECK_COUNTER];
       if (!position_control_active || crane_updated || safety_changed) {
         last_logged_check_cnt = (int)(uint8_t)latest_cmd[CHECK_COUNTER];
-        printf("cam %+4d %+4d %2d fps(rx)%2d / %3lld / ", camera.pos_xy[0], camera.pos_xy[1], camera.radius, camera.fps, diff_time);
+        printf("cam %+4d %+4d %2d fps(rx)%2d mode%u / %3lld / ", camera.pos_xy[0], camera.pos_xy[1], camera.radius, camera.fps, (unsigned)camera.mode, diff_time);
         printf("ck : %3d / ", (uint8_t)uart_tx_buf[UART_PACKET_SIZE - 1]);
         if (position_control_active) {
           printf("POS[%s] fbXY %+6.2f %+6.2f / ", orion::toString(control_out.reason), feedback_pos[0], feedback_pos[1]);

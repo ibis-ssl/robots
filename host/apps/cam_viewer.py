@@ -316,7 +316,7 @@ class CameraWindow(QWidget):
         if self.mode_busy:
             text = "切り替え中…"
         elif not self.mode_enabled:
-            text += "（切替にはカメラデバッグ起動が必要です）"
+            text += "（サーバー側で切替無効）"
         self.mode_label.setText(text)
 
     def switch_mode(self, mode):
@@ -486,7 +486,14 @@ class CameraWindow(QWidget):
     def update_coords(self, coords_text):
         self.coords_text = coords_text
         self.coords_received = True
-        self.coords_label.setText(f"Coords: {coords_text}")
+        fields = coords_text.split(",")
+        if len(fields) == 7 and fields[4] in ("0", "1"):
+            x, y, area, fps, mode, dx, dy = fields
+            title = "高精細" if mode == "1" else "高速"
+            center = f"中心差 ({dx}, {dy})" if area != "0" else "未検出"
+            self.coords_label.setText(f"{title}   画像 ({x}, {y})   {center}   面積 {area}   {fps} fps")
+        else:
+            self.coords_label.setText(f"Coords: {coords_text}")
 
     def update_frame(self, image_name, image_bytes, paired=None):
         try:
@@ -509,11 +516,13 @@ class CameraWindow(QWidget):
                     self.mode_size = (width, height)
                     self.current_mode = mode
                     self.refresh_modes()
-                if paired is not None and (mode == "wide" or self.mode_enabled):
+                if paired is not None and self.coords_text.count(",") != 6 and (mode == "wide" or self.mode_enabled):
                     self.coords_label.setText(("高精細  " if mode == "wide" else "高速  ")
                                               + ", ".join(map(str, paired)))
 
             coords = list(map(str, paired)) if paired is not None else self.coords_text.split(",")
+            if paired is None and len(coords) == 7 and coords[4] != str(int(wide)):
+                coords = []  # 異なる解像度の座標は使わない。
             if (
                 (paired is not None or self.coords_received)
                 and len(coords) >= 3

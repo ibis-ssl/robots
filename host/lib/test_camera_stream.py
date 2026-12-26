@@ -15,15 +15,23 @@ from host.lib import cm4_camera_client as client
 class CameraTests(unittest.TestCase):
     def test_mode_permissions(self):
         api = server.app.test_client()
-        self.assertFalse(api.get("/params").json["mode_switch"])
-        self.assertEqual(api.post("/mode", json={"mode": "wide"}).status_code, 403)
-        with patch.object(server, "debug_only", True):
-            self.assertTrue(api.get("/params").json["mode_switch"])
-            self.assertEqual(api.post("/mode", json={"mode": "x"}).status_code, 400)
-            with server.switch_lock:
-                self.assertEqual(api.post("/mode", json={"mode": "fast"}).status_code, 409)
+        self.assertTrue(api.get("/params").json["mode_switch"])
+        self.assertEqual(api.post("/mode", json={"mode": "x"}).status_code, 400)
+        with server.switch_lock:
+            self.assertEqual(api.post("/mode", json={"mode": "fast"}).status_code, 409)
 
-    @patch.object(server, "debug_only", True)
+    def test_common_center(self):
+        for wide, center, edge in ((False, (320, 240), (240, 300)),
+                                   (True, (640, 360), (480, 480))):
+            self.assertEqual(server.centered_coords(*center, wide), (0, 0))
+            self.assertEqual(server.centered_coords(*edge, wide), (-40, 30))
+            self.assertEqual(server.control_coords(0, 0, 0, wide), (0, 0, 0))
+            values = server.control_coords(*edge, 33 if wide else 17, wide)
+            self.assertEqual(values, (120, 150, 9))
+            data = server.pack_local_camera_packet(*values, 60, wide)
+            self.assertEqual(data[:7], struct.pack(">HHHB", 120, 150, 9, 60))
+            self.assertEqual(data[7:], bytes([wide]))
+
     def test_switch_mode(self):
         api = server.app.test_client()
         requested = threading.Event()
@@ -31,6 +39,7 @@ class CameraTests(unittest.TestCase):
             for mode, shape in (("wide", (720, 1280)), ("fast", (480, 640))):
                 with patch.object(server, "debug_pair", (np.zeros(shape),)):
                     self.assertEqual(api.post("/mode", json={"mode": mode}).status_code, 200)
+                    self.assertEqual(api.get("/params").json["mode"], mode)
                     self.assertEqual(requested.is_set(), mode == "wide")
             with patch.object(server.frame_ready, "wait_for", return_value=False):
                 self.assertEqual(api.post("/mode", json={"mode": "wide"}).status_code, 504)
@@ -92,7 +101,22 @@ class CameraTests(unittest.TestCase):
         sock.return_value.sendto.assert_called_once()
         packet, address = sock.return_value.sendto.call_args.args
         self.assertEqual(address, ("127.0.0.1", 8890))
-        self.assertEqual(struct.unpack(">HHHB", packet)[:3], (137, 195, 9))
+        self.assertEqual(struct.unpack(">HHHBB", packet), (137, 195, 9, 0, 0))
+
+    @patch.object(server.socket, "socket")
+    @patch.object(server, "results")
+    def test_wide_udp(self, results, sock):
+        requested = threading.Event()
+        requested.set()
+        results.get.side_effect = [(3, True, None, (550, 660, 2300, 35, None))]
+        with patch.object(server, "debug_pair", None), patch.object(server, "last_frame", None), \
+                patch.object(server, "last_mask", None), patch.object(server, "detected", {}), \
+                patch.object(server, "configure_multicast_interface"), \
+                patch.object(server, "requested_wide", requested), self.assertRaises(StopIteration):
+            server.detect_loop("224.5.10.107", 5107, local_cam_addr=("127.0.0.1", 8890))
+        multicast, local = sock.return_value.sendto.call_args_list
+        self.assertEqual(multicast.args[0], b"550,660,2300,0.0,1,-23,75")
+        self.assertEqual(struct.unpack(">HHHBB", local.args[0]), (137, 195, 9, 0, 1))
 
     def test_control_coords(self):
         self.assertEqual(server.control_coords(0, 0, 0), (0, 0, 0))
