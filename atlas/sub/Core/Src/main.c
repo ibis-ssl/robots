@@ -15,7 +15,8 @@ typedef struct
   uint8_t blocked;
 } Status;
 static volatile Status state;
-static volatile uint32_t speed, last_speed, valid_frames, errors;
+static Reports reports;
+static volatile uint32_t speed_event, last_speed, valid_frames, errors;
 static volatile uint32_t received, crc_errors, activity, spacing;
 static volatile Telemetry published;
 static uint32_t started;
@@ -122,7 +123,8 @@ void USART1_IRQHandler(void)
     if (telemetry(&t, (uint8_t)USART1->RDR, now)) {
       spacing = valid_frames ? now - last_speed : 0;
       published = t;
-      speed = t.speed;
+      // Publish the value and event in one aligned store to higher-priority TIM6.
+      speed_event = SPEED_READY | t.speed;
       last_speed = now;
       valid_frames++;
     }
@@ -275,6 +277,7 @@ void TIM6_DAC_IRQHandler(void)
   sample(&raw, &bat);
   adc_ball = raw;
   adc_batt = bat;
+  poll_reports(&reports);
   bool bus = can_receive(&drive, now);
   if (!armed && now - started >= ARM_MS) armed = true;
   bool sw5 = !(GPIOB->IDR & GPIO_PIN_5);
@@ -298,8 +301,7 @@ void TIM6_DAC_IRQHandler(void)
   TIM1->CCR2 = state.pulse;
   state.live = drive.live;
 
-  uint8_t data[8] = {0};
-  bool sent = true;
+  static uint8_t data[8];
 #ifdef ATLAS_BALL_SENSOR
   if (phase != 0) {
     detect(&ball, phase - 1, dark, raw, data);
@@ -307,7 +309,6 @@ void TIM6_DAC_IRQHandler(void)
     step_result(&ball);
     data[0] = data[1] = 0;
 #else
-    bool rising = !state.ball && data[0];
     state.delta0 = ball.delta[0];
     state.delta1 = ball.delta[1];
     state.ball = data[0] != 0;
@@ -315,8 +316,6 @@ void TIM6_DAC_IRQHandler(void)
     if (state.ball) state.positive++;
     state.blocked = ball.blocked[0] | (ball.blocked[1] << 1);
     GPIOB->BSRR = state.ball ? GPIO_PIN_6 : (GPIO_PIN_6 << 16);
-    // Keep periodic reports, but do not wait another 500 us for IR0.
-    if (phase == 1 && rising && !can_send(BALL_ID, data, 8)) state.missed++;
 #endif
   }
 #endif
@@ -324,8 +323,6 @@ void TIM6_DAC_IRQHandler(void)
 #ifdef ATLAS_BALL_SENSOR
     dark = raw;
 #endif
-    float v = (valid_frames && now - last_speed < TLM_TIMEOUT_MS) ? (float)(int16_t)speed : 0.0f;
-    sent = can_send(SPEED_ID, &v, sizeof v);
   } else if (phase == 1) {
 #ifdef ATLAS_IR_TRACE
     ir0 = raw;
@@ -333,9 +330,7 @@ void TIM6_DAC_IRQHandler(void)
     float v = battery(bat);
     voltage = state.ticks < 3 ? v : voltage + 0.1f * (v - voltage);
     state.mv = (int)(1000 * voltage + 0.5f);
-    sent = can_send(VOLT_ID, &voltage, sizeof voltage);
   } else {
-    sent = can_send(BALL_ID, data, 8);
 #ifdef ATLAS_IR_TRACE
     unsigned next = (ir_head + 1U) % 32U;
     ++ir_seq;
@@ -359,7 +354,11 @@ void TIM6_DAC_IRQHandler(void)
 #endif
 #endif
   }
-  if (!sent) state.missed++;
+  uint32_t event = speed_event;
+  speed_event = 0;
+  report_schedule(&reports, data[0] | ((uint32_t)data[1] << 8), event, voltage);
+  send_reports(&reports);
+  state.missed = reports.dropped;
   phase = (phase + 1) % 3;
   state.ticks++;
 }
@@ -426,6 +425,8 @@ int main(void)
   HAL_NVIC_SetPriority(TIM7_IRQn, 1, 0);
   HAL_NVIC_EnableIRQ(TIM7_IRQn);
 #endif
+  reports.volt_due = 1;  // First filtered voltage at phase 1.
+  reports.ball_due = 2;  // First complete optical scan at phase 2.
   start_control();
 #ifdef ATLAS_IR_STEP
   TIM7->CR1 = TIM_CR1_CEN;
@@ -476,6 +477,11 @@ int main(void)
     Telemetry report = published;
     uint32_t interval = spacing;
     bool fresh = valid_frames && HAL_GetTick() - report.last_frame < TLM_TIMEOUT_MS;
+#if !defined(ATLAS_BENCH) && !defined(ATLAS_MOTOR)
+    uint32_t ball_ok = reports.tx[REPORT_BALL].sent, speed_ok = reports.tx[REPORT_SPEED].sent;
+    uint32_t volt_ok = reports.tx[REPORT_VOLT].sent;
+    uint32_t ball_retry = reports.tx[REPORT_BALL].retries, speed_retry = reports.tx[REPORT_SPEED].retries;
+#endif
     __enable_irq();
     char line[224];
     snprintf(
@@ -491,9 +497,9 @@ int main(void)
     debug_log(line);
 #if !defined(ATLAS_BENCH) && !defined(ATLAS_MOTOR)
     uint32_t ecr = FDCAN1->ECR;
-    snprintf(line, sizeof line, "CAN rx=%lu tec=%lu rec=%lu bo=%lu\r\n",
+    snprintf(line, sizeof line, "CAN rx=%lu tec=%lu rec=%lu bo=%lu tx=%lu,%lu,%lu retry=%lu,%lu\r\n",
              (unsigned long)can_commands, ecr & 255UL, (ecr >> 8) & 127UL,
-             (FDCAN1->PSR & FDCAN_PSR_BO) ? 1UL : 0UL);
+             (FDCAN1->PSR & FDCAN_PSR_BO) ? 1UL : 0UL, ball_ok, speed_ok, volt_ok, ball_retry, speed_retry);
     debug_log(line);
 #endif
 #ifdef ATLAS_MOTOR

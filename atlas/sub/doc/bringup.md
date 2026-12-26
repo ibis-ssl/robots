@@ -31,7 +31,9 @@ python Script/verify_board.py Release --port COM167 --sn 002D0037303351063539393
 
 SWDの読み戻しはコアを一時停止するので、実機の運転中は実行しない。動作中に一括読み出しを行うとゼロが返る場合があり、コア停止中に再照合している。
 
-## Orion互換通常版とUSB-CAN実機試験
+## 旧周期でのOrion互換通常版とUSB-CAN実機試験
+
+以下の送信周期と受信件数は旧版での測定。現行版は[制御仕様](firmware.md)を参照。
 
 通常運用は Release。Motor の COM 指令は無効。Orion_F303_sub の main.c、can.c と G474_Orion_main の actuator.c、can_ibis.c に合わせ、Classic CAN 1 Mbit/s、標準ID、DLC 8、送信3種類を500 µsずつずらした。各IDの周期は1.5 ms。Atlasでは200 msで指令を失効し、中立へ戻す。
 

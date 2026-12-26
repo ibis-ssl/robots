@@ -25,3 +25,5 @@ void enter_update(void);
 void fault(void) __attribute__((noreturn));
 extern volatile uint32_t can_commands;
 extern unsigned esc_bias;
+void send_reports(Reports *r);
+void poll_reports(Reports *r);

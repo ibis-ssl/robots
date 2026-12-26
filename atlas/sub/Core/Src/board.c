@@ -344,10 +344,23 @@ bool can_receive(Drive * drive, uint32_t now)
   return !off;
 }
 
+// A completion during this tick must still be observable at the next poll.
+// Do not reuse its FIFO slot, including for maintenance replies.
+static uint32_t reserved;
+void poll_reports(Reports *r)
+{
+  uint32_t pending = FDCAN1->TXBRP;
+  report_complete(r, pending, FDCAN1->TXBTO);
+  reserved = 0;
+  for (unsigned i = 0; i < REPORT_COUNT; ++i) reserved |= r->tx[i].mask;
+}
+
 bool can_send(uint32_t id, const void * data, unsigned len)
 {
   uint8_t bytes[8] = {0};
   if (len > 8 || !HAL_FDCAN_GetTxFifoFreeLevel(&can)) return false;
+  unsigned put = (FDCAN1->TXFQS & FDCAN_TXFQS_TFQPI) >> FDCAN_TXFQS_TFQPI_Pos;
+  if (reserved & (1U << put)) return false;
   memcpy(bytes, data, len);
   FDCAN_TxHeaderTypeDef h = {
     .Identifier = id,
@@ -359,6 +372,22 @@ bool can_send(uint32_t id, const void * data, unsigned len)
     .ErrorStateIndicator = FDCAN_ESI_ACTIVE,
     .TxEventFifoControl = FDCAN_NO_TX_EVENTS};
   return HAL_FDCAN_AddMessageToTxFifoQ(&can, &h, bytes) == HAL_OK;
+}
+
+// Only TIM6 writes to the hardware FIFO during normal operation.
+void send_reports(Reports *r)
+{
+  static const uint16_t ids[] = {BALL_ID, SPEED_ID, VOLT_ID};
+  for (unsigned i = 0; i < REPORT_COUNT; ++i) {
+    Report *t = &r->tx[i];
+    if (t->mask && (t->obsolete || !t->remaining)) FDCAN1->TXBCR = t->mask;
+    if (t->obsolete && t->remaining == 1) ++r->dropped;
+    if (!report_due(t, i)) continue;
+    if (can_send(ids[i], &t->payload, sizeof t->payload)) {
+      t->mask = can.LatestTxFifoQRequest;
+      reserved |= t->mask;
+    } else if (!t->remaining) ++r->dropped;
+  }
 }
 
 static void serial_init(void)

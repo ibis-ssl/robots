@@ -94,3 +94,65 @@ bool telemetry(Telemetry * t, uint8_t byte, uint32_t now)
   t->good++;
   return true;
 }
+
+static uint32_t float_bits(float value)
+{
+  uint32_t bits;
+  memcpy(&bits, &value, sizeof bits);
+  return bits;
+}
+
+// Called once per TIM6 tick before any new FIFO submissions.
+void report_complete(Reports *r, uint32_t pending, uint32_t sent)
+{
+  for (unsigned i = 0; i < REPORT_COUNT; ++i) {
+    Report *t = &r->tx[i];
+    if (!t->mask || (pending & t->mask)) continue;
+    if (sent & t->mask) {
+      t->sent++;
+      if (!t->obsolete) t->remaining = 0;
+    } else if (!t->obsolete && !t->remaining) {
+      r->dropped++;
+    }
+    t->mask = 0;
+    t->obsolete = false;
+  }
+}
+
+static void schedule(Report *t, uint32_t payload, unsigned ticks)
+{
+  t->obsolete = t->mask != 0;
+  t->payload = payload;
+  t->remaining = ticks;
+}
+
+void report_schedule(Reports *r, uint32_t ball, uint32_t speed_event, float voltage)
+{
+  Report *b = &r->tx[REPORT_BALL];
+  Report *s = &r->tx[REPORT_SPEED];
+  bool periodic = !r->ball_due;
+  if (periodic) r->ball_due = 30;
+  --r->ball_due;
+  if (periodic || b->payload != ball) schedule(b, ball, 4);
+  if (speed_event & SPEED_READY) {
+    schedule(s, float_bits((float)(int16_t)speed_event), 4);
+    r->speed_timeout = 2 * TLM_TIMEOUT_MS;
+  } else if (r->speed_timeout && !--r->speed_timeout) {
+    schedule(s, 0, 4);
+  }
+  if (!r->volt_due) {
+    schedule(&r->tx[REPORT_VOLT], float_bits(voltage), 1);
+    r->volt_due = 200;
+  }
+  --r->volt_due;
+}
+
+// A pending frame consumes time but must never be queued twice.
+bool report_due(Report *t, unsigned id)
+{
+  if (!t->remaining) return false;
+  --t->remaining;
+  if (t->mask) return false;
+  if (id != REPORT_VOLT && t->remaining < 3) ++t->retries;
+  return true;
+}

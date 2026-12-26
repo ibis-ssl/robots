@@ -11,8 +11,65 @@ static void set(Drive * d, float value, uint32_t time)
   memcpy(data, &value, 4);
   command(d, time, data);
 }
+static void test_reports(void)
+{
+  Reports r = {.volt_due = 1, .ball_due = 2};
+  // Validate the full one-second schedule, including an unchanged speed,
+  // signed raw values, timeout once and recovery at the deadline.
+  for (unsigned tick = 0; tick < 2000; ++tick) {
+    report_complete(&r, 0, 7);
+    bool rx = tick == 5 || tick == 65 || tick == 400 || tick == 600;
+    bool timeout = tick == 265 || tick == 800;
+    uint32_t ball = tick < 15 ? 0 : tick < 32 ? 0x501 : tick < 40 ? 1 : 0;
+    report_schedule(&r, ball, rx ? SPEED_READY | 0xfffeU : 0, 24.5f);
+    bool expected[] = {tick % 30 == 2 || tick == 15 || tick == 40,
+                       rx || timeout, tick % 200 == 1};
+    for (unsigned i = 0; i < REPORT_COUNT; ++i) {
+      Report *t = &r.tx[i];
+      assert(report_due(t, i) == expected[i]);
+      if (!expected[i]) continue;
+      if (i == REPORT_BALL) assert(t->payload == ball);
+      else {
+        float value;
+        memcpy(&value, &t->payload, sizeof value);
+        assert(value == (i == REPORT_VOLT ? 24.5f : rx ? -2.0f : 0.0f));
+      }
+      t->mask = 1U << i;
+    }
+  }
+  assert(r.tx[REPORT_VOLT].sent == 10 && r.tx[REPORT_SPEED].sent == 6);
+  assert(r.tx[REPORT_BALL].sent == 69 && r.dropped == 0);
+  for (unsigned i = REPORT_BALL; i <= REPORT_SPEED; ++i) {
+    Reports q = {0};
+    Report *t = &q.tx[i];
+    report_schedule(&q, 0x501, SPEED_READY | 10, 0);
+    assert(report_due(t, i));
+    t->mask = 4;
+    report_complete(&q, 4, 4);
+    assert(!report_due(t, i));  // Still pending, ignore stale TXBTO.
+    report_complete(&q, 0, 0);
+    assert(report_due(t, i) && t->retries == 1);
+    t->mask = 1;
+    report_schedule(&q, 0, SPEED_READY, 0);
+    assert(t->obsolete && !t->payload && !report_due(t, i));
+    report_complete(&q, 0, 1);  // Old completion cannot clear new report.
+    assert(report_due(t, i));
+    t->mask = 2;
+    report_complete(&q, 0, 2);
+    assert(!report_due(t, i) && !q.dropped);
+    report_schedule(&q, 1, SPEED_READY | 42, 0);
+    for (int j = 0; j < 4; ++j) {
+      assert(report_due(t, i));
+      t->mask = 2;
+      report_complete(&q, 0, 0);
+    }
+    assert(q.dropped == 1 && !report_due(t, i));
+  }
+}
+
 int main(void)
 {
+  test_reports();
   Drive d = {0};
   assert(output(&d, 0, false) == 1500);
   set(&d, 1, 100);
@@ -92,5 +149,5 @@ int main(void)
   frame[8]--;
   for (int i = 0; i < 10; ++i) assert(telemetry(&t, frame[i], 92) == (i == 9));
   assert(t.good == 2 && t.last_frame == 92);
-  puts("PASS: SW5 / PWM / timeout / wraparound / invalid input / optics / RGB / voltage / telemetry CRC");
+  puts("PASS: SW5 / PWM / timeout / wraparound / invalid input / optics / RGB / voltage / telemetry CRC / CAN schedule and retries");
 }
