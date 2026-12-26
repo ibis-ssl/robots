@@ -98,7 +98,8 @@ def main():
                 print(response_body)
         return
 
-    print(receive_coord(args.machine_no, args.timeout))
+    _, _, area, fps, mode, dx, dy = receive_coord(args.machine_no, args.timeout).split(",")
+    print(f"center=({dx},{dy}) area={area} fps={fps} mode={mode}")
 
 
 if __name__ == "__main__":

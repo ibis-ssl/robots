@@ -169,12 +169,12 @@ class CameraTests(unittest.TestCase):
         mask = raw[:, :, 0]
         with patch.object(server, "debug_pair", (raw, mask, 1, 1, 20)):
             stream = server.stream_pairs()
-            self.assertEqual(struct.unpack("!IIHHI", next(stream)[:16])[2], 1)
+            self.assertEqual(struct.unpack("!IIHHI", next(stream)[:16])[2], 32)
             for x in (2, 3):
                 with server.frame_ready:
                     server.debug_pair = raw, mask, x, 1, 20
                     server.frame_ready.notify_all()
-            self.assertEqual(struct.unpack("!IIHHI", next(stream)[:16])[2], 3)
+            self.assertEqual(struct.unpack("!IIHHI", next(stream)[:16])[2], 96)
             stream.close()
 
     def test_wrapped_hue(self):
@@ -212,15 +212,14 @@ class CameraTests(unittest.TestCase):
         np.testing.assert_array_equal(cv2.imdecode(np.frombuffer(png, np.uint8), 0), mask)
 
     @patch("host.lib.cm4_camera_client.requests.get")
-    def test_legacy_pair(self, get):
-        from unittest.mock import MagicMock
-        missing, legacy = MagicMock(status_code=404), MagicMock(status_code=200)
-        get.side_effect = [missing, legacy]
-        legacy.__enter__.return_value.raw = io.BytesIO(struct.pack("!IIHHI", 1, 1, 55, 361, 70) + b"ab")
-        self.assertEqual(next(client.iter_frame_pairs(7)), (b"a", b"b", (55, 361, 70)))
-        missing.close.assert_called_once()
-        self.assertTrue(get.call_args_list[0].args[0].endswith("/stream/pairs/v2"))
-        self.assertTrue(get.call_args_list[1].args[0].endswith("/stream/pairs"))
+    def test_fixed_point_only(self, get):
+        self.assertEqual(server.app.test_client().get("/stream/pairs").status_code, 404)
+        get.return_value.status_code = 404
+        get.return_value.__enter__.return_value.raise_for_status.side_effect = RuntimeError
+        with self.assertRaises(RuntimeError):
+            next(client.iter_frame_pairs(7))
+        self.assertEqual(get.call_count, 1)
+        self.assertTrue(get.call_args.args[0].endswith("/stream/pairs/v2"))
 
     def test_fixed_point_precision(self):
         mask = np.zeros((480, 640), np.uint8)

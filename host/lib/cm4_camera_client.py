@@ -78,11 +78,6 @@ def iter_frame_pairs(machine_no, timeout=DEFAULT_TIMEOUT):
     url = build_connection_config(machine_no)["api_server"] + "/stream/pairs"
     header = struct.Struct("!IIHHI")
     stream = requests.get(url + "/v2", stream=True, timeout=timeout)
-    scale = 32
-    if stream.status_code == 404:
-        stream.close()
-        stream = requests.get(url, stream=True, timeout=timeout)
-        scale = 1
     with stream as response:
         response.raise_for_status()
 
@@ -96,7 +91,7 @@ def iter_frame_pairs(machine_no, timeout=DEFAULT_TIMEOUT):
             jpg, png, x, y, area = header.unpack(read_exact(header.size))
             if not (0 < jpg <= 1024 * 1024 and 0 < png <= 1024 * 1024):
                 raise ValueError("カメラ画像のサイズが不正です")
-            yield read_exact(jpg), read_exact(png), (x / scale, y / scale, area)
+            yield read_exact(jpg), read_exact(png), (x / 32, y / 32, area)
 
 
 def fetch_frame(machine_no, image_name, timeout=DEFAULT_TIMEOUT):

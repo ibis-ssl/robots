@@ -21,7 +21,6 @@ try:
     from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
     from PySide6.QtWidgets import (
         QApplication,
-        QCheckBox,
         QHBoxLayout,
         QLabel,
         QPushButton,
@@ -198,10 +197,6 @@ class CameraWindow(QWidget):
 
 
         coords_layout = QHBoxLayout()
-        self.common_coords = QCheckBox("共通座標（中心原点）")
-        self.common_coords.setChecked(True)
-        self.common_coords.toggled.connect(self.refresh_coords)
-        coords_layout.addWidget(self.common_coords)
         self.coords_label = QLabel("観測待ち")
         coords_layout.addWidget(self.coords_label, 1)
         root_layout.addLayout(coords_layout)
@@ -214,6 +209,7 @@ class CameraWindow(QWidget):
     def closeEvent(self, event):
         self.calibration.timer.stop()
         self.running = False
+        self.calibration.pool.shutdown(wait=False, cancel_futures=True)
         self._params_cancel.set()
         super().closeEvent(event)
 
@@ -279,7 +275,7 @@ class CameraWindow(QWidget):
         self.refresh_modes()
         if "config" in params:
             self.calibration.connect_server(params)
-            self.set_message("画像を固定して色・形状を比較できます。試行・保存は機体の認識にも反映されます。")
+            self.set_message("「PCライブ試行」で色・形状を調整できます。「機体に保存」で認識設定が反映されます。")
         else:
             self.set_message("機体のカメラサーバーを更新すると調整機能が使えます。")
 
@@ -375,7 +371,10 @@ class CameraWindow(QWidget):
             self.update_pair(*pair)
 
     def update_pair(self, number, raw, mask, coords):
-        if number == self.machine_no and self.calibration.frozen is None:
+        if self.running and number == self.machine_no and self.calibration.frozen is None:
+            if self.calibration.live.isChecked():
+                self.calibration.process_live(raw)
+                return
             self.update_frame("raw", raw, coords)
             if self.calibration.outlines.isChecked() and coords:
                 mask = self.calibration.outline_mask(mask, coords)
@@ -410,17 +409,20 @@ class CameraWindow(QWidget):
     def update_coords(self, coords_text):
         self.coords_text = coords_text
         self.coords_received = True
-        if self.paired_coords is None:
+        if self.paired_coords is None and not self.calibration.live.isChecked():
             self.refresh_coords()
 
     def refresh_coords(self):
         fields = self.coords_text.split(",")
+        if self.calibration.live.isChecked() and self.paired_coords is None:
+            self.coords_label.setText("PC試行の映像待ち")
+            return
         if self.paired_coords is not None:
             # 表示中の画像と同じフレームを使う。別経路のUDPとは到着順が異なる。
             x, y, area = self.paired_coords
             width, height = self.mode_size
             if (width, height) not in ((640, 480), (1280, 720)):
-                self.coords_label.setText(f"画像 ({x}, {y})   面積 {area}")
+                self.coords_label.setText("未対応の画像サイズ")
                 return
             scale = width // 320
             dx = (x - width // 2) / scale
@@ -430,21 +432,32 @@ class CameraWindow(QWidget):
         elif len(fields) == 7 and fields[4] in ("0", "1"):
             x, y, area, fps, mode, dx, dy = fields
         else:
-            self.coords_label.setText("観測待ち" if not self.coords_received else f"画像 {self.coords_text}")
+            self.coords_label.setText("観測待ち")
             return
         title = "高精細" if mode == "1" else "高速"
-        if self.common_coords.isChecked():
-            position = f"中心 ({dx:.3f}, {dy:.3f})" if self.paired_coords is not None else f"中心 ({dx}, {dy})"
-        else:
-            position = f"画像 ({x:.3f}, {y:.3f})" if self.paired_coords is not None else f"画像 ({x}, {y})"
+        source = "機体"
+        if self.calibration.frozen is not None:
+            source, fps = "PC固定", ""
+        elif self.calibration.live.isChecked():
+            source, fps = "PC試行", ""
+        try:
+            position = f"中心 ({float(dx):.3f}, {float(dy):.3f})"
+        except ValueError:
+            self.coords_label.setText("座標を取得できません")
+            return
         if str(area) == "0":
             position = "未検出"
         rate = f"   {fps} fps" if fps else ""
-        self.coords_label.setText(f"{title}   {position}   面積 {area}{rate}")
+        self.coords_label.setText(f"{source}   {title}   {position}   面積 {area}{rate}")
 
     def update_frame(self, image_name, image_bytes, paired=None):
         try:
-            image = QImage.fromData(image_bytes)
+            if isinstance(image_bytes, bytes):
+                image = QImage.fromData(image_bytes)
+            else:
+                array = image_bytes
+                fmt = QImage.Format_Grayscale8 if array.ndim == 2 else QImage.Format_BGR888
+                image = QImage(array.data, array.shape[1], array.shape[0], array.strides[0], fmt)
             if image.isNull():
                 raise ValueError("画像のデコードに失敗しました")
             width, height = image.width(), image.height()

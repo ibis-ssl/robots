@@ -46,7 +46,7 @@ hsv_config_path = None
 frame_queue = queue.Queue(maxsize=1)
 results = queue.Queue(maxsize=2)
 MODES = {False: (640, 480, 120), True: (1280, 720, 60)}
-detected = {'x': 0, 'y': 0, 'area': 0, 'radius': 0}
+detected = {'dx': 0, 'dy': 0, 'x': 0, 'y': 0, 'area': 0, 'radius': 0}
 last_frame = None
 last_mask  = None
 frame_lock = threading.Lock()
@@ -171,7 +171,7 @@ def clamp_uint8(value):
 
 
 def pack_local_camera_packet(dx, dy, radius, camera_fps, wide=False):
-    """共通座標の1/128単位。最終バイトのbit7で左上原点の旧形式と区別する。"""
+    """共通座標の1/128単位。最終バイトのbit7は常に1。"""
     return struct.pack(
         ">hhHBB", round(dx * 128), round(dy * 128),
         clamp_uint16(round(radius * 128)), clamp_uint8(round(camera_fps)),
@@ -414,6 +414,7 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
             continue
         latest = stamp
         x, y, area, radius, mask = detection
+        dx, dy, r = control_coords(x, y, radius, wide)
 
         # 以降は画像を変更せず、HTTP側の圧縮中も検出を進める。
         with frame_ready:
@@ -423,12 +424,11 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
                 history.clear()
             if stamp >= history_since:
                 scale = 4 if wide else 2
-                dx, dy, r = control_coords(x, y, radius, wide)
                 edge = abs(dx) + r >= 160 or abs(dy) + r >= (90 if wide else 120)
                 history.append((dx, dy, r, area / scale**2, bool(area and edge),
                                 timing[0] if timing else 0))
             frame_ready.notify_all()
-        detected['x'], detected['y'], detected['area'], detected['radius'] = x, y, area, radius
+        detected.update(x=x, y=y, area=area, radius=r, dx=dx, dy=dy)
 
         # 切り替え前のfpsを新モードの観測に付けない。
         if last_mode != wide:
@@ -443,7 +443,6 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
             count = 0
             last_report = now
 
-        dx, dy, r = control_coords(x, y, radius, wide)
         if mcast_grp is not None:
             msg = f"{x:.3f},{y:.3f},{area},{fps:.1f},{int(wide)},{dx:.3f},{dy:.3f}"
             sock.sendto(msg.encode(), (mcast_grp, mcast_port))
@@ -459,7 +458,7 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
 app = Flask(__name__)
 mask_encoder = ThreadPoolExecutor(max_workers=1, thread_name_prefix="png")
 
-def stream_pairs(precise=False):
+def stream_pairs():
     previous = None
     while True:
         # 次の検出を待つ。低速なクライアントには未送信の古い画像をためない。
@@ -478,14 +477,13 @@ def stream_pairs(precise=False):
         )
         jpg = cv2.imencode(".jpg", raw, [cv2.IMWRITE_JPEG_QUALITY, 72])[1].tobytes()
         png = pending.result()[1].tobytes()
-        px, py = (round(x * 32), round(y * 32)) if precise else (int(x), int(y))
+        px, py = round(x * 32), round(y * 32)
         yield struct.pack("!IIHHI", len(jpg), len(png), px, py, area) + jpg + png
 
 
-@app.get("/stream/pairs", defaults={"precise": False})
-@app.get("/stream/pairs/v2", defaults={"precise": True})
-def get_pairs(precise):
-    return Response(stream_pairs(precise), mimetype="application/octet-stream",
+@app.get("/stream/pairs/v2")
+def get_pairs():
+    return Response(stream_pairs(), mimetype="application/octet-stream",
                     headers={"Cache-Control": "no-store"})
 
 
@@ -630,7 +628,7 @@ def start_api():
 def headless_report():
     while True:
         time.sleep(1)
-        x,y,area,radius = detected['x'], detected['y'], detected['area'], detected['radius']
+        x,y,area,radius = detected['dx'], detected['dy'], detected['area'], detected['radius']
         print(f"x={x}, y={y}, area={area}, radius={radius}, fps={fps:.1f}", flush=True)
 
 # --- GUI モード ---
@@ -708,7 +706,7 @@ class PiGUI:
                 label.image = img_tk
 
             self.stats.set(
-                f"x={detected['x']:.3f},y={detected['y']:.3f},"
+                f"x={detected['dx']:.3f},y={detected['dy']:.3f},"
                 f"a={detected['area']:03d},r={detected['radius']:.3f},fps={fps:.1f}"
             )
         self.root.after(30, self.update_gui)

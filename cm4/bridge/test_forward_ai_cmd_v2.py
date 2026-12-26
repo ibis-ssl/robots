@@ -254,9 +254,9 @@ class ForwardAiCmdV2Test(unittest.TestCase):
         bridge = self.start(12530, debug=False)
         counter = 0
         for payload, expected in [
-            (struct.pack(">HHHB", 27, 180, 9, 119), "center(-133,+60) detected=1"),
-            (struct.pack(">HHHBB", 160, 120, 9, 60, 1), "center(+0,+0) detected=1"),
-            (struct.pack(">HHHBB", 0, 0, 0, 60, 1), "center(+0,+0) detected=0"),
+            (struct.pack(">HHHB", 27, 180, 9, 119), "center(+0,+0) detected=0"),
+            (struct.pack(">HHHBB", 160, 120, 9, 60, 1), "center(+0,+0) detected=0"),
+            (struct.pack(">hhHBB", 0, 0, 128, 60, 129), "center(+0,+0) detected=1"),
             (struct.pack(">hhHBB", -6913, 9601, 1000, 119, 128),
              "center(-54.007812,+75.007812) detected=1 radius=7.8125"),
             (struct.pack(">hhHBB", 20479, -11520, 128, 60, 129),

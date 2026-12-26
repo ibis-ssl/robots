@@ -159,7 +159,7 @@ struct camera_t {
   bool detected() const { return radius > 0; }
 };
 
-// 新形式は符号付き中心座標、旧形式は左上原点。いずれも共通座標で保持する。
+// 中心基準の固定小数点座標と半径を共通単位に戻す。
 static camera_t decodeCamera(const char *data) {
   const auto *p = reinterpret_cast<const uint8_t *>(data);
   auto word = [p](int i) { return (p[i] << 8) | p[i + 1]; };
@@ -171,15 +171,9 @@ static camera_t decodeCamera(const char *data) {
   result.fps = p[6];
   result.mode = p[7] & 1;
   if (!word(4)) return result;
-  if (p[7] & 0x80) {
-    result.dx = signedWord(0) / 128.0;
-    result.dy = signedWord(2) / 128.0;
-    result.radius = word(4) / 128.0;
-  } else {
-    result.dx = word(0) - 160;
-    result.dy = word(2) - 120;
-    result.radius = word(4);
-  }
+  result.dx = signedWord(0) / 128.0;
+  result.dy = signedWord(2) / 128.0;
+  result.radius = word(4) / 128.0;
   return result;
 }
 
@@ -829,9 +823,8 @@ int main(int argc, char * argv[])
 
     // --- ローカルカメラ ---
     const int cam_n = recv(local_cam_sock, local_cam_buf, sizeof(local_cam_buf), 0);
-    // 旧形式は高速固定。余分なバイトを持つ電文や未知のモードは捨てる。
-    if (cam_n == 7) local_cam_buf[7] = 0;
-    if ((cam_n == 7 || cam_n == CAM_BUF_SIZE) && ((uint8_t)local_cam_buf[7] & 0x7e) == 0) {
+    // 固定小数点の高速・高精細だけを受け付ける。
+    if (cam_n == CAM_BUF_SIZE && ((uint8_t)local_cam_buf[7] & 0xfe) == 0x80) {
       memcpy(latest_local_cam_buf, local_cam_buf, CAM_BUF_SIZE);
       diff_time = now_ms - pre_time;
       pre_time = now_ms;
