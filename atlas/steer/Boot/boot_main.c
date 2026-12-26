@@ -171,6 +171,33 @@ __attribute__((noreturn, naked)) static void jump(uint32_t sp, uint32_t entry)
 {
   __asm volatile("msr msp, r0\n cpsie i\n bx r1\n");
 }
+/* ブートの送信元はこの関数だけ。応答を作り直さず、未送信確定時だけ再投入する。 */
+static void sendReply(FDCAN_TxHeaderTypeDef *tx, uint8_t reply[8])
+{
+  uint32_t start = HAL_GetTick();
+  for (unsigned attempt = 0; attempt < 5U; ++attempt) {
+    while (!HAL_FDCAN_GetTxFifoFreeLevel(&can)) {
+      if (HAL_GetTick() - start >= 10U) return;
+    }
+    if (HAL_GetTick() - start >= 10U ||
+        HAL_FDCAN_AddMessageToTxFifoQ(&can, tx, reply) != HAL_OK) return;
+    uint32_t mask = HAL_FDCAN_GetLatestTxFifoQRequestBuffer(&can);
+    while (can.Instance->TXBRP & mask) {
+      if (HAL_GetTick() - start >= 10U) {
+        (void)HAL_FDCAN_AbortTxRequest(&can, mask);
+        return;
+      }
+    }
+    if ((can.Instance->TXBTO & mask) || !(can.Instance->TXBCF & mask) || attempt == 4U) return;
+    /* 1 kHzの帰還との競合を避けるため、再投入までの間隔を変える。 */
+    uint32_t cycle = DWT->CYCCNT;
+    uint32_t delay = (SystemCoreClock / 1000000U) * (337U + 173U * attempt);
+    while (DWT->CYCCNT - cycle < delay) {
+      if (HAL_GetTick() - start >= 10U) return;
+    }
+  }
+}
+
 int main(void)
 {
   /* Both V4 drivers coast and both sensor chip selects stay inactive from entry. */
@@ -207,6 +234,8 @@ int main(void)
   dualSettingsInit();
   node_offset = dualSettingsOffset();
   clockInit();
+  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+  DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
   can_active = requested;
   canInit();
   updateInit(&state, &flash);
@@ -257,10 +286,7 @@ int main(void)
     tx.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
     tx.BitRateSwitch = FDCAN_BRS_OFF;
     tx.FDFormat = FDCAN_CLASSIC_CAN;
-    uint32_t start = HAL_GetTick();
-    while (HAL_FDCAN_GetTxFifoFreeLevel(&can) == 0U && HAL_GetTick() - start < 100U) {
-    }
-    (void)HAL_FDCAN_AddMessageToTxFifoQ(&can, &tx, reply);
+    sendReply(&tx, reply);
     if (state.reboot || ofw.image.reboot) {
       HAL_Delay(20U);
       NVIC_SystemReset();

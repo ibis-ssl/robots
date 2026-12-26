@@ -17,7 +17,9 @@
 
 AtlasSubBoard_V1はGit管理外。G474_Orion_mainは両方のクローンを保持した。Orion_CM4の作業ツリーの参照を修復し、Gitの状態とサブモジュールを確認した。Orion_F303_BLDCの試験用クローンSwerveDC_testは未コミットの `Core/Src/motor_control.c` を保持し、移動前後のSHA-256が一致した。
 
-### Atlasの未反映差分
+### 保管時点で未反映だったAtlasの差分
+
+2026-12-27に[両方の変更を取り込んだ](2026-12-27-atlas-can-retry.md)。以下は保管時点の記録。
 
 移行基準と旧作業ブランチを比較した。ステア更新時のCAN送信に関する[Mainの変更 d4df22d](https://github.com/ibis-ssl/4WS_MainFW/commit/d4df22d)と[ステアのブートローダーの変更 cfa65bc](https://github.com/ibis-ssl/4WS_G474_Controller/commit/cfa65bc)はrobotsに未反映。取り込みの判断と実機試験は今回行っていない。
 

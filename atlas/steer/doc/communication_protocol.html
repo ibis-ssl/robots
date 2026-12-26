@@ -62,6 +62,7 @@
 <p>flags bit0=初期角度有効、bit1=追加構成あり（現在は軸の保存calibratedフラグ）、他bit=0。初期角度無効は0x8000とbit0=0。LUT実体はRTT読出しで取得し、周期送信しない。</p>
 <p>実状態は0=BOOT（予約）、1=UNINITIALIZED、2=INITIALIZING、3=COAST、4=ANGLE、5=DUTY、6=FAULT。基板FAULTは両軸とも6。</p>
 <h3>個体設定・FW更新</h3>
+<p>ブートの応答は送信枠の完了を確認する。未送信が確定した場合だけ、同じ応答を初回込みで最大5回、開始から10 ms以内に投入する。再投入間隔は337、510、683、856 µs。期限に達すると保留中の送信を取り消す。消去や書込処理は応答の再投入では繰り返されない。ブートの導入には基板ごとに<a href="guides/development.md">ST-Linkでの初回書込</a>が必要になる。</p>
 <p><a href="dual_v4_debug_rpc.md">CAN保守RPC</a>でUID・board_idを確認し、停止中にboard_idと極性を保存できる。1台ずつ設定する。旧offsetからboard_idを推定しない。</p>
 <p>既存の更新コマンド/データ/応答0x600/0x601/0x602 + can_offset、payload・CRC・イメージ識別子を維持する。通常CANの+0/+2とは別。</p>
 <h4>Atlasの版照会とOFW更新</h4>
