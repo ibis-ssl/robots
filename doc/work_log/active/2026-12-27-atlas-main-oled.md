@@ -1,5 +1,6 @@
 # Atlas MainのOLEDにマウスオドメトリ、SPI異常累計、Subの版とCRCを追加
 
+- 参照範囲　表示値と照会の試験条件は有効。世代48からマウスは[5.4と5.5](2026-12-27-atlas-main-oled-groups.md)に移動した。
 - 作業日　2026-12-27
 - セットアップ　Windows開発PC、robots 64257dcから変更。Atlas 0番機、静止、通常給電、SW5解放、操作停止。A7Z（ibis、192.168.20.100）、J15 SPI2、SubのST-Link VCP COM167、2 Mbps。Main B世代46（1798304337、964B9543）からMainのみ更新。
 

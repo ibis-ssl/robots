@@ -1291,9 +1291,9 @@ static void test_oled_groups(void)
         {"2.1 CAN1 AGE MS","2.2 CAN1 STATS","2.3 CAN2 AGE MS","2.4 CAN2 STATS","2.5 AUX AGE MS","2.6 RX DETAIL"},
         {"3.1 C610 RX","3.2 C610 CTRL","3.3 C610 TIME"},
         {"4.1 STEER RX","4.2 STEER REF","4.3 STEER CAL","4.4 LIMIT MRAD"},
-        {"5.1 POWER RX","5.2 POWER FLAGS","5.3 BUS VOLTAGE"},
-        {"6.1 ATLAS SUB","6.2 MOUSE","6.3 MOUSE ODOM"},
-        {"7.1 UPPER LINK","7.2 COMMAND","7.3 VISION"},
+        {"5.1 POWER RX","5.2 POWER FLAGS","5.3 BUS VOLTAGE","5.4 MOUSE","5.5 MOUSE ODOM"},
+        {"6.1 ATLAS SUB"},
+        {"7.1 COMMAND LINK","7.2 COMMAND","7.3 VISION"},
         {"8.1 SYSTEM","8.2 IMU","8.3 INPUTS"},
         {"9.1 FW INFO","9.2 RPC / UPDATE","9.3 ORION RX"}
     };
@@ -1324,6 +1324,8 @@ static void test_oled_groups(void)
                 assert_oled_row(4,"ESC -5C 24.81V");
             }
             if (g==5 && p==0) {
+                oled_key(300);
+                assert_oled_row(0,"6.1 ATLAS SUB");
                 board_can_frame_t f = {.length=8};
                 for (int i=0;i<10;++i) {
                     f.received_ms=mock_tick;
@@ -1355,7 +1357,7 @@ static void test_oled_groups(void)
                 }
                 assert_oled_row(1,"ESC TIMEOUT");
             }
-            if (g==5 && p==2) {
+            if (g==4 && p==4) {
                 board_can_frame_t f = {.id=0x241, .length=6, .data={0xec,0xff,10,0,42,0}};
                 app_yaw_init();
                 f.received_ms=mock_tick;
@@ -3221,7 +3223,7 @@ int main(int argc, char **argv)
     if (argc>1 && strcmp(argv[1],"power")==0) { test_power_supply(); puts("PASS: power keepalive, HV standby and shutdown"); return 0; }
     if (argc>1 && strcmp(argv[1],"pad-ball")==0) { test_pad_ball(argc>2); puts("PASS: pad ball"); return 0; }
     if (argc>1 && strcmp(argv[1],"power-bench")==0) { test_power_bench(); puts("PASS: power limits, mouse and kicker mode interlock"); return 0; }
-    if (argc>1 && strcmp(argv[1],"oled-groups")==0) { test_oled_groups(); puts("PASS: OLED 29 pages"); return 0; }
+    if (argc>1 && strcmp(argv[1],"oled-groups")==0) { test_oled_groups(); puts("PASS: OLED 30 pages"); return 0; }
     if (argc>1 && strcmp(argv[1],"upper-oled")==0) { test_upper_oled(); puts("PASS: SW7, RTT priority, firmware IDs and OLED pages"); return 0; }
     if (argc>1 && strcmp(argv[1],"link-diag")==0) { test_link_diagnostics(); puts("PASS: J15 link diagnostics"); return 0; }
     if (argc>1 && strcmp(argv[1],"disconnect")==0) { test_disconnect(false); puts("PASS: J15 reset"); return 0; }

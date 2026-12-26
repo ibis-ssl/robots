@@ -46,9 +46,9 @@ typedef enum {
     POWER,
     SWITCHES,
     VOLTAGES,
-    AUX,
     MOUSE,
     MOUSE_ODOM,
+    ATLAS_SUB,
     LINKS,
     REQUEST,
     VISION,
@@ -60,7 +60,7 @@ typedef enum {
     ORION,
     PAGE_COUNT
 } page_t;
-static const page_t first[] = {HOME, CAN1, DRIVE, STEER, POWER, AUX, LINKS, SYSTEM, FW, PAGE_COUNT};
+static const page_t first[] = {HOME, CAN1, DRIVE, STEER, POWER, ATLAS_SUB, LINKS, SYSTEM, FW, PAGE_COUNT};
 enum { GROUPS = sizeof(first) / sizeof(first[0]) - 1 };
 static unsigned group, selection;
 static bool center_pending, center_held;
@@ -617,7 +617,7 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
     static const char *const titles[PAGE_COUNT] = {
         "HOME",       "FAULT",    "CAN1 AGE MS", "CAN1 STATS",  "CAN2 AGE MS", "CAN2 STATS",   "AUX AGE MS",
         "RX DETAIL",  "C610 RX",  "C610 CTRL",   "C610 TIME",   "STEER RX",    "STEER REF",    "STEER CAL",
-        "LIMIT MRAD", "POWER RX", "POWER FLAGS", "BUS VOLTAGE", "ATLAS SUB", "MOUSE",       "MOUSE ODOM", "UPPER LINK",   "COMMAND",
+        "LIMIT MRAD", "POWER RX", "POWER FLAGS", "BUS VOLTAGE", "MOUSE",     "MOUSE ODOM",  "ATLAS SUB",  "COMMAND LINK",   "COMMAND",
         "VISION",     "SYSTEM",   "IMU",         "INPUTS",      "FW INFO",     "RPC / UPDATE", "ORION RX"};
     row(0, "%u.%u %s", group + 1, page - first[group] + 1, titles[page]);
     upper_input_t upper = app_upper_input_read(now);
@@ -804,7 +804,7 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
         }
         break;
     }
-    case AUX: {
+    case ATLAS_SUB: {
         orion_value_t v;
         esc_rows(now, 1, 3);
         const oled_rx_t *voltage = &oled_rx[SUB_VOLT];
