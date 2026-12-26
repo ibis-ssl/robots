@@ -76,3 +76,11 @@ SBC全体構成図に6つの処理層と、帰還を次の制御に使う経路�
 - ステアの外部仕様にMA7x2_enc_V1の接続を記載した。エンコーダー基板の内部設計は収録していない。
 - 旧7リポジトリの既定ブランチと移行元ブランチでREADMEだけを更新した。旧Orion_CM4のビルド、シミュレータとrobot-managerのイメージ公開は移していない。specsの参照は変更していない。
 - MainのブートとA/B、ドライバー試験、PCツール69件、Atlasシミュレーション23件、LinuxでSBCビルドと結合試験、配備復旧試験、FW更新試験38件を確認した。巻き戻し要求の試験が一度失敗した。コードを変えずに再実行して全件通過し、同試験の単独10回では再現しなかった。
+
+## 2026-12-26　GitHub Actionsの移行
+
+robotsの `c64808ef9411ff7e59ca8100d2d06b42b57d941d` で [build](https://github.com/ibis-ssl/robots/actions/runs/51918578002) が全項目を通過した。[cm4-sim docker](https://github.com/ibis-ssl/robots/actions/runs/51918577928) は初回の公開が権限不足で失敗した。既存パッケージのActions許可先にrobotsをWriteで追加し、再実行で公開、匿名取得、起動に成功した。旧Orion_CM4の権限とワークフローは維持した。両方から同じlatestを更新できるため、旧側からは公開せず、craneではSHAを固定して使う。
+
+SHAタグとlatestのダイジェストはともに `sha256:3c28f293cef6a1ec91a13dba13769390cbfd31d42a8a2592d5501530c509a683` だった。匿名取得したイメージから実行ファイルを取り出し、WSLで `test_cm4_sim.py` の22件が通った。crane本体とsimulator-cliは起動していない。
+
+craneの `8c3f7e61d` とspecsの `148511c` を参照した。単独版robot-managerにOrionの状態応答を模擬入力し、停止時も稼働表示になることを確認した。[判断事項](decisions.md)に対応範囲を記載した。管理画面と実機の設定は変更していない。

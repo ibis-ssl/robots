@@ -27,6 +27,8 @@
 
 ## ビルド
 
+[build](../.github/workflows/build.yml) ではLinuxでSBCとシミュレータをビルドし、通信、配備、帰還、FW更新の模擬試験を実行します。STM32のFWは下記の手順で別途ビルドします。[シミュレータの公開と利用](simulation.md)も参照してください。
+
 Linuxでリポジトリのルートから `bash cm4/build.sh` を実行すると、SBCの中継処理とOrionのシミュレータがビルドされ、テストが実行されます。PCツールには `uv sync --frozen --extra main-gui --extra fleet` で依存パッケージを導入します。
 
 FWはWindowsで各フォルダに移動し、次のコマンドでビルドします。実機には書き込まれません。

@@ -37,7 +37,9 @@ docker build -t orion-cm4-sim -f cm4/Dockerfile .
 docker run --rm --network host --entrypoint tini orion-cm4-sim -- cm4_sim --help
 ```
 
-`.github/workflows/cm4-sim-docker.yml`はmainへの対象コードのpushと手動起動でイメージを配布し、pull requestではビルドだけを行う。配布時はcrane・simulator-cliとの接続確認と匿名pullの可否を確認する。
+[cm4-sim docker](../.github/workflows/cm4-sim-docker.yml) は、SBCのビルド定義、Dockerfile、shared、OrionのSBC・シミュレータ、ワークフロー自体の変更時に実行されます。手動実行にも対応します。PRではビルドと起動を試験します。mainでは `ghcr.io/ibis-ssl/orion-cm4-sim` にコミットの完全なSHAと `latest` を付けて公開し、匿名取得と起動を確認します。
+
+craneの開発用・シナリオ用Composeでは `CM4_SIM_TAG` に公開済みのSHAを指定します。未指定時はComposeに記載された固定版が使われます。robotsの文書だけを更新したコミットにはイメージがないため、[公開に成功した実行](https://github.com/ibis-ssl/robots/actions/workflows/cm4-sim-docker.yml)のSHAを使ってください。
 
 ## テスト
 
