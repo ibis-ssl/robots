@@ -11,6 +11,7 @@ APT_PACKAGES=(
   git
   libboost-all-dev
   dkms
+  device-tree-compiler
   pkg-config
   rsync
   gtkterm
@@ -114,5 +115,8 @@ main() {
     build_camera_server
   fi
   bash "$CM4_DIR/deploy/install.sh" "$@"
+  if [[ "$mode" == api && "${SKIP_ORION_POWER:-0}" != 1 ]]; then
+    run_sudo python3 "$CM4_DIR/deploy/orion_power.py"
+  fi
 }
 main "$@"

@@ -32,6 +32,39 @@ python3 cm4/deploy/device.py check
 
 既設機で依存とカメラを導入済みの場合は、新しいソースを配置し、初回だけ `sudo python3 cm4/deploy/device.py register orion-cm4 1` のように登録してから `bash cm4/update.sh` を実行できます。構成を変更するときは旧サービスを停止・無効化し、実機設定を照合してから該当する構成のセットアップを行います。
 
+### Orion CM4の省電力設定
+
+`bash cm4/setup.sh orion-cm4 1` のように初期導入すると、最後に[省電力設定](cm4/deploy/orion_power.py)が適用されます。機体番号は実機に合わせてください。起動設定を変更したときは、機体を停止したまま `sudo reboot` で再起動します。自動では再起動されません。
+
+- 対象は `wlan0` で機体通信するCM4です。再起動後は有線LANを使えないので、先にWi-Fi経由でSSH接続を確認してください。
+- アナログ音声、HDMI音声、内蔵Ethernet、PCIeを無効にします。USBホスト、UART、Bluetooth、Wi-Fi、CPU・GPUのクロックと電圧の設定は変更しません。
+- 有線LAN、PCIe機器、音声出力を使う場合は、初期導入時に `SKIP_ORION_POWER=1 bash cm4/setup.sh orion-cm4 1` を実行します。既に適用した設定はこの指定では解除されません。
+- USBカメラはOSの自動休止を使います。7番機と同型のカメラでは、撮影を終了してデバイスを閉じると約2秒で休止します。他のUSB機器の休止設定は変更しません。
+
+#### 既設機に省電力設定だけを適用する
+
+通常の `cm4/update.sh` とフリート更新では起動設定を変更しません。登録済みのOrionで、最新のソースを配置し、走行を停止してから次を実行します。実行ファイルの再ビルドは不要です。`dtc` が未導入の場合だけAPT接続が必要です。
+
+```bash
+cd ~/robots
+command -v dtc || sudo apt install -y device-tree-compiler
+sudo python3 cm4/deploy/orion_power.py
+```
+
+対象機種、機体番号とIP、UARTが照合されます。登録したNICが `wlan0` 以外の場合やPCIe機器が検出された場合は、起動設定を変更せずに終了します。初回の `/boot/firmware/config.txt` は同じディレクトリの `config.txt.pre-orion-power` に保存されます。[Ethernet用の定義](cm4/deploy/orion-no-ethernet.dts)は `overlays/orion-no-ethernet.dtbo` にコンパイルされます。
+
+設定を変更したら `sudo reboot` を実行し、Wi-Fi経由で再接続します。次のコマンドでEthernetとPCIeが両方とも `disabled`、サウンドカードが0枚、制御APIが `active` であることを確認します。
+
+```bash
+for f in /proc/device-tree/scb/{ethernet,pcie}@*/status; do
+  printf '%s ' "$f"; tr -d '\0' < "$f"; echo
+done
+cat /proc/asound/cards
+systemctl is-active control_server.service
+```
+
+元に戻すときは `cd /boot/firmware` で移動し、`diff -u config.txt.pre-orion-power config.txt` で差分を確認します。初回適用後に加えた別の変更がなければ、`sudo cp config.txt.pre-orion-power config.txt` を実行して再起動します。別の変更があれば、音声、PCIe、Ethernetの設定だけを戻してください。
+
 ### Atlas 0番機のWi-Fi
 
 0番機ではホスト名を `atlas-00`、配備ユーザーを `ibis` にします。デバイスツリーの機種名は `Radxa Cubie A7Z` です。`wlan0` の `SSL_ibis` には固定IPv4 `192.168.20.100/24` とゲートウェイ `192.168.20.1` を設定し、Wi-Fi省電力を無効にします。`ip -4 addr show dev wlan0` で確認してください。

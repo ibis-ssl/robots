@@ -1,0 +1,4 @@
+// Orion CM4で未使用の有線LANコントローラを無効にする。
+/dts-v1/;
+/plugin/;
+&genet { status = "disabled"; };
