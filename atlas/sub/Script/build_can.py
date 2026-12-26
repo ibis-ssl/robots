@@ -1,0 +1,143 @@
+# Build both Atlas G431 images, the SWD factory binary and the CAN package.
+import json, struct, time, subprocess as sp
+from pathlib import Path
+from can_update import crc32c, validate
+
+root = Path(__file__).resolve().parents[1]
+stamp = int(time.time())
+dest = root / "build/can" / str(stamp)
+dest.mkdir(parents=True)
+print(dest, flush=True)
+hal = root / "Drivers/STM32G4xx_HAL_Driver"
+cmsis = root / "Drivers/CMSIS"
+common = [
+    "arm-none-eabi-gcc",
+    "-mcpu=cortex-m4",
+    "-mthumb",
+    "-mfpu=fpv4-sp-d16",
+    "-mfloat-abi=hard",
+    "-std=gnu11",
+    "-Wall",
+    "-Wextra",
+    "-ffunction-sections",
+    "-fdata-sections",
+    "-DUSE_HAL_DRIVER",
+    "-DSTM32G431xx",
+    "--specs=nano.specs",
+    "--specs=nosys.specs",
+]
+common += [
+    "-I" + str(p)
+    for p in [
+        root / "Core/Inc",
+        cmsis / "Include",
+        cmsis / "Device/ST/STM32G4xx/Include",
+        hal / "Inc",
+        root / "Bootloader/Inc",
+    ]
+]
+
+
+def link(name, opt, files, script, extra=None):
+    args = (
+        common
+        + opt.split()
+        + (extra or [])
+        + [str(x) for x in files]
+        + [
+            "-T"
+            + str(
+                root
+                / ("Bootloader/boot.ld" if script == "boot" else "STM32G431K6UX_APP.ld")
+            ),
+            "-Wl,--gc-sections,-Map=" + name + ".map",
+            "-o",
+            name + ".elf",
+        ]
+    )
+    sp.run(args, cwd=dest, check=True)
+    sp.run(
+        [
+            "arm-none-eabi-objcopy",
+            "-O",
+            "binary",
+            "--gap-fill",
+            "0xff",
+            name + ".elf",
+            name + ".bin",
+        ],
+        cwd=dest,
+        check=True,
+    )
+    data = (dest / (name + ".bin")).read_bytes()
+    base, limit = (0x08000000, 8192) if script == "boot" else (0x08002000, 22528)
+    msp, pc = struct.unpack_from("<II", data)
+    aligned = (len(data) + 7) & ~7
+    if (
+        msp != 0x20008000
+        or not pc & 1
+        or not base <= pc < base + len(data)
+        or aligned > limit
+    ):
+        raise ValueError(f"Invalid {name} vector or image size")
+    print(name, len(data), aligned, limit - aligned, flush=True)
+    return dict(
+        flags=opt,
+        bytes=len(data),
+        aligned=aligned,
+        free=limit - aligned,
+        base=hex(base),
+        reset=hex(pc),
+    )
+
+
+base = [
+    *list((root / "Core/Startup").glob("*.s")),
+    root / "Core/Src/system_stm32g4xx.c",
+]
+bs = (
+    base
+    + sorted((root / "Bootloader/Src").glob("*.c"))
+    + [
+        hal / "Src" / ("stm32g4xx_hal" + n + ".c")
+        for n in ("", "_cortex", "_rcc", "_gpio", "_fdcan", "_flash", "_flash_ex")
+    ]
+)
+ap = (
+    base
+    + [root / "Core/Src/board.c", root / "Core/Src/main.c", root / "Core/Src/atlas.c", root / "Core/Src/esc_service.c"]
+    + sorted((hal / "Src").glob("*.c"))
+)
+
+report = dict(
+    boot=link("boot", "-Os", bs, "boot"),
+    app=link(
+        "app",
+        "-Os",
+        ap,
+        "app",
+        [
+            "-DATLAS_RESIDENT",
+            "-DATLAS_BUILD_ID=%dU" % stamp,
+            "-DUSER_VECT_TAB_ADDRESS",
+            "-DVECT_TAB_OFFSET=0x2000U",
+        ],
+    ),
+)
+boot = (dest / "boot.bin").read_bytes()
+app = (dest / "app.bin").read_bytes()
+crc = crc32c(app)
+pkg = app + struct.pack("<I", crc)
+if validate(pkg) != (app, stamp, crc) or len(boot) > 8192:
+    raise ValueError("Image verification failed")
+record = struct.pack("<IHH6I", 0x3157464F, 1, 36, 1, 4, 0, 0x08002000, len(app), crc)
+record += struct.pack("<I", crc32c(record))
+factory = (
+    boot.ljust(8192, b"\xff") + app.ljust(22528, b"\xff") + record.ljust(2048, b"\xff")
+)
+(dest / "factory.bin").write_bytes(factory)
+(dest / "AtlasSubBoard.asb").write_bytes(pkg)
+(dest / "manifest.json").write_text(
+    json.dumps(dict(report, build=stamp, crc32c=hex(crc)), indent=2)
+)
+print("Build", stamp, "CRC32C", hex(crc))

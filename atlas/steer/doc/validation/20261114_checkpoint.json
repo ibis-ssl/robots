@@ -1,0 +1,190 @@
+{
+  "scope": "2026-11-14 V4 work checkpoint; historical test evidence, no new hardware operations",
+  "firmware_commit": "e59e02b",
+  "firmware_flash_bytes": 48936,
+  "settings_sha256": "56a65e4156fcbbbcdf2d66635d5585cd7987390ed0f4b3874a9e7f7099becbc6",
+  "before_fix": {
+    "natural_fault": true,
+    "stationary_seconds": 41.77139179999358,
+    "fault_lines": [
+      "FAULT_V1 ms=108507 hal_ms=108507 us=108504904 cyc=277492793 error=1 axis=1 pre_mode=2 source=2 token=63 lease_age=20 tick=194515 last_us=108504898 isr=5801 isr_max=6403 overruns=0 spi_sr=00000403 spi_cr1=00000367 tim6_cr1=00000001 tim6_sr=00000000\r",
+      "FAULT_AXIS_V1 axis=0 ms=108507 valid=1 mag_at=108507 age=0 raw=50240 ab=2 spi_errors=409 burst=0 burst_max=38 fail_ms=107971 fail_stage=2 fail_sr=00000403 fail_cr1=00000367 fail_cycles=2707 gui_mode=3 trial=1 duty_pm=0 target_mrad=0 limit_mA=0 start_sr=00000002 adc_cycles=2181 first_ms=107970 first_sr=00000403 first_cycles=2707 first_adc_cycles=2181 first_start_sr=00000002\r",
+      "FAULT_AXIS_V1 axis=1 ms=108507 valid=1 mag_at=108487 age=20 raw=22755 ab=0 spi_errors=346 burst=38 burst_max=38 fail_ms=108507 fail_stage=2 fail_sr=00001082 fail_cr1=00000367 fail_cycles=2346 gui_mode=3 trial=1 duty_pm=0 target_mrad=0 limit_mA=0 start_sr=00000002 adc_cycles=2180 first_ms=108488 first_sr=00000403 first_cycles=2410 first_adc_cycles=2180 first_start_sr=00000002\r"
+    ]
+  },
+  "after_fix_phases": [
+    {
+      "name": "CAN_stationary_angle_guard",
+      "seconds": 180.06383299999288,
+      "max_sampled_age": [
+        1,
+        1
+      ],
+      "spi_diag": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "CAN_after_transient_recovery",
+      "seconds": 15.079570100002456,
+      "max_sampled_age": [
+        1,
+        1
+      ],
+      "spi_diag": [
+        182216,
+        4098,
+        867,
+        1782,
+        2,
+        0,
+        1,
+        2,
+        0,
+        182216,
+        4098,
+        1782,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "RTT_stationary_angle_guard_followup",
+      "seconds": 45.0340964999923,
+      "max_sampled_age": [
+        1,
+        1
+      ],
+      "spi_diag": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "persistent_fault_test": [
+    "FAULT_V1 ms=46540 hal_ms=46540 us=46538234 cyc=3523455721 error=1 axis=0 pre_mode=2 source=1 token=118 lease_age=4 tick=91607 last_us=46538229 isr=6226 isr_max=6391 overruns=0 spi_sr=00000000 spi_cr1=00000000 tim6_cr1=00000001 tim6_sr=00000000\r",
+    "FAULT_AXIS_V1 axis=0 ms=46540 valid=1 mag_at=46520 age=20 raw=50225 ab=2 spi_errors=39 burst=39 burst_max=39 fail_ms=46540 fail_stage=1 fail_sr=00000000 fail_cr1=00000000 fail_cycles=1760 gui_mode=3 trial=1 duty_pm=0 target_mrad=0 limit_mA=0 start_sr=00000000 adc_cycles=0 first_ms=46521 first_sr=00000000 first_cycles=1760 first_adc_cycles=0 first_start_sr=00000000\r",
+    "FAULT_AXIS_V1 axis=1 ms=46540 valid=1 mag_at=46520 age=20 raw=22747 ab=0 spi_errors=39 burst=39 burst_max=39 fail_ms=46540 fail_stage=1 fail_sr=00000000 fail_cr1=00000000 fail_cycles=1741 gui_mode=3 trial=1 duty_pm=0 target_mrad=0 limit_mA=0 start_sr=00000000 adc_cycles=0 first_ms=46521 first_sr=00000000 first_cycles=1741 first_adc_cycles=0 first_start_sr=00000000\r"
+  ],
+  "M0_trial": {
+    "configured_duty_percent": 5,
+    "configured_current_A": 0.25,
+    "configured_seconds": 0.3,
+    "before_count": 2,
+    "after_count": -21805,
+    "max_reported_current_A": 0.137
+  },
+  "last_test_final": {
+    "error": 0,
+    "axes": [
+      {
+        "duty": 0.0,
+        "initialised": false
+      },
+      {
+        "duty": 0.0,
+        "initialised": false
+      }
+    ]
+  },
+  "separate_unresolved_issue": "First RTT run ended after ~80 s due to ~158 ms PING reply / 100 ms lease; board error and SPI errors remained zero. Follow-up run is separate.",
+  "source_files": [
+    {
+      "path": "build/uart-diag-hardware-final/results.json",
+      "bytes": 18719,
+      "sha256": "ccb3c15df5d5206a5ba547251e2de81a47e3d72f6868f363fc026e9b1cc45739"
+    },
+    {
+      "path": "build/spi-fix-hardware/results.json",
+      "bytes": 19791,
+      "sha256": "e953c8b9e9e2d8683b30c5a99d24ad221f43bf0a174b79f9ae36ed1a6803a889"
+    },
+    {
+      "path": "build/spi-fix-followup/results.json",
+      "bytes": 118934,
+      "sha256": "3f82f09a961d002fcea1496a6646883343f1df99a34fa92690bb41bc55c185b4"
+    },
+    {
+      "path": "build/uart-diag-hardware-final/uart.log",
+      "bytes": 211965,
+      "sha256": "473703819f65184fd57b125f62019cd32e8be2858ae7f56c8ecb3a56e220a11c"
+    },
+    {
+      "path": "build/spi-fix-hardware/uart.log",
+      "bytes": 665821,
+      "sha256": "40ca0bb6d081895d11e58df00d268edf798e11383e1aaedf3ba91306fa44b286"
+    },
+    {
+      "path": "build/spi-fix-followup/uart.log",
+      "bytes": 127590,
+      "sha256": "1ae66b65f22375164d8bccb671991f979d16d8e649bca03b5f65a9723c285219"
+    }
+  ]
+}

@@ -42,3 +42,29 @@ WSLの一時フォルダで `Orion_CM4` をビルドし、`cm4/build.sh` の制�
 PC、各機体のSBC、Main基板の接続と処理分担を[1枚の構成図](sbc_layers.md)にまとめた。通信の詳細とフォルダ配置案は資料から外した。
 
 SBC全体構成図に6つの処理層と、帰還を次の制御に使う経路を追記した。
+
+## 2026-12-26　FW・SBC・PCツールと基板資料の配置
+
+開発PCの作業ツリーから必要なファイルをコピーした。履歴は引き継いでいない。移行元のパスはホームフォルダからの相対パスで示す。
+
+| 用途 | 移行元 | ブランチ | 手元のフォルダ | 配置先 |
+| --- | --- | --- | --- | --- |
+| Atlas Main | [4WS_MainFW](https://github.com/ibis-ssl/4WS_MainFW/tree/feature/a7z-spi-check) | `feature/a7z-spi-check` | `Documents/CubeProjects/4WS_MainFW` | [atlas/main/](../atlas/main/) |
+| Atlas ステア2枚 | [4WS_G474_Controller](https://github.com/ibis-ssl/4WS_G474_Controller/tree/dev/dual_board) | `dev/dual_board` | `Documents/CubeProjects/G474_SWCLDvier` | [atlas/steer/](../atlas/steer/) |
+| Atlas Sub | `AtlasSubBoard_V1`（Git管理外） | — | `STM32CubeIDE/workspace_1.17.0/AtlasSubBoard_V1` | [atlas/sub/](../atlas/sub/) |
+| Orion Main | [G474_Orion_main](https://github.com/ibis-ssl/G474_Orion_main) | `main` | `Documents/CubeProjects/G474_Orion_main` | [orion/main/](../orion/main/) |
+| Orion 左右BLDC | [Orion_F303_BLDC](https://github.com/ibis-ssl/Orion_F303_BLDC/tree/dev/fw_ota) | `dev/fw_ota` | `STM32CubeIDE/workspace_1.17.0/Orion_F303_BLDC` | [orion/bldc/](../orion/bldc/) |
+| Orion Sub | [Orion_F303_sub](https://github.com/ibis-ssl/Orion_F303_sub/tree/dev/fw_ota) | `dev/fw_ota` | `STM32CubeIDE/workspace_1.17.0/Orion_F303_sub` | [orion/sub/](../orion/sub/) |
+| Atlas・Orionの電源・キッカー | [F303_boost](https://github.com/ibis-ssl/F303_boost/tree/dev/fw_ota) | `dev/fw_ota` | `STM32CubeIDE/workspace_1.17.0/F303_boost` | [atlas/power/](../atlas/power/)、[orion/power/](../orion/power/) |
+| SBCとPCツール | [Orion_CM4](https://github.com/ibis-ssl/Orion_CM4/tree/feature/a7z-spi-check) | `feature/a7z-spi-check` | `Documents/Orion_CM4` | [SBCとPC](overview.md) |
+
+参照時のコミットはAtlas Mainが `a86059b`、ステアが `64ca7d5`、Orion Mainが `d7677d9`、BLDCが `a7ab9f3`、Subが `66f76d8`、電源が `c00732b`、Orion_CM4が `803f083`。Atlas SubにはGit履歴がない。電源とOrion Subにはビルドに必要なGit管理外のMakefile類も取り込んだ。
+
+- 機構とMainの通信方式が異なるため、Atlasの操舵とSPI処理、Orionの位置制御を各機種に置いた。共通の通信処理とビルド・配備の参照先を更新した。
+- KiCadから回路図10件と表裏の図20件を出力し、PDFを描画してSVGの構文を確認した。電源基板は両機種に同じ資料を置いた。設計プロジェクト、OrionHardware、実機のFlash読み出し、個人の鍵、計測ログは取り込んでいない。
+- Gitに登録したファイルだけを展開し、Windowsで8か所のFWをビルドした。LinuxでSBCのビルドと制御・通信・FW更新の模擬試験を実施した。WindowsでPCツール68件とAtlasのシミュレーション23件が通った。
+- 実機への配備、FW書き込み、コンテナ公開、旧リポジトリの変更は実施していない。specsの参照は `148511c` のままにした。[判断事項](decisions.md)を別にまとめた。
+
+### Atlas 0番機の引き継ぎ
+
+[Orion_CM4の作業記録](https://github.com/ibis-ssl/Orion_CM4/blob/803f083/doc/work_log.md)によると、ステアID 0は消去応答が2回タイムアウトした後、3回目の再転送で復旧した。電源とSubの版照会は100回中、初回でそれぞれ89回と86回、最大3回の試行で100回と99回成功した。MainのCAN自動再送は無効のまま。これらは移行前の機体での測定値で、robotsからビルドしたFWの実機試験は未実施。

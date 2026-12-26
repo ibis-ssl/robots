@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orion-cm4"
+version = "0.1.0"
+description = "Host and CM4 control utilities for Orion_CM4"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "flask",
+    "numpy",
+    "opencv-python",
+    "pillow",
+    "pyside6",
+    "requests",
+    "uvicorn",
+]
+
+[project.scripts]
+cm4-control = "host.apps.cm4_control_cli:main"
+cm4-camera = "host.apps.cm4_camera_cli:main"
+host-launcher = "host.apps.host_lancher:main"
+main-network-gui = "host.apps.main_network_gui:main"
+cam-viewer = "host.apps.cam_viewer:main"
+robot-feedback-receiver = "host.apps.robot_feedback_receiver_cli:main"
+robot-feedback-viewer = "host.apps.robot_feedback_viewer:main"
+cm4-fleet = "host.apps.cm4_fleet_cli:main"
+command-timing-probe = "host.apps.command_timing_probe:main"
+analyze-command-timing = "host.apps.analyze_command_timing:main"
+
+[project.optional-dependencies]
+# ホスト専用の依存。機体側の導入は cm4/setup.sh で構成ごとに行う。
+fleet = ["paramiko>=3.4"]
+main-gui = ["pygame-ce>=2.5,<3", "paramiko>=3.4"]
+
+[tool.setuptools.packages.find]
+include = ["host*", "cm4*", "atlas.simulation*"]
+
+[tool.setuptools.package-data]
+"cm4.camera" = ["default_hsv_config.json"]
+"cm4.deploy" = ["profiles/*.json", "systemd/*"]

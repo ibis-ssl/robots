@@ -1,0 +1,15 @@
+/* PA0/PA1/PA3のADC値を基板上の物理量へ換算するための回路定数を定義する。 */
+#ifndef CAN_MEASUREMENT_CONFIG_H
+#define CAN_MEASUREMENT_CONFIG_H
+#define CAN_ADC_VDDA_VOLTS 3.3f
+/* PA0: バッテリー--10 kΩ--ADC--1 kΩ--GND。 */
+#define CAN_VOLTAGE_DIVIDER_RATIO 11.0f
+/* PA1: DRV8231A IPROPI--ADC--1 kΩ--GND、電流ミラー係数1500 µA/A。 */
+#define CAN_CURRENT_RIPROPI_OHMS 1000.0f
+#define CAN_CURRENT_IPROPI_AMPS_PER_AMP 0.0015f
+/* PA3: VDDA--10 kΩ NTC--ADC--10 kΩ--GND。 */
+#define CAN_NTC_PULLDOWN_OHMS 10000.0f
+#define CAN_NTC_R25_OHMS 10000.0f
+#define CAN_NTC_BETA_K 3380.0f
+#define CAN_NTC_MIN_ADC_VOLTS 0.01f
+#endif

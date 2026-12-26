@@ -1,51 +1,40 @@
-# 移行対象と配置先
+# robotsの構成とビルド
 
-## FW、SBC、PCツール
+## 機種ごとの実装
 
-移行元はGitHubのブランチと、開発PCで使っているフォルダで示します。パスはユーザーのホームフォルダを基準にしています。
+| 対象 | Atlas | Orion |
+| --- | --- | --- |
+| Main | [4WS](../atlas/main/) | [G474](../orion/main/) |
+| モーター | [ステア2枚](../atlas/steer/) | [左右BLDC](../orion/bldc/) |
+| Sub | [Atlas Sub](../atlas/sub/) | [Orion Sub](../orion/sub/) |
+| 電源・キッカー | [Atlas用](../atlas/power/) | [Orion用](../orion/power/) |
+| SBC | [操舵・走行・オドメトリ・SPI](../atlas/sbc/) | [位置制御](../orion/sbc/control/) |
+| シミュレーション | [走行評価](atlas_sim.md) | [CM4プロセス](simulation.md) |
+| 回路図・外観・端子 | [Atlasの基板](../atlas/hardware/README.md) | [Orionの基板](../orion/hardware/README.md) |
 
-| 用途 | 移行元 | ブランチ | 手元のフォルダ | 配置先 |
-| --- | --- | --- | --- | --- |
-| Atlas Main | [4WS_MainFW](https://github.com/ibis-ssl/4WS_MainFW/tree/feature/a7z-spi-check) | `feature/a7z-spi-check` | `Documents/CubeProjects/4WS_MainFW` | [atlas/main/](../atlas/main/) |
-| Atlas ステア2枚 | [4WS_G474_Controller](https://github.com/ibis-ssl/4WS_G474_Controller/tree/dev/dual_board) | `dev/dual_board` | `Documents/CubeProjects/G474_SWCLDvier` | [atlas/steer/](../atlas/steer/) |
-| Atlas Sub | `AtlasSubBoard_V1`（Git管理外） | — | `STM32CubeIDE/workspace_1.17.0/AtlasSubBoard_V1` | [atlas/sub/](../atlas/sub/) |
-| Orion Main | [G474_Orion_main](https://github.com/ibis-ssl/G474_Orion_main) | `main` | `Documents/CubeProjects/G474_Orion_main` | [orion/main/](../orion/main/) |
-| Orion 左右BLDC | [Orion_F303_BLDC](https://github.com/ibis-ssl/Orion_F303_BLDC/tree/dev/fw_ota) | `dev/fw_ota` | `STM32CubeIDE/workspace_1.17.0/Orion_F303_BLDC` | [orion/bldc/](../orion/bldc/) |
-| Orion Sub | [Orion_F303_sub](https://github.com/ibis-ssl/Orion_F303_sub/tree/dev/fw_ota) | `dev/fw_ota` | `STM32CubeIDE/workspace_1.17.0/Orion_F303_sub` | [orion/sub/](../orion/sub/) |
-| Atlas・Orionの電源・キッカー | [F303_boost](https://github.com/ibis-ssl/F303_boost/tree/dev/fw_ota) | `dev/fw_ota` | `STM32CubeIDE/workspace_1.17.0/F303_boost` | [atlas/power/](../atlas/power/)、[orion/power/](../orion/power/) |
-| SBCとPCツール | [Orion_CM4](https://github.com/ibis-ssl/Orion_CM4/tree/feature/a7z-spi-check) | `feature/a7z-spi-check` | `Documents/Orion_CM4` | [処理別の移行先](#orion_cm4の振り分け) |
+左右の基板には機種ごとに同じソースを使います。電源・キッカーの修正は両機種に反映します。
 
-移行するFWは `robots` で公開します。基板ごとにFW本体、ブートローダー、ビルド手順、専用ツール、テスト、実装資料をまとめます。同じFWで動く左右の基板には一つのソースを使います。
+## SBCとPC
 
-電源・キッカーは両機種とも同じ基板とFWを使っています。機種ごとに管理し、[開発ルール](../AGENTS.md)に従って共通の修正を両方に反映します。
+[全体構成図](sbc_layers.md)と[起動・運用](sbc_operations.md)を参照してください。
 
-### Orion_CM4の振り分け
+- [共通パケット](../shared/protocol/)と[中継処理](../shared/bridge/)では、craneからの指令と機体からの帰還を扱います。C++の中継処理にはUARTとSPIの選択も含まれます。
+- [cm4/](../cm4/)にはビルド、起動、配備、Pythonの通信処理、カメラ、FW更新を置きます。[セットアップ](../SETUP.md)と[FW更新](firmware_update.md)を参照してください。
+- [PCツール](host_tools.md)、[機体管理](fleet.md)、[管理画面](../host/robot-manager/)は `host/` に置きます。
+- 共通仕様はルートの [specs](../specs) から参照します。craneとDuckは別リポジトリで管理します。
 
-[SBC全体構成図（PDF）](sbc_layers.pdf)
+## ビルド
 
-| 移行する部分 | 配置先と扱い |
+Linuxでリポジトリのルートから `bash cm4/build.sh` を実行すると、SBCの中継処理とOrionのシミュレータがビルドされ、テストが実行されます。PCツールには `uv sync --frozen --extra main-gui --extra fleet` で依存パッケージを導入します。
+
+FWはWindowsで各フォルダに移動し、次のコマンドでビルドします。実機には書き込まれません。
+
+| フォルダ | コマンド |
 | --- | --- |
-| `cm4/bridge/`、`cm4/control/`、`cm4/camera/` | [SBC全体構成図](sbc_layers.md)を参照。`shared/sbc/` は仮の空フォルダで、移行先は未決定 |
-| `cm4/firmware/`、`cm4/deploy/`、`cm4/hardware/`、起動・ビルドスクリプト | 機種共通の処理と、接続方法・起動手順・更新対象に依存する処理を分けて検討する |
-| `host/apps/`、`host/lib/`、`host/robot-manager/` | [host/](../host/) に各フォルダ名を維持して置く |
-| `host/atlas_sim/`、`cm4/bridge/cm4_sim.cpp` | [atlas/simulation/](../atlas/simulation/) にAtlasの走行評価、[orion/simulation/](../orion/simulation/) にOrionのシミュレータ用プロセスを置く案。制御器は各実機と共用する |
-| `SETUP.md`、`doc/` | [doc/](./)、[atlas/doc/](../atlas/doc/)、[orion/doc/](../orion/doc/) に共通手順と機種別手順を分け、確認結果と未解決事項は[作業ログ](work_log.md)に残す |
+| `atlas/main` | `pwsh -File Script/build_atlas.ps1` |
+| `atlas/steer` | `pwsh -File Script/build.ps1 -Configuration Release` |
+| `atlas/sub` | `python Script/build_can.py` |
+| `orion/main` | `pwsh -File Script/build.ps1` |
+| `orion/bldc`、`orion/sub`、`atlas/power`、`orion/power` | `pwsh -File Script/build_application.ps1` |
 
-## 基板の参照資料
-
-各基板の**回路図、基板外観を確認できるデータ、設計仕様**を、機種と基板の版が分かる形で置きます。回路図はPDF、外観は表裏の画像や部品配置図など、開発中にすぐ参照できる形式を想定しています。
-
-| 置き場所 | 対象 |
-| --- | --- |
-| [atlas/hardware/](../atlas/hardware/) | 4WS Main、ステア、Sub、センサー、SBC給電基板 |
-| [orion/hardware/](../orion/hardware/) | Orion Main、BLDC、Sub、センサー |
-| [atlas/hardware/power/](../atlas/hardware/power/) | Atlasの電源・キッカー基板 |
-| [orion/hardware/power/](../orion/hardware/power/) | Orionの電源・キッカー基板 |
-
-KiCadの設計プロジェクトと製造用データは移行対象外です。基板設計用の `KiCAD_Projects` や `Mother_Orion`、データ公開用の `OrionHardware` は開発用リポジトリに取り込みません。
-
-## 共通仕様と外部リポジトリ
-
-- [specs/](../specs) はルートに一つだけ置きます。通信パケット、単位、機器間の責務、停止条件はここから参照します。各FWにある `specs/` は移行対象から外します。
-- [crane](https://github.com/ibis-ssl/crane) と [Duck](https://github.com/ibis-ssl/Duck) は引き続き別リポジトリで開発します。
-- `SwerveControllerF303`、`GUI_Qt`、`Orion_can_tester`、`AutoBringupCM4` は現行のビルド、配備、診断での利用を確認できていないため、今回の対象から外します。
+[開発ルール](development.md)・[作業ログと移行元](work_log.md)・[判断事項](decisions.md)

@@ -1,0 +1,97 @@
+/* Orion CAN payloads, bidirectional PWM limits and optical demodulation. */
+#include "atlas.h"
+
+#include <string.h>
+_Static_assert(sizeof(float) == 4, "32 bit CAN float required");
+
+void command(Drive * d, uint32_t now, const uint8_t data[8])
+{
+  float duty;
+  memcpy(&duty, data, 4);
+  if (!(duty >= -1.0f && duty <= 1.0f)) {  // includes NaNs
+    d->live = false;
+    return;
+  }
+  d->pulse = (int)(NEUTRAL_US + SPAN_US * duty + 0.5f);
+  d->last = now;
+  d->live = true;
+}
+
+int output(Drive * d, uint32_t now, bool inhibit)
+{
+  if (inhibit || now - d->last >= TIMEOUT_MS) d->live = false;
+  return d->live ? d->pulse : NEUTRAL_US;
+}
+
+// SW5 (SW_0) overrides CAN while held. Require a stable release after reset
+// or inhibition. Stop on the very first release sample, not after debounce.
+int run_output(Drive *d, RunButton *key, uint32_t now, bool enabled, bool pressed)
+{
+  if (!enabled) {
+    *key = (RunButton){.changed = now};
+    return output(d, now, true);
+  }
+  if (key->pressed != pressed) {
+    key->pressed = pressed;
+    key->changed = now;
+  }
+  bool stable = now - key->changed >= 20U;
+  if (!pressed && stable) key->ready = true;
+  key->running = key->ready && pressed && stable;
+  if (pressed || !stable) {
+    d->live = false;
+    return key->running ? NEUTRAL_US + SPAN_US / 2 : NEUTRAL_US;
+  }
+  return output(d, now, false);
+}
+
+void detect(Ball * b, int dark, int ir0, int ir1, uint8_t msg[8])
+{
+  b->delta[0] = dark - ir0;
+  b->delta[1] = dark - ir1;
+  for (int i = 0; i < 2; i++) {
+    int limit = BALL_THRESHOLD + (b->blocked[i] ? HYST : -HYST);
+    b->blocked[i] = b->delta[i] < limit;
+  }
+  memset(msg, 0, 8);
+  msg[0] = b->blocked[0] || b->blocked[1];
+  msg[1] = b->blocked[0] && !b->blocked[1] ? 5 : 0;  // IR1 first
+}
+
+// Bit 0 = IR0 blocked, bit 1 = IR1 blocked. Red is on iff CAN reports ball.
+Rgb ball_color(uint8_t blocked)
+{
+  static const Rgb color[4] = {
+    {0,64,0}, {64,64,0}, {64,0,96}, {64,0,0}
+  };
+  return color[blocked & 3U];
+}
+
+float battery(uint16_t raw) { return raw * (3.3f * 11.0f / 4096.0f); }
+
+/* KISS serial telemetry. A gap separates packets. Never publish a partial frame. */
+bool telemetry(Telemetry * t, uint8_t byte, uint32_t now)
+{
+  if (now - t->last_byte > 2) t->used = 0;
+  t->last_byte = now;
+  t->data[t->used++] = byte;
+  if (t->used < 10) return false;
+  t->used = 0;
+  uint8_t crc = 0;
+  for (int i = 0; i < 9; i++) {
+    crc ^= t->data[i];
+    for (int j = 0; j < 8; j++) crc = (crc << 1) ^ ((crc & 128) ? 7 : 0);
+  }
+  if (crc != byte) {
+    t->bad++;
+    return false;
+  }
+  t->temperature = t->data[0];
+  t->centivolts = ((uint16_t)t->data[1] << 8) | t->data[2];
+  t->centiamps = ((uint16_t)t->data[3] << 8) | t->data[4];
+  t->mah = ((uint16_t)t->data[5] << 8) | t->data[6];
+  t->speed = ((uint16_t)t->data[7] << 8) | t->data[8];
+  t->last_frame = now;
+  t->good++;
+  return true;
+}

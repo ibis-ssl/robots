@@ -1,0 +1,26 @@
+# Python製GUIと独立CLIをuv runで再現可能に実行するプロジェクト定義。
+[project]
+name = "dual-debug-studio"
+version = "0.1.0"
+description = "DualDCMotorDriver V4 CAN/RTT debug GUI and independent CLI"
+requires-python = ">=3.11,<3.14"
+dependencies = ["PySide6==6.11.1", "python-can==4.6.1", "pyserial==3.5"]
+
+[project.scripts]
+dual-debug-gui = "dual_debug.dense_gui:main"
+dual-debug-prototype = "dual_debug.prototype:main"
+dual-debug = "dual_debug.cli:main"
+dual-debug-log = "dual_debug.log_analysis:main"
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["Tool/dual_debug", "Script/firmware_tools"]
+
+[dependency-groups]
+dev = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.4.6",
+]

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dual-debug-log-v1",
+  "title": "Dual debug common JSONL record v1",
+  "type": "object",
+  "required": ["schema_version", "session_id", "seq", "type", "utc", "t_us", "connection_id", "control_session_id", "operation_id", "rpc_id"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "session_id": {"type": "string", "format": "uuid"},
+    "seq": {"type": "integer", "minimum": 1},
+    "type": {"type": "string"},
+    "utc": {"type": "string", "format": "date-time"},
+    "t_us": {"type": "integer", "minimum": 0},
+    "connection_id": {"type": ["string", "null"]},
+    "control_session_id": {"type": ["string", "null"]},
+    "operation_id": {"type": ["string", "null"]},
+    "rpc_id": {"type": ["string", "null"]}
+  },
+  "additionalProperties": true
+}

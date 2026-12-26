@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V4 CAN / 限定RTT プロトコル</title>
+<style>body{font:15px/1.65 system-ui,sans-serif;color:#243247;background:#f1f4f8;margin:0}main{max-width:1150px;margin:auto;padding:24px}section{background:white;padding:24px;margin:20px 0;border-radius:10px}table{border-collapse:collapse;width:100%;margin:18px 0;font-size:14px}th,td{border:1px solid #d4dce7;padding:8px;text-align:left;vertical-align:top}th{background:#e9eff7}code{background:#edf1f5;padding:2px 4px;overflow-wrap:anywhere}a{color:#1e5fbd}h2,h3{line-height:1.4}@media(max-width:700px){main{padding:8px}section{padding:12px;overflow-x:auto}}</style>
+<main><h1>V4 通信プロトコル</h1><p>同一CANバス上の2基板・4軸のDuty動作を実機確認済み。CAN/限定RTTのMarkdownから生成。</p>
+<nav><a href="#can">CAN</a> / <a href="#rpc">RTT・CAN保守</a> / <a href="fw_spec.md">FW仕様</a></nav>
+<section id="can"><h2>現行CAN仕様：Atlas 2軸集約</h2>
+<p>DualDCMotorDriver_V4、2026-11-18実装。PCで同一CANバス上の2基板・4軸のDuty動作と帰還を確認した。Main・C610・電源との混在結合は未検証。<a href="records/2026-11/atlas_two_boards_20261118.md">2基板実機記録</a></p>
+<p>ロボット全体の正本は<a href="https://github.com/ibis-ssl/4WS_MainFW/blob/main/doc/design/atlas_can.md">MainFW</a>。本書は本FWの対応範囲。</p>
+<h3>ID・周期</h3>
+<p>Classic CAN、標準11 bit、1 Mbps、multi-byteはLE。board_id=0/1で先頭軸g=0/2。後続軸のIDを空ける。</p>
+<table>
+<tr><th>用途</th><th>ID（board_id 0 / 1）</th><th>DLC</th><th>レート</th></tr>
+<tr><td>共通エラー</td><td>0x000</td><td>8</td><td>ローカル検出時に1回。送信失敗時は再試行</td></tr>
+<tr><td>角度指令＋両上限</td><td>0x120 / 0x122</td><td>8</td><td>500 Hz＋上限変更時</td></tr>
+<tr><td>Duty指令＋両上限</td><td>0x130 / 0x132</td><td>8</td><td>500 Hz＋上限変更時</td></tr>
+<tr><td>SPI角度＋電流帰還</td><td>0x230 / 0x232</td><td>8</td><td>500 Hz</td></tr>
+<tr><td>温度・電圧</td><td>0x290 / 0x292</td><td>6</td><td>1 Hz</td></tr>
+<tr><td>基板制御</td><td>0x350 / 0x352</td><td>2</td><td>10 Hz＋変更時</td></tr>
+<tr><td>SPI初期角度・追加構成有無・実状態</td><td>0x510 / 0x512</td><td>8</td><td>約5 Hz（199 ms、温度送信と同じmsは避ける）、要求なし。未キャリブレーション/停止/FAULTでも送信</td></tr>
+</table>
+<p>送信元はMainまたは代役のPC-CANの一方だけ。通常CANにprotocol version・sequence・maskは設けない。旧0x400系制御・旧駆動RPCは拒否する。</p>
+<p>board_id未設定では通常駆動・周期送信を行わない。no-motorビルドはCAN観測専用で、送信・指令実行を抑止する。</p>
+<h3>指令と基板制御</h3>
+<p>指令は各軸4 byteをM0、M1順に並べる。</p>
+<table>
+<tr><th>各軸のbyte</th><th>内容</th><th>単位</th></tr>
+<tr><td>0..1</td><td>目標int16</td><td>角度1 mrad / Duty0.01%</td></tr>
+<tr><td>2</td><td>電流上限uint8</td><td>10 mA、0〜2 A</td></tr>
+<tr><td>3</td><td>Duty上限uint8</td><td>0.5%、角度0〜100%（通常100%）、Duty指令0〜80%</td></tr>
+</table>
+<p>Duty目標は±80%。通常角度制御は追加Duty制限なし（±100%）、電流は最大2 A・PC既定1 A。電流上限にはCAN指令値が使われる。角度目標0x8000、電流raw&gt;200、Duty上限raw&gt;200（角度）/160（Duty）、DLC不一致は一括拒否し、両軸の目標・上限・鮮度を変更しない。</p>
+<p>どちらかの上限0でその軸をcoast停止する。角度目標は初期化後の測定端から内側30°を検証する。Duty目標が同送上限を超える場合は出力を上限へ制限する。</p>
+<p><a href="fw_spec.md#s2s3の手動駆動">S2・S3の手動駆動</a>中と解放の確認中は、COASTを含む基板制御と角度・Duty指令が破棄される。0x000の異常停止は有効。解放確認後は基板制御から再送する。初期化キャリブレーションは基板制御のINITIALIZEだけで再要求になる。</p>
+<p>基板制御byte0=M0要求、byte1=M1要求。</p>
+<table>
+<tr><th>値</th><th>要求</th></tr>
+<tr><td>0</td><td>COAST</td></tr>
+<tr><td>1</td><td>ANGLE</td></tr>
+<tr><td>2</td><td>DUTY</td></tr>
+<tr><td>3</td><td>INITIALIZE</td></tr>
+</table>
+<p>4以上はパケット全体を拒否。モード変更時はその軸の旧指令を破棄して後続指令を待ち、他軸は変更しない。</p>
+<p>INITIALIZEへの遷移で1回開始し、3の周期再送では再実行しない。COASTで中断し、再度3で再要求できる。通信途絶で中断した場合もCOAST→INITIALIZEを指定し直す。</p>
+<p>現行の端探索・AB中立制御を再利用する。探索・中立移動ともにDuty上限30%、電流上限は1 A固定。中立移動は通常角度制御と同じ軸別PID・不感帯・最低Duty設定を使う。完了条件は誤差±2°・速度5°/s以内を100 ms継続。不感帯を2°より広くすると完了範囲の外で停止する場合がある。既存の区間3秒・探索距離上限を維持し、継続する3の要求下で区間を自動再開する。有効期間は未定なので時間による失効は追加しない。RAM初期化キャリブレーションをFlashへ自動保存しない。</p>
+<h3>期限・停止・エラー</h3>
+<ul>
+<li>ANGLE/DUTYは出力指令100 ms以上、基板制御500 ms以上でcoast。通信途絶はエラーにせず、両通信と有効な指令の復帰で再開する。</li>
+<li>INITIALIZEは独立操作で出力目標パケットを必要とせず、基板制御500 msと既存キャリブレーション処理の上限を監視する。</li>
+<li>通信停止・上限0は完了した初期化キャリブレーションを保持する。初期化中断は未キャリブレーションへ戻る。</li>
+<li>エラーを1か所でも検出すれば基板全体をFAULTにし、両軸coast。故障の確定を意味せず、MCUリセットまで保持する。</li>
+<li>0x000受信も両軸FAULTにする。受信した通知は再発報せず、反射ストームを防ぐ。</li>
+<li>ローカル0x000は原因軸の全体番号uint16、検出コードuint16、補足float32=0。共通部の原因番号は基板の先頭軸を使う。コード1=センサー、2=CAN、3=制御遅延、4=初期化、5=キャリブレーション、6=他ノード通知。既存電源のbyte配置を変えない。Main側の解釈・全体停止の結合確認は未実施。</li>
+</ul>
+<h3>帰還</h3>
+<p>高速8 byteはM0角int16、M0電流uint16、M1角int16、M1電流uint16。角度1 mrad、電流1 mA。無効値は0x8000 / 0xFFFF。測定電流は設定上限で切り詰めない。</p>
+<p>SPI補正済み絶対角を連続化し、初期化キャリブレーション完了時のSPI角を引いた実操舵角を通知する。内部位置制御は現行どおりAB。初期化キャリブレーション前・SPI更新停止は角度無効。通信量子化値を内部基準へ戻さない。</p>
+<p>送信枠の占有を防ぐため、CANペリフェラルの自動再送は禁止する。必要な通信だけをソフトウェアで期限と回数を制限して再試行する。温度・電圧とRESET成功応答は送信バッファの送信完了（TXBTO）を確認する。保留中（TXBRP）は重複送信しない。未送信で終了した場合は1回目に1370 µs、2回目に2590 µs待ってから再試行する。初回の処理開始から10 ms以内に最大3回まで投入する。1 Mbps、標準ID、DLC6、最大スタッフとIFS込みで1回115 µs、追加分は各バスで最大230 µs/秒。エラーフレームと他ノードの再送は含まない。高速帰還は再送しない。</p>
+<p>保守RPCのRESET（opcode 31）成功時は、出力停止後の20 msの再起動待ちに、同じID・タグ・連番・値の応答（DLC 8）だけを上記の間隔で再試行する。追加分は1回のリセットにつき最大270 µs。再起動待ちには新たな周期通知を投入しない。応答の再試行でリセット処理を再実行せず、応答できなくても再起動期限を延ばさない。</p>
+<p>温度・電圧は6 byte、リトルエンディアン。末尾2 byteはこの基板のバッテリー電圧（uint16、1 mV単位）。ADC無効時や0～65.534 Vの範囲外では0xFFFFを送る。先頭4 byteはM0/M1のint16・0.1℃。J4、J10の順にNXFT15XH103FAの換算温度を送信する。特性表の範囲外やADC更新異常は軸ごとに0x8000。温度による停止は未実装。</p>
+<p>キャリブレーション通知は各軸4 byte：初期SPI角int16（1 mrad）、flags uint8、実状態uint8。初期SPI角は量子化前に1回転内の位相（−π以上、+π未満）へ折り返す。500 Hzの実操舵角には折り返し前の連続角の差を使う。</p>
+<p>flags bit0=初期角度有効、bit1=追加構成あり（現在は軸の保存calibratedフラグ）、他bit=0。初期角度無効は0x8000とbit0=0。LUT実体はRTT読出しで取得し、周期送信しない。</p>
+<p>実状態は0=BOOT（予約）、1=UNINITIALIZED、2=INITIALIZING、3=COAST、4=ANGLE、5=DUTY、6=FAULT。基板FAULTは両軸とも6。</p>
+<h3>個体設定・FW更新</h3>
+<p><a href="dual_v4_debug_rpc.md">CAN保守RPC</a>でUID・board_idを確認し、停止中にboard_idと極性を保存できる。1台ずつ設定する。旧offsetからboard_idを推定しない。</p>
+<p>既存の更新コマンド/データ/応答0x600/0x601/0x602 + can_offset、payload・CRC・イメージ識別子を維持する。通常CANの+0/+2とは別。</p>
+<h4>Atlasの版照会とOFW更新</h4>
+<p>保存済み基板ID 0/1にはnode 32/33を使う。未割当時は応答しない。Classic CAN、標準ID、DLC 8、リトルエンディアンで送る。旧方式のoffset 16とIDが重なるため、更新中に版照会や別の更新を送らない。</p>
+<ul>
+<li>0x611にnode、ページ、残り6 byteを0で送る。ページ0の応答は0x660+nodeでBuild IDとCRC32C、ページ1の応答は0x6A0+nodeでアプリ長と能力フラグ（bit 0がOFW対応）を各32 bitで返す。各応答を待って次を送る。</li>
+<li>0x600にASCIIの <code>OFWUP</code>、node、0、sessionを送る。両軸が停止し、対応ブートが起動する。アプリが無効な場合も同じ要求で通信が有効になる。</li>
+<li>0x610に操作、node、token、0、引数32 bitを送る。0x650+nodeで操作|0x80、結果、node、token、書込済みバイト数が返る。操作1は進捗、2はサイズ指定と消去、3はCRC32C指定、4はオフセット指定、5はブロックCRC32C照合と書込、6は全体照合と確定、7は再起動。操作4と5の間は0x480～0x4FFに同じtokenとデータ7 byteずつを送る。1ブロックは896 byte、末尾は残量。結果3（欠落）か4（CRC不一致）は操作4からブロックを再送する。確定時にはV4の機種、ベクタ、CRC32も検査される。</li>
+</ul>
+<p>結果3の直後は、同じ位置・同じtokenの再送で受信済みフレームが保持される。結果4、消去、全体CRCの再指定、token変更、書込み完了で破棄される。全フレームの受信とブロックCRC32Cの一致が確認されるまでFlashには書き込まれない。</p>
+<p>旧ブートのため、A/B各ページ先頭に有効なV3レコードを残してV4設定を追加する。<a href="architecture.md#保存領域">保存構造</a>を参照。</p>
+<h3>CAN単体動作と復帰</h3>
+<p>CAN未接続、ACKなし、Bus Offは基板異常として記録されない。Bus Offになると通常CANの指令が破棄され、通信の復帰が自動で試みられる。復帰後は基板制御とモードに応じた指令を再送する。S2/S3の操作は継続できる。受信FIFO・キューのあふれと共通異常（0x000）は引き続き停止対象になる。</p></section>
+<section id="rpc"><h2>現行の限定デバッグとCAN保守RPC</h2>
+<p>2026-11-18。FW・PCを通常CAN/限定RTTへ移行し、1基板M0/M1で実機確認済み。旧共通駆動RPCから非互換に変更。<a href="records/2026-11/atlas_pc_live_20261118.md">実機記録</a>。</p>
+<p>駆動・初期化・停止は<a href="can_protocol.md">Atlas CAN</a>。RTTはLUT/設定・識別・基板状態の読出しだけ。接続/切断、不正な書込み要求、旧DOWN1の<code>!</code>は通常CANを変更しない。</p>
+<h3>RTT</h3>
+<p>改行終端の<code>D4 sequence op axis arg</code>。axisは0/1を明示。JSON応答はv:3、seq、ok。これは既存のRTT包絡で、通常CANの版やsequenceではない。</p>
+<table>
+<tr><th>op</th><th>内容</th><th>arg</th></tr>
+<tr><td>0</td><td>hardware・UID・board_id・更新offset・設定サイズ</td><td>0</td></tr>
+<tr><td>1</td><td>内部mode・error・fault_axis・tick読出し</td><td>0</td></tr>
+<tr><td>9</td><td>設定/LUT payloadの32 byte単位hex読出し</td><td>32の倍数のbyte offset</td></tr>
+</table>
+<p>設定形式V6、payload 1192 byte、末尾だけ短い。V4の1160 byteの後ろにM0/M1各16 byteの制御設定を置く。駆動op、初期化、セッション、生存通知、書込み、保存、リセット、LED、旧40/41は拒否する。制御タイマーを止めずに読出す。</p>
+<h3>CAN保守RPC</h3>
+<p>要求0x5D0 + can_offset、応答0x5D1 + can_offset。旧更新用offset=0/16で、board_idとは別。Classic標準11 bit、1 Mbps、DLC8。</p>
+<p>要求は<code>D4 op tag seq value[LE32]</code>、tag=<code>token(1..127)&lt;&lt;1 | axis(0..1)</code>。応答は同じtag/seq、成功op|0x80、失敗op|0x40。失敗valueは理由コード。直前の同一要求にはキャッシュ応答する。</p>
+<table>
+<tr><th>op</th><th>内容</th><th>value</th></tr>
+<tr><td>0</td><td>hardware確認</td><td>応答0x34444344</td></tr>
+<tr><td>10</td><td>軸診断値読出し</td><td>既存内部フィールド番号。角度はAB制御値で高速CANのSPI実角度とは別</td></tr>
+<tr><td>11</td><td>基板診断値読出し</td><td>20=board_id、21/22/23=UIDの各word。1=error、3=更新offset、18=原因軸、19=内部mode、24〜27=旧ツール用の固定値（3、1、2000、2000）、28/29=M0/M1極性bit列（op36と同じ）、30=制御設定形式（2がfloat、1が旧固定小数点）</td></tr>
+<tr><td>31</td><td>両軸停止してMCUリセット</td><td>0</td></tr>
+<tr><td>33</td><td>board_id保存後リセット</td><td>0または1</td></tr>
+<tr><td>36</td><td>対象軸の極性保存後リセット</td><td>bit0=磁気角度反転、bit1=AB反転、bit2=モーター反転。bit=0は+1、bit=1は−1。他bit=0</td></tr>
+<tr><td>37</td><td>共通制御設定を4語に分けて準備</td><td>tag下位bit=最初の語は0、残りの3語は1。値は下記のLE32</td></tr>
+<tr><td>38</td><td>M0/M1へ同じ設定を一括反映</td><td>tag下位bit=0、valueは16 byte全体のCRC32（IEEE）。RAM反映成功時にCRCを返す</td></tr>
+<tr><td>39</td><td>軸別の有効設定と保存状態を読出し</td><td>tag下位bit=軸、value=語番号0〜3は設定のLE32。value=4は基板の保存状態、0=保存済み、1=保存待ち、2=失敗</td></tr>
+</table>
+<p>33〜36は両軸停止・初期化/角度保持/Duty制御中でない・FAULTでない場合だけ。保存失敗時はRAM設定を戻す。新IDは再起動後に反映。</p>
+<p>未設定board_idは0xFFFFFFFF。UIDを確認し、同じ旧offsetの基板を複数接続せず1台ずつ設定する。旧opcode 34・35は拒否される。</p>
+<p>制御設定の16 byteは順にP/I/DのLE IEEE 754 binary32、角度不感帯のuint8、最低Dutyのuint8、予約uint16=0。Pは0.5〜25、Iは0固定、Dは0.01〜0.5。不感帯は0.1°単位でraw 1〜50、最低Dutyは0.5%単位でraw 0〜40。37〜38は同じtokenを使い、最初の準備から2秒以内に反映する。異常のない停止中または角度制御中に受け付ける。無効値・CRC不一致は設定を維持する。RAMに反映して積分をクリアし、最終変更から800 ms以上経過した停止中に基板自身がFlashへ保存する。保存失敗時は運転中の反映値を保ち、再起動時は最後の保存値を使う。同一値はFlashを書き直さない。</p>
+<p>旧OPEN/PING/POLICYと駆動RPCは拒否する。旧INFO署名0x01000007は返さない。エラー解除コマンドはなく、31の実リセットで復帰する。</p>
+<p>理由コード1=未対応、2=状態不適合/保存失敗、3=更新中等、4=値範囲、5=センサー、6=角度範囲。内部制御APIの番号が残っていても、外部許可リスト以外は呼べない。</p></section></main></html>

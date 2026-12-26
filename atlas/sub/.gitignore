@@ -1,0 +1,7 @@
+Debug/
+Release/
+build/
+*.log
+*.launch
+*.bak
+

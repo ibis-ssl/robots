@@ -1,0 +1,31 @@
+/* Atlasの端探索/AB位置制御にも用いる揮発状態。内部API番号と外部で許可する操作は別。 */
+#ifndef DUAL_DEBUG_STATE_H
+#define DUAL_DEBUG_STATE_H
+#include "calibration_motion.h"
+enum { DBG_NONE, DBG_RTT, DBG_CAN, DBG_ATLAS };
+enum { DBG_IDLE, DBG_DUTY, DBG_INITIALISE, DBG_ANGLE, DBG_PAUSED };
+enum { DBG_OK, DBG_BAD_COMMAND, DBG_BAD_STATE, DBG_BUSY, DBG_LIMIT, DBG_SENSOR, DBG_RANGE };
+enum { DBG_INFO, DBG_OPEN, DBG_STOP_ALL, DBG_STOP_AXIS, DBG_CLOSE, DBG_PING,
+       DBG_POLICY=6, DBG_AXIS=10, DBG_BOARD=11, DBG_CONFIG=20, DBG_SET_DUTY=21, DBG_INIT=22,
+       DBG_SET_ANGLE=23, DBG_RESUME=24, DBG_LIVE_DUTY=25, DBG_LIVE_ANGLE=26, DBG_LIVE_CONFIG=27,
+       DBG_INIT_BOTH=28, DBG_ANGLE_BOTH=29, DBG_INIT_CONFIG=30, DBG_RESET=31, DBG_ANGLE_CONFIG=32,
+       DBG_SET_BOARD_ID=33, DBG_SET_POLARITY=36,
+       DBG_STAGE_STEERING=37, DBG_APPLY_STEERING=38, DBG_READ_STEERING=39 };
+typedef struct {
+  calibration_motion_t motion;
+  uint8_t mode, result;
+  bool initialised;
+  bool realtime;
+  uint16_t current_ma, duration_ms;
+  uint16_t init_current_ma, init_duty, angle_duty;
+  uint32_t command_at, arrived_at;
+  int32_t previous_count;
+  float left, right, target, velocity, steering_integral;
+  bool arriving;
+} dual_debug_axis_t;
+typedef struct {
+  dual_debug_axis_t axis[2];
+  uint8_t source, token;
+  uint32_t nonce, lease_at;
+} dual_debug_t;
+#endif

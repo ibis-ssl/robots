@@ -1,0 +1,8 @@
+{"op":"connect"}
+{"op":"initialize","axis":0}
+{"op":"advance","seconds":33}
+{"op":"angle","axis":0,"value":90}
+{"op":"duty","axis":1,"value":15}
+{"op":"status"}
+{"op":"stop","axis":1}
+{"op":"stop"}

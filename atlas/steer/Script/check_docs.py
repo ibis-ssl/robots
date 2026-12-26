@@ -1,0 +1,69 @@
+"""Check current V4 document links and shared protocol identifiers/limits without hardware or network access."""
+from html.parser import HTMLParser
+from pathlib import Path
+import re
+import sys
+from urllib.parse import unquote, urlsplit
+
+ROOT=Path(__file__).resolve().parent.parent
+
+
+class HtmlLinks(HTMLParser):
+    def __init__(self):super().__init__();self.targets=[]
+    def handle_starttag(self,tag,attrs):
+        self.targets.extend(value for key,value in attrs if key in ('href','src') and value)
+
+
+def check_links():
+    errors=[];checked=0;artifacts=0
+    files=list((ROOT/'doc').rglob('*.md'))+list((ROOT/'doc').rglob('*.html'))
+    files += [ROOT/p for p in ('README.md','Tool/README.md','Tool/dual_debug/README.md','Script/README.md')]
+    for source in files:
+        if 'archive' in source.relative_to(ROOT).parts:continue
+        text=source.read_text(encoding='utf-8')
+        if source.suffix=='.md':
+            text=re.sub(r'(?ms)^```[^\n]*\n.*?^```[^\n]*','',text)
+            targets=re.findall(r'!?\[[^\]\n]*\]\(([^\s)]+)(?:\s+[^)\n]*)?\)',text)
+            targets+=re.findall(r'(?m)^\[[^\]]+\]:\s*(\S+)',text)
+        else:
+            parser=HtmlLinks();parser.feed(text);targets=parser.targets
+        for target in targets:
+            target=target.strip('<>')
+            parsed=urlsplit(target)
+            if parsed.scheme or parsed.netloc or not parsed.path or parsed.path.startswith('/'):continue
+            destination=(source.parent/unquote(parsed.path)).resolve()
+            try:relative=destination.relative_to(ROOT).as_posix()
+            except ValueError:errors.append(f'{source.relative_to(ROOT)}: outside repository: {target}');continue
+            if relative.startswith(('build/','Script/log/','Tool/log/','log/')):
+                artifacts+=1;continue
+            if not destination.exists():errors.append(f'{source.relative_to(ROOT)}: missing: {target}')
+            else:checked+=1
+    return errors,checked,artifacts
+
+
+def check_protocol():
+    from generate_protocol_html import generate
+    errors=[]
+    can=(ROOT/'doc/can_protocol.md').read_text(encoding='utf-8')
+    rpc=(ROOT/'doc/dual_v4_debug_rpc.md').read_text(encoding='utf-8')
+    html=(ROOT/'doc/communication_protocol.html').read_text(encoding='utf-8')
+    if html!=generate():errors.append('protocol: HTML differs from current Markdown; run Script/generate_protocol_html.py')
+    for identifier in ('0x000','0x120','0x122','0x130','0x132','0x230','0x232','0x290','0x292','0x350','0x352','0x510','0x512'):
+        if identifier not in can:errors.append(f'protocol: CAN ID missing: {identifier}')
+    settings=(ROOT/'Core/Dual/dual_settings.h').read_text(encoding='utf-8')
+    version=int(re.search(r'#define DUAL_SETTINGS_VERSION (\d+)U',settings).group(1))
+    size=int(re.search(r'sizeof\(dual_settings_t\) == (\d+)',settings).group(1))
+    if f'設定形式V{version}' not in rpc or f'{size} byte' not in rpc:errors.append('protocol: settings layout differs from firmware')
+    return errors
+
+
+def main():
+    errors,checked,artifacts=check_links()
+    try:errors+=check_protocol()
+    except (AttributeError,ValueError) as error:errors.append(f'protocol: could not parse contract: {error}')
+    for error in errors:print(error)
+    print(f'Document links: {checked}; local log/artifact references excluded: {artifacts}; errors: {len(errors)}')
+    return int(bool(errors))
+
+
+if __name__=='__main__':sys.exit(main())

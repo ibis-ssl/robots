@@ -1,0 +1,44 @@
+# CMake build output
+/build/
+/out/
+
+# Compiler and linker output
+*.a
+*.bin
+*.cyclo
+*.d
+*.elf
+*.hex
+*.list
+*.map
+*.o
+*.obj
+*.su
+
+# Editor and analysis caches
+__pycache__/
+*.pyc
+/.cache/
+/.clangd/
+/.vscode/.browse.VC.db*
+/.vscode/ipch/
+
+# OS files
+Thumbs.db
+Desktop.ini
+
+build/Debug
+build/Release
+
+# Local measurement logs
+/log/
+
+# Script runtime logs and backups
+/Script/log/
+/Tool/log/
+
+# Legacy log may remain open until the running GUI exits
+/Script/maintenance_openocd.log
+
+# uv project environment
+/.venv/

@@ -1,0 +1,314 @@
+{
+  "date": "2026-11-18",
+  "firmware_source_commit": "43e8d87",
+  "provisioning_commit": "5165b6c",
+  "configuration": "Release",
+  "no_motor_test": false,
+  "serial_argument": null,
+  "command": "powershell -NoProfile -ExecutionPolicy Bypass -File Script/initial_flash.ps1",
+  "physical_banks_blank_before": true,
+  "option_before": "FFEFF8AA",
+  "option_after": "FBAFF8AA",
+  "full_flash_readback_verified": true,
+  "settings_preserved": true,
+  "motor_drive_performed": false,
+  "info": {
+    "v": 3,
+    "seq": 1,
+    "ok": 1,
+    "hw": 876888900,
+    "axes": 2,
+    "settings_size": 1152,
+    "offset": 0,
+    "stored": 0,
+    "migration": 0,
+    "uid": [
+      4849698,
+      1412452372,
+      540030030
+    ],
+    "hclk": 168000000,
+    "control_hz": 2000,
+    "no_motor_test": 0,
+    "debug_duty": 1,
+    "trial_guard": 1,
+    "segmented_range": 1,
+    "range_budget": 1,
+    "segmented_lut": 1,
+    "gui_debug": 1
+  },
+  "settings": {
+    "hardware": 876888900,
+    "can_offset": 0,
+    "enabled_mask": 0,
+    "commissioned": 0
+  },
+  "snapshots": [
+    {
+      "v": 3,
+      "seq": 38,
+      "ok": 1,
+      "mode": 0,
+      "error": 0,
+      "fault_axis": 255,
+      "selected": 0,
+      "tick": 32133,
+      "isr": 3174,
+      "isr_max": 3179,
+      "overruns": 0,
+      "switches": 0,
+      "led": 3,
+      "can_active": 0,
+      "can_rx": 0,
+      "battery": 24.914363861083984,
+      "cal_state": 0,
+      "cal_reason": 0,
+      "axis": [
+        {
+          "mode": 0,
+          "count": 2,
+          "raw": 34505,
+          "magnetic": 3.3081254959106445,
+          "spi_errors": 0,
+          "sensor_age": 0,
+          "current_raw": 0,
+          "current_valid": 1,
+          "temp_raw": 4079,
+          "angle": -3.244726394768804e-05,
+          "duty": 0.0,
+          "rpm": 0.0,
+          "reference": 0,
+          "trial_state": 1,
+          "trial_reason": 0,
+          "run_ms": 3000,
+          "cool_ms": 0,
+          "limit_mA": 0
+        },
+        {
+          "mode": 0,
+          "count": 0,
+          "raw": 49063,
+          "magnetic": 4.703856468200684,
+          "spi_errors": 0,
+          "sensor_age": 0,
+          "current_raw": 0,
+          "current_valid": 1,
+          "temp_raw": 4089,
+          "angle": 0.0,
+          "duty": 0.0,
+          "rpm": 0.0,
+          "reference": 0,
+          "trial_state": 1,
+          "trial_reason": 0,
+          "run_ms": 3000,
+          "cool_ms": 0,
+          "limit_mA": 0
+        }
+      ],
+      "isr_us": 18.892857142857142,
+      "isr_max_us": 18.922619047619047
+    },
+    {
+      "v": 3,
+      "seq": 39,
+      "ok": 1,
+      "mode": 0,
+      "error": 0,
+      "fault_axis": 255,
+      "selected": 0,
+      "tick": 32754,
+      "isr": 3174,
+      "isr_max": 3179,
+      "overruns": 0,
+      "switches": 0,
+      "led": 3,
+      "can_active": 0,
+      "can_rx": 0,
+      "battery": 24.914752960205078,
+      "cal_state": 0,
+      "cal_reason": 0,
+      "axis": [
+        {
+          "mode": 0,
+          "count": 2,
+          "raw": 34529,
+          "magnetic": 3.3104264736175537,
+          "spi_errors": 0,
+          "sensor_age": 1,
+          "current_raw": 0,
+          "current_valid": 1,
+          "temp_raw": 4079,
+          "angle": -3.244726394768804e-05,
+          "duty": 0.0,
+          "rpm": 0.0,
+          "reference": 0,
+          "trial_state": 1,
+          "trial_reason": 0,
+          "run_ms": 3000,
+          "cool_ms": 0,
+          "limit_mA": 0
+        },
+        {
+          "mode": 0,
+          "count": 0,
+          "raw": 49039,
+          "magnetic": 4.701555252075195,
+          "spi_errors": 0,
+          "sensor_age": 1,
+          "current_raw": 0,
+          "current_valid": 1,
+          "temp_raw": 4089,
+          "angle": 0.0,
+          "duty": 0.0,
+          "rpm": 0.0,
+          "reference": 0,
+          "trial_state": 1,
+          "trial_reason": 0,
+          "run_ms": 3000,
+          "cool_ms": 0,
+          "limit_mA": 0
+        }
+      ],
+      "isr_us": 18.892857142857142,
+      "isr_max_us": 18.922619047619047
+    },
+    {
+      "v": 3,
+      "seq": 40,
+      "ok": 1,
+      "mode": 0,
+      "error": 0,
+      "fault_axis": 255,
+      "selected": 0,
+      "tick": 33376,
+      "isr": 3174,
+      "isr_max": 3179,
+      "overruns": 0,
+      "switches": 0,
+      "led": 3,
+      "can_active": 0,
+      "can_rx": 0,
+      "battery": 24.91486358642578,
+      "cal_state": 0,
+      "cal_reason": 0,
+      "axis": [
+        {
+          "mode": 0,
+          "count": 3,
+          "raw": 34509,
+          "magnetic": 3.308509111404419,
+          "spi_errors": 0,
+          "sensor_age": 1,
+          "current_raw": 0,
+          "current_valid": 1,
+          "temp_raw": 4079,
+          "angle": -4.8670895921532065e-05,
+          "duty": 0.0,
+          "rpm": 0.0,
+          "reference": 0,
+          "trial_state": 1,
+          "trial_reason": 0,
+          "run_ms": 3000,
+          "cool_ms": 0,
+          "limit_mA": 0
+        },
+        {
+          "mode": 0,
+          "count": 0,
+          "raw": 49039,
+          "magnetic": 4.701555252075195,
+          "spi_errors": 0,
+          "sensor_age": 1,
+          "current_raw": 0,
+          "current_valid": 1,
+          "temp_raw": 4089,
+          "angle": 0.0,
+          "duty": 0.0,
+          "rpm": 0.0,
+          "reference": 0,
+          "trial_state": 1,
+          "trial_reason": 0,
+          "run_ms": 3000,
+          "cool_ms": 0,
+          "limit_mA": 0
+        }
+      ],
+      "isr_us": 18.892857142857142,
+      "isr_max_us": 18.922619047619047
+    }
+  ],
+  "artifacts": {
+    "Script/log/initial_flash_20261118_000113/flash.txt": {
+      "size": 19254,
+      "sha256": "3e6dda297c4c3ec41f139f52723ec92df58e3635556f64eeb6e9ac9b1cbbe6b2"
+    },
+    "Script/log/initial_flash_20261118_000113/full_flash_after.bin": {
+      "size": 131072,
+      "sha256": "460b14b850060b68a43540433611ed2cca6af10134f5c4575aa8577b9c5fa8e0"
+    },
+    "Script/log/initial_flash_20261118_000113/readback.txt": {
+      "size": 1036,
+      "sha256": "dc9be31e7b2b837bfd99a3af6ca4c3ffc290f0b4a86373fb28aedabaf9e27663"
+    },
+    "Script/log/initial_flash_20261118_000113/startup.json": {
+      "size": 13490,
+      "sha256": "10a0daee5556fd59b178b23a1bd0c6783a573816b99b41d0149e5a5585a48d78"
+    },
+    "Script/log/flash_backup/20261118_000113_932950/bank1_before.bin": {
+      "size": 65536,
+      "sha256": "71189f7fb6aed638640078fba3a35fda6c39c8962e74dcc75935aac948da9063"
+    },
+    "Script/log/flash_backup/20261118_000113_932950/bank2_before.bin": {
+      "size": 65536,
+      "sha256": "71189f7fb6aed638640078fba3a35fda6c39c8962e74dcc75935aac948da9063"
+    },
+    "Script/log/flash_backup/20261118_000113_932950/boot_before.bin": {
+      "size": 16384,
+      "sha256": "0fbba07a833d4dcfc7024eaf313661a0ba8f80a05c6d29b8801c612e10e60dee"
+    },
+    "Script/log/flash_backup/20261118_000113_932950/device_id.bin": {
+      "size": 4,
+      "sha256": "f49390f5cd3a5ba83ceba20922edf9eba7d68a82cd98470d27c5919397285f99"
+    },
+    "Script/log/flash_backup/20261118_000113_932950/flash_size.bin": {
+      "size": 4,
+      "sha256": "71f50b60d408111f2f36a52ffd93e265946f1b7a2454b01ea007d9d284694092"
+    },
+    "Script/log/flash_backup/20261118_000113_932950/metadata_after.bin": {
+      "size": 32,
+      "sha256": "efdd2c64f6a30ba699ce3e5475e4e06fda3e440148b9332639bee9212e58caa1"
+    },
+    "Script/log/flash_backup/20261118_000113_932950/metadata_body.bin": {
+      "size": 24,
+      "sha256": "2579443caf9248fd9c427f4d592f774ee02f01b678fdd4949538a690f7256319"
+    },
+    "Script/log/flash_backup/20261118_000113_932950/metadata_commit.bin": {
+      "size": 8,
+      "sha256": "8302eb1c2f67cd34d1313d26a8eb9fb34e61d8431c5ab0ac377a2c69a757d74b"
+    },
+    "Script/log/flash_backup/20261118_000113_932950/option_registers_after.bin": {
+      "size": 96,
+      "sha256": "9c10d661be41d49af2112e0d82c081cf0c8093a2d5b91af678f450e165094557"
+    },
+    "Script/log/flash_backup/20261118_000113_932950/option_registers_before.bin": {
+      "size": 96,
+      "sha256": "5f96f686bdd48a6328c4100337ee4a12bacdda287660f08b4466e10df2f0588c"
+    },
+    "Script/log/flash_backup/20261118_000113_932950/settings_after.bin": {
+      "size": 12288,
+      "sha256": "2a32d9a94209e87b46358ff2151efee07dea13d3171a3dfb4331dede6e060479"
+    },
+    "Script/log/flash_backup/20261118_000113_932950/settings_before.bin": {
+      "size": 12288,
+      "sha256": "2a32d9a94209e87b46358ff2151efee07dea13d3171a3dfb4331dede6e060479"
+    },
+    "build/Release/G474_SWCLDvier.bin": {
+      "size": 48936,
+      "sha256": "e2bc284e5f14e71bd122d37caed33309003db338174d0a20651045ba8bb21e25"
+    },
+    "build/Release/Boot/G474_Boot.bin": {
+      "size": 10684,
+      "sha256": "beccf1d7237b2a9bfe737687310df29510721ba8a99cd3b2798894ca308660f5"
+    }
+  }
+}
