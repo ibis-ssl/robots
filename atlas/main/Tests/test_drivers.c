@@ -1280,6 +1280,8 @@ static void oled_key(uint16_t adc)
     motor_ticks(300, 4095, true, 3);
 }
 
+static void cm4_inject(const uint8_t *bytes, size_t size);
+
 static void test_oled_groups(void)
 {
     void mock_oled_enable(void);
@@ -1290,7 +1292,7 @@ static void test_oled_groups(void)
         {"3.1 C610 RX","3.2 C610 CTRL","3.3 C610 TIME"},
         {"4.1 STEER RX","4.2 STEER REF","4.3 STEER CAL","4.4 LIMIT MRAD"},
         {"5.1 POWER RX","5.2 POWER FLAGS","5.3 BUS VOLTAGE"},
-        {"6.1 ATLAS SUB","6.2 MOUSE"},
+        {"6.1 ATLAS SUB","6.2 MOUSE","6.3 MOUSE ODOM"},
         {"7.1 UPPER LINK","7.2 COMMAND","7.3 VISION"},
         {"8.1 SYSTEM","8.2 IMU","8.3 INPUTS"},
         {"9.1 FW INFO","9.2 RPC / UPDATE","9.3 ORION RX"}
@@ -1353,9 +1355,56 @@ static void test_oled_groups(void)
                 }
                 assert_oled_row(1,"ESC TIMEOUT");
             }
+            if (g==5 && p==2) {
+                board_can_frame_t f = {.id=0x241, .length=6, .data={0xec,0xff,10,0,42,0}};
+                app_yaw_init();
+                f.received_ms=mock_tick;
+                assert(app_power_features_accept(BOARD_CAN_2,&f));
+                motor_ticks(150,4095,true,3);
+                assert_oled_row(2,"YAW N/A");
+                imu_status_t imu = {.valid=true,.gyro_z_calibrated=true,.sampled_ms=mock_tick};
+                app_yaw_init();
+                app_yaw_sample(&imu,mock_tick);
+                f.received_ms=mock_tick;
+                assert(app_power_features_accept(BOARD_CAN_2,&f));
+                motor_ticks(150,4095,true,3);
+                assert_oled_row(3,"X 14.10 MM");
+                app_yaw_init();
+                imu.sampled_ms=mock_tick;
+                app_yaw_sample(&imu,mock_tick);
+                f.received_ms=mock_tick;
+                assert(app_power_features_accept(BOARD_CAN_2,&f));
+                motor_ticks(150,4095,true,3);
+                assert_oled_row(7,"DY -7.05 MM");
+                motor_ticks(300,4095,true,3);
+                assert_oled_row(1,"241 STALE");
+            }
+            if (g==8 && p==0) {
+                const board_can_frame_t *q=latest_tx(0,0x611);
+                assert(q && q->length==8 && !memcmp(q->data,(uint8_t[8]){4},8));
+                board_can_frame_t f = {.id=0x664,.length=8,.received_ms=mock_tick};
+                memcpy(f.data,"ASB1APP1",8);
+                assert(!app_oled_pages_accept(BOARD_CAN_1,&f));
+                memcpy(f.data,(uint8_t[8]){0x15,0xcd,0x5b,7,0x97,0x9e,0x3b,0x6d},8);
+                assert(!app_oled_pages_accept(BOARD_CAN_2,&f));
+                assert(app_oled_pages_accept(BOARD_CAN_1,&f));
+                assert(!app_oled_pages_accept(BOARD_CAN_1,&f));
+                motor_ticks(180,4095,true,3);
+                assert_oled_row(6,"SUB ID  123456789");
+                motor_ticks(180,4095,true,3);
+                assert_oled_row(7,"SUB CRC 6D3B9E97");
+                motor_ticks(5600,4095,true,3);
+                assert_oled_row(6,"SUB STALE");
+                f.received_ms=mock_tick;
+                assert(!app_oled_pages_accept(BOARD_CAN_1,&f));
+            }
             if (g==6 && p==0) {
                 motor_ticks(180,4095,true,3);
                 assert_oled_row(1,"SPI --");
+                uint8_t bad[SBC_SPI_COMMAND_SIZE] = {0xfe};
+                cm4_inject(bad,sizeof bad);
+                motor_ticks(180,4095,true,3);
+                assert_oled_row(7,"SPI SUMERR 1");
             }
             if (g==4 && p==2) {
                 board_can_frame_t f = {.id=0x290,.length=6,.received_ms=mock_tick,.data={0,128,0,0,160,91}};
@@ -1486,7 +1535,7 @@ static void test_upper_oled(void)
     HAL_FDCAN_RxFifo0Callback(&hfdcan2, 0);
     rx_position[0] = rx_position[1] = 0;
     motor_ticks(190, 4095, true, 3);
-    assert_oled_row(5, "PWR ID  00000010");
+    assert_oled_row(4, "PWR ID  00000010");
     motor_ticks(190, 4095, true, 3);
     assert_oled_row(2, "S0 CRC 12345678");
 

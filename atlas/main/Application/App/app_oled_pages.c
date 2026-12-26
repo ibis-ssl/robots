@@ -1,6 +1,8 @@
 /* SH1106の8行×21桁を使う。上位制御だけ画面を送り、試験操作とは兼用しない。 */
 #include "App/app_oled_pages.h"
 #include "App/app_yaw.h"
+#include "App/app_sbc_spi.h"
+#include "App/app_sub_update.h"
 #include "App/app_board_reset.h"
 #include "App/app_motor_debug.h"
 #include "App/app_diagnostics.h"
@@ -46,6 +48,7 @@ typedef enum {
     VOLTAGES,
     AUX,
     MOUSE,
+    MOUSE_ODOM,
     LINKS,
     REQUEST,
     VISION,
@@ -73,6 +76,11 @@ static struct {
     uint16_t reply_id;
     bool pending, seen, valid;
 } steer_version[2];
+static struct {
+    uint32_t build, crc, requested_at, received_at;
+    unsigned attempts;
+    bool pending, seen;
+} sub_version;
 
 static void row(unsigned int index, const char *format, ...) __attribute__((format(printf, 2, 3)));
 static void row(unsigned int index, const char *format, ...)
@@ -96,6 +104,7 @@ void app_oled_pages_init(void)
     group = selection = 0;
     center_held = center_pending = false;
     app_oled_rx_init(board_millis());
+    memset(&sub_version, 0, sizeof sub_version);
     neutral = false;
     for (unsigned int bus = 0; bus < BOARD_CAN_COUNT; ++bus) {
         steer_version[bus].pending = steer_version[bus].seen = false;
@@ -104,6 +113,19 @@ void app_oled_pages_init(void)
 
 bool app_oled_pages_accept(board_can_bus_t bus, const board_can_frame_t *frame)
 {
+    // 0x664 is also used for identity replies and J15 maintenance.
+    if (bus == BOARD_CAN_1 && frame->id == 0x664U && frame->length == 8U &&
+        sub_version.pending && !app_sub_update_locked() &&
+        frame->received_ms - sub_version.requested_at < FW_REPLY_MS &&
+        memcmp(frame->data, "ASB1APP1", 8) && memcmp(frame->data, "ASB1BOOT", 8)) {
+        sub_version.pending = false;
+        sub_version.attempts = 0;
+        sub_version.received_at = frame->received_ms;
+        sub_version.seen = true;
+        memcpy(&sub_version.build, frame->data, 4);
+        memcpy(&sub_version.crc, frame->data + 4, 4);
+        return true;
+    }
     if (!steer_version[bus].pending || frame->id != steer_version[bus].reply_id || frame->length != 8U ||
         frame->data[0] != 4U || frame->received_ms - steer_version[bus].requested_at >= FW_REPLY_MS) {
         return false;
@@ -123,17 +145,32 @@ bool app_oled_pages_accept(board_can_bus_t bus, const board_can_frame_t *frame)
 
 static void poll_fw(uint32_t now)
 {
-    if (app_steer_update_locked() || app_power_update_locked()) {
+    if (app_sub_update_locked() || app_steer_update_locked() || app_power_update_locked()) {
+        memset(&sub_version, 0, sizeof sub_version);
         for (unsigned int bus = 0; bus < BOARD_CAN_COUNT; ++bus) {
             steer_version[bus].pending = steer_version[bus].seen = false;
         }
         fw_poll_at = now - FW_REFRESH_MS;
         return;
     }
-    if (mode != raw_mode || mode > 2U || page != FW || now - fw_poll_at < FW_REFRESH_MS) {
+    if (mode != raw_mode || mode > 2U || page != FW) {
+        sub_version.pending = false;
+        return;
+    }
+    if (now - fw_poll_at < FW_REFRESH_MS) {
+        // Stagger the read-only query after the steering requests. Never enter update mode.
+        if (sub_version.attempts && now - sub_version.requested_at >= FW_REPLY_MS) {
+            static const uint8_t query[8] = {4};
+            --sub_version.attempts;
+            sub_version.requested_at = now;
+            sub_version.pending = board_can_send_immediate(BOARD_CAN_1, 0x611U, query, 8);
+        }
         return;
     }
     fw_poll_at = now;
+    sub_version.attempts = 3;
+    sub_version.pending = false;
+    sub_version.requested_at = now - FW_REPLY_MS + 20U;
     for (unsigned int bus = 0; bus < BOARD_CAN_COUNT; ++bus) {
         uint8_t offset;
         if (!app_board_reset_steer_offset((board_can_bus_t)bus, &offset)) {
@@ -580,7 +617,7 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
     static const char *const titles[PAGE_COUNT] = {
         "HOME",       "FAULT",    "CAN1 AGE MS", "CAN1 STATS",  "CAN2 AGE MS", "CAN2 STATS",   "AUX AGE MS",
         "RX DETAIL",  "C610 RX",  "C610 CTRL",   "C610 TIME",   "STEER RX",    "STEER REF",    "STEER CAL",
-        "LIMIT MRAD", "POWER RX", "POWER FLAGS", "BUS VOLTAGE", "ATLAS SUB", "MOUSE",       "UPPER LINK",   "COMMAND",
+        "LIMIT MRAD", "POWER RX", "POWER FLAGS", "BUS VOLTAGE", "ATLAS SUB", "MOUSE",       "MOUSE ODOM", "UPPER LINK",   "COMMAND",
         "VISION",     "SYSTEM",   "IMU",         "INPUTS",      "FW INFO",     "RPC / UPDATE", "ORION RX"};
     row(0, "%u.%u %s", group + 1, page - first[group] + 1, titles[page]);
     upper_input_t upper = app_upper_input_read(now);
@@ -817,6 +854,26 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
         }
         break;
     }
+    case MOUSE_ODOM: {
+        app_mouse_status_t m;
+        bool fresh = app_power_features_mouse(now, &m);
+        if (!fresh) {
+            row(1, "241 %s", m.seen ? "STALE" : "NO RX");
+            break;
+        }
+        row(1, "241 Q%u AGE %luMS", m.quality, (unsigned long)(now - m.received_ms));
+        if (!m.odom_valid) {
+            row(2, "YAW N/A");
+            break;
+        }
+        row(2, "POSITION MM");
+        decimal(3, "X", m.odom[0] * 1000.0f, "MM");
+        decimal(4, "Y", m.odom[1] * 1000.0f, "MM");
+        row(5, "LAST STEP MM");
+        decimal(6, "DX", m.step[0] * 1000.0f, "MM");
+        decimal(7, "DY", m.step[1] * 1000.0f, "MM");
+        break;
+    }
     case LINKS:
         if (upper.cm4.age_ms != UINT32_MAX) {
             row(1, "SPI %uHZ %luMS", upper.cm4.hz, (unsigned long)upper.cm4.age_ms % 1000000UL);
@@ -834,9 +891,11 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
             (unsigned long)upper.rtt.rejected % 100000U);
         if (upper.source != UPPER_NONE) {
             row(5, "CMD %u STOP %u INIT %u", upper.mode, upper.stop, upper.steer_init);
-            row(7, "VISION %u", upper.vision);
+            row(6, "SOURCE %s VISION %u", source, upper.vision);
+        } else {
+            row(6, "SOURCE %s", source);
         }
-        row(6, "SOURCE %s", source);
+        row(7, "SPI SUMERR %lu", (unsigned long)app_cm4_link(now).checksum_errors);
         break;
     case REQUEST:
         if (upper.mode == 5U && upper.pad_polar) {
@@ -937,7 +996,7 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
     }
     case FW: {
         uint32_t build, crc;
-        row(1, "MAIN %s", __DATE__);
+        row(1, "%s %s", __DATE__, __TIME__);
         for (unsigned i = 0; i < 2; ++i) {
             if (!steer_version[i].seen) {
                 row(2 + i, "S%u CRC --", i);
@@ -949,14 +1008,22 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
                 row(2 + i, "S%u CRC %08lX", i, (unsigned long)steer_version[i].crc);
             }
         }
-        row(4, "TIME %s", __TIME__);
         if (app_power_version_read(&build, &crc)) {
-            row(5, "PWR ID  %08lX", (unsigned long)build);
-            row(6, "PWR CRC %08lX", (unsigned long)crc);
+            row(4, "PWR ID  %08lX", (unsigned long)build);
+            row(5, "PWR CRC %08lX", (unsigned long)crc);
         } else {
-            row(5, "PWR --");
+            row(4, "PWR --");
         }
-        row(7, "C610 FW N/A");
+        if (!sub_version.seen) {
+            row(6, "SUB --");
+        } else if (now - sub_version.received_at > FW_REFRESH_MS + FW_REPLY_MS) {
+            row(6, "SUB STALE");
+        } else if (!sub_version.build) {
+            row(6, "SUB N/A");
+        } else {
+            row(6, "SUB ID  %lu", (unsigned long)sub_version.build);
+            row(7, "SUB CRC %08lX", (unsigned long)sub_version.crc);
+        }
         break;
     }
     case RPC: {
