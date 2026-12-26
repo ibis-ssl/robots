@@ -17,10 +17,45 @@ static volatile Telemetry published;
 static uint32_t started;
 static volatile uint32_t adc_ball, adc_batt;
 #ifdef ATLAS_IR_TRACE
+#ifdef ATLAS_IR_RECOVERY
+/* TIM6と同じ優先度でADC1の同時使用を防ぐ。時刻は消灯から変換開始直前まで。 */
+typedef struct {
+  uint16_t us[11], value[10];
+} Recovery;
+static volatile Recovery wave;
+static volatile unsigned points;
+static volatile uint32_t off_cycle;
+
+static uint16_t since_off(void)
+{
+  return (DWT->CYCCNT - off_cycle) / 160U;
+}
+
+static void read_point(void)
+{
+  unsigned i = points;
+  uint16_t value, unused;
+  if (i >= 10) return;
+  wave.us[i] = since_off();
+  sample(&value, &unused);
+  wave.value[i] = value;
+  points = i + 1;
+  if (points == 10) TIM7->CR1 = 0;
+}
+
+void TIM7_IRQHandler(void)
+{
+  TIM7->SR = 0;
+  read_point();
+}
+#endif
 /* TIM6は記録のみ。UARTが遅れた場合は新着を捨て、連番の欠落で検出する。 */
 typedef struct {
   uint32_t seq;
   uint16_t dark, ir0, ir1, blocked;
+#ifdef ATLAS_IR_RECOVERY
+  Recovery recovery;
+#endif
 } IrSample;
 static volatile IrSample ir_queue[32];
 static volatile unsigned ir_head, ir_tail;
@@ -31,9 +66,18 @@ static void trace_ir(void)
   if (ir_tail == ir_head) return;
   IrSample s = ir_queue[ir_tail];
   ir_tail = (ir_tail + 1U) % 32U;
+#ifdef ATLAS_IR_RECOVERY
+  char line[176];
+  int len = snprintf(line, sizeof line, "RC,%lu,%u,%u,%u,%u,%u",
+                     (unsigned long)s.seq, s.dark, s.ir0, s.ir1, s.blocked, s.recovery.us[10]);
+  for (unsigned i = 0; i < 10; ++i)
+    len += snprintf(line + len, sizeof line - len, ",%u,%u", s.recovery.us[i], s.recovery.value[i]);
+  snprintf(line + len, sizeof line - len, "\r\n");
+#else
   char line[48];
   snprintf(line, sizeof line, "IR,%lu,%u,%u,%u,%u\r\n",
            (unsigned long)s.seq, s.dark, s.ir0, s.ir1, s.blocked);
+#endif
   debug_log(line);
 }
 #endif
@@ -142,10 +186,21 @@ void TIM6_DAC_IRQHandler(void)
   }
   uint32_t now = HAL_GetTick();
   uint16_t raw, bat;
+#ifdef ATLAS_IR_RECOVERY
+  if (phase == 0) {
+    TIM7->CR1 = 0;
+    TIM7->SR = 0;
+    NVIC_ClearPendingIRQ(TIM7_IRQn);
+    wave.us[10] = since_off();
+  }
+#endif
   sample(&raw, &bat);
   adc_ball = raw;
   adc_batt = bat;
   emit(phase == 0 ? 0 : (phase == 1 ? 1 : -1));
+#ifdef ATLAS_IR_RECOVERY
+  uint32_t edge = DWT->CYCCNT;
+#endif
   bool bus = can_receive(&drive, now);
   if (!armed && now - started >= ARM_MS) armed = true;
   bool sw5 = !(GPIOB->IDR & GPIO_PIN_5);
@@ -188,9 +243,23 @@ void TIM6_DAC_IRQHandler(void)
     unsigned next = (ir_head + 1U) % 32U;
     ++ir_seq;
     if (next != ir_tail) {
+#ifdef ATLAS_IR_RECOVERY
+      if (points == 10) {
+        ir_queue[ir_head] = (IrSample){ir_seq, dark, ir0, raw, state.blocked, wave};
+        ir_head = next;
+      }
+#else
       ir_queue[ir_head] = (IrSample){ir_seq, dark, ir0, raw, state.blocked};
       ir_head = next;
+#endif
     }
+#ifdef ATLAS_IR_RECOVERY
+    off_cycle = edge;
+    points = 0;
+    TIM7->CNT = since_off();
+    TIM7->CR1 = TIM_CR1_CEN;
+    read_point();
+#endif
 #endif
   }
   if (!sent) state.missed++;
@@ -244,6 +313,18 @@ int main(void)
             esc_bias == 2 ? "TLM PA10 follows internal pulls\r\n" :
             esc_bias == 0 ? "TLM PA10 low with both pulls\r\n" : "TLM PA10 varying\r\n");
   started = HAL_GetTick();
+#ifdef ATLAS_IR_RECOVERY
+  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+  DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+  __HAL_RCC_TIM7_CLK_ENABLE();
+  TIM7->PSC = 159;
+  TIM7->ARR = 49;
+  TIM7->EGR = TIM_EGR_UG;
+  TIM7->SR = 0;
+  TIM7->DIER = TIM_DIER_UIE;
+  HAL_NVIC_SetPriority(TIM7_IRQn, 1, 0);
+  HAL_NVIC_EnableIRQ(TIM7_IRQn);
+#endif
   start_control();
 #ifdef ATLAS_MOTOR
   HAL_NVIC_SetPriority(USART2_IRQn, 2, 0);

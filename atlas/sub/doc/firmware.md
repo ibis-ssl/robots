@@ -32,6 +32,12 @@ Atlas Subのフォルダで `python Script/build_can.py --ir-trace` を実行す
 
 USART2（2 Mbps、8N1）の通常ログに `IR,連番,消灯,IR0点灯,IR1点灯,blocked` が加わる。3つのADC値は差分計算前の12ビット値で、500 µsずつずらして測った1.5 ms分を1組とする。blockedの下位2ビットは各光路の判定。TIM6では測定済みの値をキューに格納し、メインループで送信する。キュー満杯時は新しい組を破棄する。解析では完全な行だけを使い、連番が飛んだ箇所で連続区間を分ける。
 
+### 消灯後の回復波形
+
+`python Script/build_can.py --ir-recovery` で `build/ir-recovery/<ビルドID>/AtlasSubBoard.asb` を作る。診断版はSub単体を指定して更新する。通常のLED切替と判定条件は維持し、消灯直後の処理中に1回、TIM7で約50 µsごとに9回、ADC1で受光入力と電圧を追加変換する。TIM7はTIM6と同じ割り込み優先度で動作し、追加変換の電圧値は捨てる。
+
+UARTの形式は `RC,連番,通常消灯値,IR0,IR1,blocked,通常消灯時刻,t0,v0,...,t9,v9`。通常消灯時刻と各tは消灯処理直後からADC変換開始直前までのDWT経過時間（µs、160 MHz換算、整数切り捨て）、vは対応する受光ADC値。通常消灯値は追加10点の後に取得する。時刻はADCのサンプル保持や変換完了の時刻とは異なる。追加10点がそろわない周期は出力しない。
+
 ## 参照
 
 [STM32G431 データシート](https://www.st.com/resource/en/datasheet/stm32g431k8.pdf) ／ [LP5814 データシート](https://www.ti.com/lit/ds/symlink/lp5814.pdf)

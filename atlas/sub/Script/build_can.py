@@ -6,9 +6,12 @@ from can_update import crc32c, validate
 root = Path(__file__).resolve().parents[1]
 stamp = int(time.time())
 parser = argparse.ArgumentParser()
-parser.add_argument("--ir-trace", action="store_true", help="ボールセンサー生値をUARTへ出力する診断版")
-trace = parser.parse_args().ir_trace
-dest = root / ("build/ir-trace" if trace else "build/can") / str(stamp)
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument("--ir-trace", action="store_true", help="ボールセンサー生値をUARTへ出力する診断版")
+mode.add_argument("--ir-recovery", action="store_true", help="消灯後の受光回路の回復波形を記録する診断版")
+args = parser.parse_args()
+variant = "ir-recovery" if args.ir_recovery else "ir-trace" if args.ir_trace else "can"
+dest = root / "build" / variant / str(stamp)
 dest.mkdir(parents=True)
 print(dest, flush=True)
 hal = root / "Drivers/STM32G4xx_HAL_Driver"
@@ -121,7 +124,8 @@ report = dict(
         "app",
         [
             "-DATLAS_RESIDENT",
-            *(["-DATLAS_IR_TRACE"] if trace else []),
+            *(["-DATLAS_IR_TRACE"] if args.ir_trace or args.ir_recovery else []),
+            *(["-DATLAS_IR_RECOVERY"] if args.ir_recovery else []),
             "-DATLAS_BUILD_ID=%dU" % stamp,
             "-DUSER_VECT_TAB_ADDRESS",
             "-DVECT_TAB_OFFSET=0x2000U",
