@@ -22,6 +22,8 @@ AtlasはCubie A7ZとSPI2、OrionはRaspberry Pi CM4とUARTを使います。機�
 
 [Atlas](atlas/hardware/README.md)と[Orion](orion/hardware/README.md)の基板資料には回路図、表裏の配置図、端子の資料を置きます。
 
+ハードウェアの詳細は [AtlasHardware](https://github.com/ibis-ssl/AtlasHardware) と [OrionHardware](https://github.com/ibis-ssl/OrionHardware) を参照してください。両リポジトリの `PCB/` は参照用コピーです。基板の設計・修正は [KiCAD_Projects](https://github.com/ChikuwaRobo/KiCAD_Projects) で行います。
+
 クローン後に共通仕様を取得するには、リポジトリのルートで次のコマンドを実行します。
 
 ```sh

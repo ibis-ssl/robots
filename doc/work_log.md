@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-26 | [AtlasとOrionの基板プロジェクトの参照先を整備](work_log/active/2026-12-26-hardware-references.md) |
 | 2026-12-26 | [旧リポジトリの開発終了とOrionのエンコーダー基板の確定](work_log/active/2026-12-26-legacy-archive.md) |
 | 2026-12-26 | [基板別の開発ルールと作業記録の統合](work_log/active/2026-12-26-board-rules.md) |
 | 2026-12-26 | [開発ルールと作業ログの整理](work_log/active/2026-12-26-log-management.md) |

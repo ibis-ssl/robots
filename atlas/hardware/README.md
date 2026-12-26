@@ -1,5 +1,7 @@
 # Atlasの基板資料
 
+詳細は [AtlasHardware](https://github.com/ibis-ssl/AtlasHardware) の `PCB/` を参照してください。基板の設計・修正は [KiCAD_Projects](https://github.com/ChikuwaRobo/KiCAD_Projects) で行います。
+
 外観図には基板の外形、部品配置、シルクを表示します。裏面図は裏側から見た向きです。
 
 | 基板 | 回路図 | 外観 |
