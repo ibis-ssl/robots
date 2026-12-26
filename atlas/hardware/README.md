@@ -2,6 +2,8 @@
 
 詳細は [AtlasHardware](https://github.com/ibis-ssl/AtlasHardware) の `PCB/` を参照してください。基板の設計・修正は [KiCAD_Projects](https://github.com/ChikuwaRobo/KiCAD_Projects) で行います。
 
+設計元のフォルダは [AtlasHardware の基板一覧](https://github.com/ibis-ssl/AtlasHardware#基板プロジェクト)で確認できます。Main は `Atlas/mother_4steer_v3/`（ローカル管理）、Sub は `Atlas/AtlasSubBoard_V1/` です。IR は `Atlas没/AtlasIR_LED_V1/` の参考資料です。
+
 外観図には基板の外形、部品配置、シルクを表示します。裏面図は裏側から見た向きです。
 
 | 基板 | 回路図 | 外観 |

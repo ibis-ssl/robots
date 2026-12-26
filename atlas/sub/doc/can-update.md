@@ -2,15 +2,15 @@
 
 ## Cubie A7ZとMain経由の更新
 
-Sub更新対応のSPI版4WS MainのCAN1に接続する。WeActは不要。通常起動の状態で駆動を止め、電源を維持する。本プロジェクトのルートで `python Script/build_can.py` を実行し、出力されたAtlasSubBoard.asbを使う。PCからrobotsの `cm4/firmware/atlas_sub_remote.py` でinfo、plan、applyの順に実行する。手順はrobotsの `doc/firmware_update.md` を参照する。消去後の中断時は同じファイルでapplyをやり直す。
+Sub更新対応のSPI版4WS MainのCAN1に接続する。WeActは不要。通常起動の状態で駆動を止め、電源を維持する。robots の [atlas/sub/](../) で `python Script/build_can.py` を実行し、出力されたAtlasSubBoard.asbを使う。PCからrobotsの `cm4/firmware/atlas_sub_remote.py` でinfo、plan、applyの順に実行する。手順はrobotsの `doc/firmware_update.md` を参照する。消去後の中断時は同じファイルでapplyをやり直す。
 
 ## WeActによる直接更新
 
-Arm GNU Toolchain と Python 3、pyserial を使う。作業場所はこのプロジェクトのルート。SW5を離し、モーターを停止してからAtlas SubとWeActだけを接続する。電源は更新完了まで維持する。Orion Subともノード番号4が共通のため、同じバスで更新しない。
+Arm GNU Toolchain と Python 3、pyserial を使う。作業場所は robots の [atlas/sub/](../)。SW5を離し、モーターを停止してからAtlas SubとWeActだけを接続する。電源は更新完了まで維持する。Orion Subともノード番号4が共通のため、同じバスで更新しない。
 
 ~~~powershell
 python Script/build_can.py
-$tool = "$HOME/Documents/robots/cm4/firmware/mcu_update.py"
+$tool = "../../cm4/firmware/mcu_update.py"
 $pkg = (Get-ChildItem build/can/*/AtlasSubBoard.asb | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 python $tool atlas info --sub-can COM12
 python $tool atlas plan --sub-can COM12 --sub $pkg

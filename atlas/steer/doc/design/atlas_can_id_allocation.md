@@ -24,8 +24,8 @@ UID・hardware・CRC・世代・A/B確定マーカーを維持し、移行でCPR
 
 ## Mainとの照合情報
 
-ローカルMainFW：`C:\Users\hiroyuki\Documents\CubeProjects\4WS_MainFW`。
-Mainも同じspecsをsubmoduleとして持つ。本整理では両repoのspecs参照版を揃え、Mainの接続仕様と管理境界文書を更新する。Main側に既にあった参照更新を含む後続版へ進め、FWコードは変更しない。
+照合時のMainは `4WS_MainFW`。現在は [Atlas Main](../../../main/) とステアで [共通仕様](../../../../specs/) を共有している。
+以下は統合前の記録。本整理では両repoのspecs参照版を揃え、Mainの接続仕様と管理境界文書を更新する。Main側に既にあった参照更新を含む後続版へ進め、FWコードは変更しない。
 
 `Application/Protocol/power_packet.c`と`orion_telemetry.c`を読取り確認した。
 電源のpayloadは既存形式を維持し、Mainデコーダーの8 byte限定・NaN拒否とステア新形式の差はMain側で解消する必要がある。

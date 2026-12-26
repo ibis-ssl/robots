@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-26 | [Atlasの基板設計元と統合後のFW参照先を更新](work_log/active/2026-12-26-atlas-paths.md) |
 | 2026-12-26 | [Atlasの機構STEP追加と開発マスターからの共有手順](work_log/active/2026-12-26-github-push.md) |
 | 2026-12-26 | [Orion_CM4の位置制御の改善の取り込み](work_log/active/2026-12-26-orion-position-control.md) |
 | 2026-12-26 | [AtlasとOrionの基板プロジェクトの参照先を整備](work_log/active/2026-12-26-hardware-references.md) |

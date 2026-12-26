@@ -36,7 +36,7 @@ AtlasのMain―周辺基板間の具体的なID・payload・周期・予約は[C
 
 ## 旧世代ボードの参照先
 
-旧世代のプロジェクトは`C:\Users\hiroyuki\STM32CubeIDE\workspace_1.17.0\G474_Orion_main`です。
+旧世代のプロジェクトは [Orion Main](../../../orion/main/) に統合されました。下表は `orion/main/` からの相対パスです。
 
 | 参照ファイル | 参照する内容 |
 |---|---|

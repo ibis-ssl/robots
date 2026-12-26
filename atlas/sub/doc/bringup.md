@@ -1,6 +1,6 @@
 # AtlasSubBoard V1 実機確認
 
-対象は基板単体と Slim40A。外部の回転指令は送っていない。設計データは [hardware](hardware/) に保存した。実装型番の刻印は未確認。SWD は ID 0x468、Flash 32 KiB、VTref 約3.27 V。
+対象は基板単体と Slim40A。外部の回転指令は送っていない。現在の[回路図](../../hardware/sub/schematic.pdf)と[両面の配置図](../../hardware/README.md)は `atlas/hardware/` にある。実装型番の刻印は未確認。SWD は ID 0x468、Flash 32 KiB、VTref 約3.27 V。
 
 |項目|記録|
 |---|---|

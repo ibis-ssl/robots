@@ -14,7 +14,7 @@ USER_1（SW6）を押したままの電源投入はESC設定用。通常の起�
 
 ## 単体版の開発環境
 
-STM32CubeIDE で File → Import → General → Existing Projects into Workspace からこのフォルダを選ぶ。ワークスペース内にあるのでコピーは無効にする。Debug と Release を用意した。CubeMX の .ioc は使わず、初期化は Core/Src/board.c で管理する。STM32CubeG4 V1.6.3 の CMSIS と HAL を同梱。
+STM32CubeIDE で File → Import → General → Existing Projects into Workspace からrobots 内の `atlas/sub/` を選ぶ。リポジトリの原本を直接使うため、ワークスペースへのコピーは無効にする。Debug と Release を用意した。CubeMX の .ioc は使わず、初期化は Core/Src/board.c で管理する。STM32CubeG4 V1.6.3 の CMSIS と HAL を同梱。
 
 Arm GNU Toolchain を PATH に登録して PowerShell からも実行できる。
 

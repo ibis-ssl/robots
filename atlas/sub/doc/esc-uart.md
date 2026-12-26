@@ -16,7 +16,7 @@ BLHeliSuite32 → ST-Link VCP → STM32G431のUSART2 → PA9の1-Wire → Skysta
 
 ## CLIでの診断
 
-AtlasSubBoard_V1直下でPython 3とpyserialを使う。SuiteをDisconnectしてシリアルポートを解放する。試験機と同じST-Link V3（0483:3754）が1台ならポートを自動選択する。必要ならサブコマンドの後ろに `--port COM167` を付ける。正常時は終了コード0、通信不良や対象外のデータでは非ゼロを返す。
+robots の [atlas/sub/](../) でPython 3とpyserialを使う。SuiteをDisconnectしてシリアルポートを解放する。試験機と同じST-Link V3（0483:3754）が1台ならポートを自動選択する。必要ならサブコマンドの後ろに `--port COM167` を付ける。正常時は終了コード0、通信不良や対象外のデータでは非ゼロを返す。
 
 |モード|コマンド|確認内容|
 |---|---|---|

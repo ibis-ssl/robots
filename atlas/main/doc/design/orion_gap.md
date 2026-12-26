@@ -1,6 +1,6 @@
 # OrionとAtlasの機能差
 
-2026-12-20にOrion Main `0dbb145`、Atlas Main `3301566`、SBCのrobots `2cd733e` とAtlasが参照する共通仕様を照合した。対象は通常運転、操作モード、保守、診断の実行経路。実機の搭載状態と動作は確認していない。Orionのファイル名は `G474_Orion_main/Core/Src/` からの相対パスで示す。
+2026-12-20にOrion Main `0dbb145`、Atlas Main `3301566`、SBCのrobots `2cd733e` とAtlasが参照する共通仕様を照合した。対象は通常運転、操作モード、保守、診断の実行経路。実機の搭載状態と動作は確認していない。Orionのファイル名は 旧 `G474_Orion_main/Core/Src/`（現在の [orion/main/Core/Src/](../../../../orion/main/Core/Src/)） からの相対パスで示す。
 
 比較後、下表の診断6件、[温度Fault](../drivers.md#モーターの温度異常)、[J13通信断時の自動再起動](../sbc_spi.md#通信断と自動再起動)を実装した。過電流時の自動復帰は採用しない。以下は比較時点の差分を示す。
 

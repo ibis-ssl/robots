@@ -43,7 +43,7 @@ A7Zで起動済みの更新処理はSSHが切れても継続される。再接�
 
 MainにはSub更新対応のSPI版を使い、Atlas SubをCAN1に1台だけ接続する。CAN2ではC610とIDが重なる。SubにはASB1のCANブートローダーが必要になる。PCでSSH接続先のホスト鍵を確認してknown_hostsに登録し、Paramikoを用意する。A7ZのradxaユーザーのSSHとsudoに同じパスワードを使う構成を対象とする。
 
-全輪を浮かせ、指令送信、モーター、キック、充電、デバッグ操作を停止し、電源を維持する。AtlasSubBoard_V1で `python Script/build_can.py` を実行して表示された出力先のAtlasSubBoard.asbを使う。PCでこのリポジトリのルートから実行する。
+全輪を浮かせ、指令送信、モーター、キック、充電、デバッグ操作を停止し、電源を維持する。[atlas/sub/](../atlas/sub/) で `python Script/build_can.py` を実行して表示された出力先のAtlasSubBoard.asbを使う。PCでこのリポジトリのルートから実行する。
 
 ~~~powershell
 $pkg = "AtlasSubBoard.asbのフルパス"

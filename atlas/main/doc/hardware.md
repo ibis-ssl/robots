@@ -65,7 +65,7 @@ STM32G474RET6（LQFP64）を使用します。16 MHz HSIをPLLへ入力し、`M=
 
 ## スイッチの対応とIO設定
 
-2026-10-09に、`C:\Users\hiroyuki\Documents\KiCAD_Projects\mother_4steer_v3\mother_4steer_v3.kicad_sch`の確認結果を現行FWと照合しました。以下のピン番号はU2（STM32G474RET6、LQFP64）のパッケージピン番号です。回路図上の接続を示すもので、実機での押下・接点動作の確認結果ではありません。
+2026-10-09に、[Mainの回路図](../../hardware/main/schematic.pdf)（現在の設計元は `KiCAD_Projects/Atlas/mother_4steer_v3/mother_4steer_v3.kicad_sch`）の確認結果を現行FWと照合しました。以下のピン番号はU2（STM32G474RET6、LQFP64）のパッケージピン番号です。回路図上の接続を示すもので、実機での押下・接点動作の確認結果ではありません。
 
 | 部品 | 回路図上の入力 | MCUポート | ピン番号 | FWラベル | 現在のIO設定 |
 |---|---|---|---|---|---|

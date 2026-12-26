@@ -1,6 +1,6 @@
 # デバッグUART出力のOrion比較
 
-2026-11-21のソース比較。参照元は `C:/Users/hiroyuki/STM32CubeIDE/workspace_1.17.0/G474_Orion_main` の `500855e`。以下は4WS MainのUART出力を設計するための整理。
+2026-11-21のソース比較。参照元は `G474_Orion_main` の `500855e`（現在の [Orion Main](../../../../orion/main/)）。以下は4WS MainのUART出力を設計するための整理。
 
 ## 現在の出力
 
