@@ -20,6 +20,8 @@ class Profiles(unittest.TestCase):
         self.assertIn("/robots/atlas/sbc/atlas_spi.py 0", units[TARGET])
         self.assertNotIn("serial", units[TARGET])
         self.assertIn("SupplementaryGroups=spidev", units[TARGET])
+        self.assertLess(units[TARGET].index("addr show dev wlan0 scope global"),
+                        units[TARGET].index("device.py check"))
         with self.assertRaises(ValueError):
             resolve(dict(profile="atlas-cubie-a7z", machine_no=0, serial="/dev/serial0"))
 

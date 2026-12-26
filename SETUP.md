@@ -39,7 +39,7 @@ python3 cm4/deploy/device.py check
 ## 起動と確認
 
 - Orionでは `control_server.service` がHTTP APIを提供します。通常はAPI待機に戻り、ホストから起動します。初期導入時に限り `SKIP_APT_UPGRADE=1`、`SKIP_KERNEL_HEADERS=1`、既存のカメラ実行ファイルがある場合の `SKIP_CAMERA_BUILD=1` を指定できます。
-- Atlasでは `atlas-spi.service` から指令と帰還を起動します。機体番号、機種、IP、SPIデバイスが一致しない場合は起動されません。
+- Atlasでは `atlas-spi.service` から指令と帰還を起動します。起動時は指定したNICにIPv4が付くまで最大12秒待ち、個体設定と照合します。機体番号、機種、IP、SPIデバイスが一致しない場合は起動されません。
 - [ひな型](cm4/deploy/systemd/)に設置先とユーザーを反映します。機種別の動作は[ブリッジ](doc/bridge.md)、一括更新は[フリート管理](doc/fleet.md)を参照してください。
 
 ```bash
