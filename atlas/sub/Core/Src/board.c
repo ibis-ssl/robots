@@ -3,6 +3,9 @@
 
 #include <string.h>
 static ADC_HandleTypeDef adc;
+#ifndef ATLAS_IR_DARK
+static ADC_HandleTypeDef receiver;
+#endif
 static FDCAN_HandleTypeDef can;
 static I2C_HandleTypeDef i2c;
 static IWDG_HandleTypeDef dog;
@@ -99,38 +102,68 @@ static void gpio_init(void)
   pin(GPIOB, GPIO_PIN_7, GPIO_MODE_AF_OD, GPIO_NOPULL, GPIO_AF4_I2C1);
 }
 
-static void adc_init(void)
+static void configure_adc(ADC_HandleTypeDef *h, ADC_TypeDef *instance, uint32_t channel)
 {
-  __HAL_RCC_ADC12_CLK_ENABLE();
-  adc.Instance = ADC1;
-  adc.Init = (ADC_InitTypeDef){
+  h->Instance = instance;
+  h->Init = (ADC_InitTypeDef){
     .ClockPrescaler = ADC_CLOCK_ASYNC_DIV4,
     .Resolution = ADC_RESOLUTION_12B,
     .DataAlign = ADC_DATAALIGN_RIGHT,
-    .ScanConvMode = ADC_SCAN_ENABLE,
     .EOCSelection = ADC_EOC_SINGLE_CONV,
-    .NbrOfConversion = 2,
 #ifdef ATLAS_IR_DARK
+    .ScanConvMode = ADC_SCAN_ENABLE,
+    .NbrOfConversion = 2,
     .ExternalTrigConv = ADC_EXTERNALTRIG_T2_TRGO,
     .ExternalTrigConvEdge = ADC_EXTERNALTRIGCONVEDGE_RISING,
     .DMAContinuousRequests = ENABLE,
 #else
+    .ScanConvMode = ADC_SCAN_DISABLE,
+    .NbrOfConversion = 1,
+    .ContinuousConvMode = ENABLE,
     .ExternalTrigConv = ADC_SOFTWARE_START,
 #endif
     .Overrun = ADC_OVR_DATA_OVERWRITTEN};
-  CHECK(HAL_ADC_Init(&adc));
-  ADC_ChannelConfTypeDef cfg = {.Channel = ADC_CHANNEL_2, .Rank = ADC_REGULAR_RANK_1, .SamplingTime = ADC_SAMPLETIME_247CYCLES_5, .SingleDiff = ADC_SINGLE_ENDED, .OffsetNumber = ADC_OFFSET_NONE};
-  CHECK(HAL_ADC_ConfigChannel(&adc, &cfg));
+  CHECK(HAL_ADC_Init(h));
+  ADC_ChannelConfTypeDef cfg = {.Channel = channel, .Rank = ADC_REGULAR_RANK_1, .SamplingTime = ADC_SAMPLETIME_247CYCLES_5, .SingleDiff = ADC_SINGLE_ENDED, .OffsetNumber = ADC_OFFSET_NONE};
+  CHECK(HAL_ADC_ConfigChannel(h, &cfg));
+#ifdef ATLAS_IR_DARK
   cfg.Channel = ADC_CHANNEL_15;
   cfg.Rank = ADC_REGULAR_RANK_2;
-  CHECK(HAL_ADC_ConfigChannel(&adc, &cfg));
-  CHECK(HAL_ADCEx_Calibration_Start(&adc, ADC_SINGLE_ENDED));
-  HAL_Delay(1);
-  ADC1->ISR = ADC_ISR_ADRDY;
-  ADC1->CR |= ADC_CR_ADEN;
+  CHECK(HAL_ADC_ConfigChannel(h, &cfg));
+#endif
+  CHECK(HAL_ADCEx_Calibration_Start(h, ADC_SINGLE_ENDED));
+}
+
+static void enable_adc(ADC_TypeDef *unit)
+{
+  unit->ISR = ADC_ISR_ADRDY;
+  unit->CR |= ADC_CR_ADEN;
   uint32_t start = HAL_GetTick();
-  while (!(ADC1->ISR & ADC_ISR_ADRDY))
+  while (!(unit->ISR & ADC_ISR_ADRDY))
     if (HAL_GetTick() - start > 5) fault();
+#ifndef ATLAS_IR_DARK
+  unit->ISR = ADC_ISR_EOC | ADC_ISR_EOS | ADC_ISR_OVR;
+  unit->CR |= ADC_CR_ADSTART;
+  while (!(unit->ISR & ADC_ISR_EOC))
+    if (HAL_GetTick() - start > 5) fault();
+#endif
+}
+
+static void adc_init(void)
+{
+  __HAL_RCC_ADC12_CLK_ENABLE();
+#ifdef ATLAS_IR_DARK
+  configure_adc(&adc, ADC1, ADC_CHANNEL_2);
+#else
+  /* Orion Subと同じく電池と受光を独立して連続変換する。 */
+  configure_adc(&adc, ADC1, ADC_CHANNEL_15);
+  configure_adc(&receiver, ADC2, ADC_CHANNEL_2);
+#endif
+  HAL_Delay(1);
+  enable_adc(ADC1);
+#ifndef ATLAS_IR_DARK
+  enable_adc(ADC2);
+#endif
 }
 
 #ifdef ATLAS_IR_DARK
@@ -208,20 +241,12 @@ void dark_capture(uint32_t now)
   }
 }
 #else
-static uint16_t conversion(void)
-{
-  for (int i = 0; i < 4000; i++)
-    if (ADC1->ISR & ADC_ISR_EOC) return ADC1->DR;
-  fault();
-}
-
 void sample(uint16_t * ball, uint16_t * batt)
 {
-  ADC1->ISR = ADC_ISR_EOC | ADC_ISR_EOS | ADC_ISR_OVR;
-  ADC1->CR |= ADC_CR_ADSTART;
-  *ball = conversion();
-  *batt = conversion();
-  if (ADC1->ISR & ADC_ISR_OVR) fault();
+  /* 読み出し間の上書きは正常。変換が停止したまま旧値を使わない。 */
+  *ball = ADC2->DR;
+  *batt = ADC1->DR;
+  if (!(ADC2->CR & ADC_CR_ADSTART) || !(ADC1->CR & ADC_CR_ADSTART)) fault();
 }
 #endif
 

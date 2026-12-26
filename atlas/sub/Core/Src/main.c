@@ -18,7 +18,7 @@ static uint32_t started;
 static volatile uint32_t adc_ball, adc_batt;
 #ifdef ATLAS_IR_TRACE
 #ifdef ATLAS_IR_RECOVERY
-/* TIM6と同じ優先度でADC1の同時使用を防ぐ。時刻は消灯から変換開始直前まで。 */
+/* 時刻は消灯から連続変換値の読み出し直前まで。 */
 typedef struct {
   uint16_t us[11], value[10];
 } Recovery;
@@ -194,17 +194,18 @@ void TIM6_DAC_IRQHandler(void)
     wave.us[10] = since_off();
   }
 #endif
-  sample(&raw, &bat);
-  adc_ball = raw;
-  adc_batt = bat;
 #ifdef ATLAS_IR_DARK
   emit(-1);
 #else
+  /* 切替直後に直前の光路の変換済み値を読む。 */
   emit(phase == 0 ? 0 : (phase == 1 ? 1 : -1));
 #endif
 #ifdef ATLAS_IR_RECOVERY
   uint32_t edge = DWT->CYCCNT;
 #endif
+  sample(&raw, &bat);
+  adc_ball = raw;
+  adc_batt = bat;
   bool bus = can_receive(&drive, now);
   if (!armed && now - started >= ARM_MS) armed = true;
   bool sw5 = !(GPIOB->IDR & GPIO_PIN_5);
