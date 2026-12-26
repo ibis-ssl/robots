@@ -188,12 +188,20 @@ class CameraWindow(QWidget):
         image_layout = QHBoxLayout()
         self.raw_label = FrameLabel()
         self.raw_label.roi_selected.connect(self.on_roi_selected)
-        image_layout.addWidget(self.raw_label)
 
         self.mask_label = QLabel()
         self.mask_label.setFixedSize(*DISPLAY_FRAME_SIZE)
         self.mask_label.setAlignment(Qt.AlignCenter)
-        image_layout.addWidget(self.mask_label)
+        # 共通座標1単位を1.5表示画素に固定し、撮影範囲外は余白にする。
+        # ROIのマウス座標には画像部分だけが含まれる。
+        for label in (self.raw_label, self.mask_label):
+            panel = QWidget()
+            panel.setFixedSize(*DISPLAY_FRAME_SIZE)
+            panel.setStyleSheet("background-color: #202020;")
+            layout = QVBoxLayout(panel)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.addWidget(label, 0, Qt.AlignCenter)
+            image_layout.addWidget(panel)
         root_layout.addLayout(image_layout)
 
         root_layout.addWidget(QLabel("raw 画像をドラッグすると ROI から HSV を推定します。"))
@@ -531,8 +539,7 @@ class CameraWindow(QWidget):
                 raise ValueError("画像のデコードに失敗しました")
             width, height = image.width(), image.height()
             wide = (width, height) in ((1280, 720), (960, 540))
-            size = (720, 405) if wide and image_name == "raw" else DISPLAY_FRAME_SIZE
-            pixmap = QPixmap.fromImage(image).scaled(*size, Qt.KeepAspectRatio)
+            pixmap = QPixmap.fromImage(image).scaled(*DISPLAY_FRAME_SIZE, Qt.KeepAspectRatio)
             label = self.raw_label if image_name == "raw" else self.mask_label
             if label.size() != pixmap.size():
                 label.setFixedSize(pixmap.size())
