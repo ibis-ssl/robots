@@ -421,7 +421,9 @@ class CameraWindow(QWidget):
             if image.isNull():
                 raise ValueError("画像のデコードに失敗しました")
             width, height = image.width(), image.height()
-            pixmap = QPixmap.fromImage(image).scaled(*DISPLAY_FRAME_SIZE, Qt.KeepAspectRatio)
+            wide = (width, height) == (960, 540)
+            size = (720, 405) if wide and image_name == "raw" else DISPLAY_FRAME_SIZE
+            pixmap = QPixmap.fromImage(image).scaled(*size, Qt.KeepAspectRatio)
             label = self.raw_label if image_name == "raw" else self.mask_label
             if label.size() != pixmap.size():
                 label.setFixedSize(pixmap.size())
@@ -429,7 +431,7 @@ class CameraWindow(QWidget):
                 if self.raw_label.source_size != (width, height):
                     self.raw_label.clear_selection()
                 self.raw_label.source_size = (width, height)
-                if paired is not None and height == 180:
+                if paired is not None and (wide or height == 180):
                     self.coords_label.setText("FHD  " + ", ".join(map(str, paired)))
 
             coords = list(map(str, paired)) if paired is not None else self.coords_text.split(",")

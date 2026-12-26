@@ -17,10 +17,30 @@ class CameraTests(unittest.TestCase):
         image[:, :240, 2] = 255
         image[:, -240:, 0] = 255
         frame = server.decode_wide(cv2.imencode(".jpg", image)[1])
-        self.assertEqual(frame.shape, (180, 320, 3))
+        self.assertEqual(frame.shape, (540, 960, 3))
         self.assertGreater(frame[90, 5, 2], 240)
         self.assertGreater(frame[90, -5, 0], 240)
         self.assertIsNone(server.decode_wide(cv2.imencode(".jpg", image[:240, :320])[1]))
+
+    def test_wide_small_ball(self):
+        # 1 mの実測に近い直径18 pxの球を、中央と左右の端に置く。
+        for cx in (24, 940, 1896):
+            with self.subTest(cx=cx):
+                image = np.full((1080, 1920, 3), (30, 130, 30), np.uint8)
+                cv2.circle(image, (cx, 868), 18, (0, 60, 230), -1)
+                frame = server.decode_wide(cv2.imencode(".jpg", image)[1])
+                x, y, area, radius, _ = server.detect_ball(frame)
+                self.assertAlmostEqual(x, cx / 2, delta=2)
+                self.assertAlmostEqual(y, 434, delta=2)
+                self.assertGreater(area, 100)
+                self.assertAlmostEqual(radius, 9, delta=2)
+
+    def test_single_largest_ball(self):
+        mask = np.zeros((540, 960), np.uint8)
+        self.assertEqual(server.select_ball(mask), (0, 0, 0, 0))
+        cv2.circle(mask, (470, 434), 9, 255, -1)
+        cv2.circle(mask, (539, 409), 20, 255, -1)
+        self.assertEqual(server.select_ball(mask)[:2], (539, 409))
 
     def test_stream_skips_stale_pairs(self):
         raw = np.zeros((24, 32, 3), np.uint8)

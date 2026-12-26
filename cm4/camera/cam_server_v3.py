@@ -143,6 +143,12 @@ def detect_ball(frame):
         mask = cv2.inRange(hsv, current_hsv_min, current_hsv_max)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, OPEN_KERNEL)
 
+    x, y, area, radius = select_ball(mask)
+    return x, y, area, radius, mask
+
+
+def select_ball(mask):
+    """高速・広角とも最大の輪郭から1球だけを選ぶ。"""
     cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if cnts:
         c = max(cnts, key=cv2.contourArea)
@@ -152,7 +158,7 @@ def detect_ball(frame):
     else:
         x = y = area = radius = 0
 
-    return x, y, area, radius, mask
+    return x, y, area, radius
 
 
 def clamp_uint16(value):
@@ -212,11 +218,11 @@ def configure_uvc(device):
 
 
 def decode_wide(packet):
-    """フルHDの全画角を保ち、JPEG展開の段階で480×270に縮小する。"""
-    frame = cv2.imdecode(packet, cv2.IMREAD_REDUCED_COLOR_4)
-    if frame is None or frame.shape[:2] != (270, 480):
+    """フルHDの全画角を保ち、JPEG展開の段階で960×540に縮小する。"""
+    frame = cv2.imdecode(packet, cv2.IMREAD_REDUCED_COLOR_2)
+    if frame is None or frame.shape[:2] != (540, 960):
         return None
-    return cv2.resize(frame, (320, 180), interpolation=cv2.INTER_LINEAR)
+    return frame
 
 
 def open_camera(device, wide):
@@ -500,7 +506,7 @@ if __name__ == "__main__":
     parser.add_argument('--disable-local-cam-udp', action='store_true',
                         help='disable 7-byte local camera UDP packet output')
     parser.add_argument("--fhd-debug", action="store_true",
-                        help="1920×1080 MJPEGを320×180で検出し、HTTPだけに配信")
+                        help="1920×1080 MJPEGを960×540で検出し、HTTPだけに配信")
     args = parser.parse_args()
     load_hsv_config(args.hsv_config)
 
