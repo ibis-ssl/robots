@@ -1,12 +1,9 @@
 ﻿# このファイルはホスト側カメラデバッグ GUI を担当する。
 # host.lib.cm4_camera_client を利用して画像表示、座標表示、HSV 調整、ROI からの自動推定を行う。
 import argparse
-import io
 import sys
 import threading
 import time
-
-from PIL import Image
 
 from host.lib.cm4_camera_client import (
     DEFAULT_MACHINE_NO,
@@ -53,6 +50,7 @@ class FrameLabel(QLabel):
         super().__init__()
         self.setFixedSize(*DISPLAY_FRAME_SIZE)
         self.setAlignment(Qt.AlignCenter)
+        self.source_size = SOURCE_FRAME_SIZE
         self._pixmap = None
         self._selection_start = None
         self._selection_end = None
@@ -85,8 +83,8 @@ class FrameLabel(QLabel):
             rect = QRect(self._selection_start, self._selection_end).normalized()
             rect = rect.intersected(self.rect())
             if rect.width() > 3 and rect.height() > 3:
-                scale_x = SOURCE_FRAME_SIZE[0] / DISPLAY_FRAME_SIZE[0]
-                scale_y = SOURCE_FRAME_SIZE[1] / DISPLAY_FRAME_SIZE[1]
+                scale_x = self.source_size[0] / self.width()
+                scale_y = self.source_size[1] / self.height()
                 roi = (
                     int(rect.x() * scale_x),
                     int(rect.y() * scale_y),
@@ -112,7 +110,7 @@ class FrameLabel(QLabel):
 
 
 class ViewerSignals(QObject):
-    frame_ready = Signal(int, bytes, bytes, object)
+    frame_ready = Signal()
     coords_ready = Signal(str)
     connection_ready = Signal(str)
     message_ready = Signal(str)
@@ -128,11 +126,13 @@ class CameraWindow(QWidget):
         self.coords_received = False
         self.running = True
         self.signals = ViewerSignals()
+        self._pair_lock = threading.Lock()
+        self._pending_pair = None
         self.slider_map = {}
         self.last_raw_frame_bytes = None
 
         self._setup_ui()
-        self.signals.frame_ready.connect(self.update_pair)
+        self.signals.frame_ready.connect(self.show_latest_pair)
         self.signals.coords_ready.connect(self.update_coords)
         self.signals.connection_ready.connect(self.update_connection_label)
         self.signals.message_ready.connect(self.set_message)
@@ -329,7 +329,7 @@ class CameraWindow(QWidget):
                 for raw, mask, coords in iter_frame_pairs(number):
                     if not self.running or self.machine_no != number:
                         break
-                    self.signals.frame_ready.emit(number, raw, mask, coords)
+                    self.queue_pair(number, raw, mask, coords)
             except Exception:
                 # 配信APIのない機体でも単画像を表示し、定期的に接続を再試行する。
                 for _ in range(30):
@@ -338,11 +338,25 @@ class CameraWindow(QWidget):
                     try:
                         raw = fetch_frame(number, "raw")
                         mask = fetch_frame(number, "mask")
-                        self.signals.frame_ready.emit(number, raw, mask, None)
+                        self.queue_pair(number, raw, mask, None)
                     except Exception:
                         time.sleep(0.5)
                         break
                     time.sleep(FRAME_FETCH_INTERVAL)
+
+    def queue_pair(self, number, raw, mask, coords):
+        # GUIが描画中でも受信を続け、未描画の組は最新1件だけ保持する。
+        with self._pair_lock:
+            notify = self._pending_pair is None
+            self._pending_pair = (number, raw, mask, coords)
+        if notify:
+            self.signals.frame_ready.emit()
+
+    def show_latest_pair(self):
+        with self._pair_lock:
+            pair, self._pending_pair = self._pending_pair, None
+        if pair is not None:
+            self.update_pair(*pair)
 
     def update_pair(self, number, raw, mask, coords):
         if number == self.machine_no:
@@ -382,16 +396,20 @@ class CameraWindow(QWidget):
 
     def update_frame(self, image_name, image_bytes, paired=None):
         try:
-            image = Image.open(io.BytesIO(image_bytes)).convert("RGB").resize(DISPLAY_FRAME_SIZE)
-            image_data = image.tobytes("raw", "RGB")
-            qimage = QImage(
-                image_data,
-                DISPLAY_FRAME_SIZE[0],
-                DISPLAY_FRAME_SIZE[1],
-                DISPLAY_FRAME_SIZE[0] * 3,
-                QImage.Format_RGB888,
-            ).copy()
-            pixmap = QPixmap.fromImage(qimage)
+            image = QImage.fromData(image_bytes)
+            if image.isNull():
+                raise ValueError("画像のデコードに失敗しました")
+            width, height = image.width(), image.height()
+            pixmap = QPixmap.fromImage(image).scaled(*DISPLAY_FRAME_SIZE, Qt.KeepAspectRatio)
+            label = self.raw_label if image_name == "raw" else self.mask_label
+            if label.size() != pixmap.size():
+                label.setFixedSize(pixmap.size())
+            if image_name == "raw":
+                if self.raw_label.source_size != (width, height):
+                    self.raw_label.clear_selection()
+                self.raw_label.source_size = (width, height)
+                if paired is not None and height == 180:
+                    self.coords_label.setText("FHD  " + ", ".join(map(str, paired)))
 
             coords = list(map(str, paired)) if paired is not None else self.coords_text.split(",")
             if (
@@ -402,13 +420,13 @@ class CameraWindow(QWidget):
                 and coords[2].isdigit()
                 and int(coords[2]) > 0
             ):
-                x = int(int(coords[0]) * DISPLAY_FRAME_SIZE[0] / SOURCE_FRAME_SIZE[0])
-                y = int(int(coords[1]) * DISPLAY_FRAME_SIZE[1] / SOURCE_FRAME_SIZE[1])
-                if 0 <= x < DISPLAY_FRAME_SIZE[0] and 0 <= y < DISPLAY_FRAME_SIZE[1]:
+                x = int(int(coords[0]) * pixmap.width() / width)
+                y = int(int(coords[1]) * pixmap.height() / height)
+                if 0 <= x < pixmap.width() and 0 <= y < pixmap.height():
                     painter = QPainter(pixmap)
                     painter.setPen(QPen(Qt.red, 1))
-                    painter.drawLine(x, 0, x, DISPLAY_FRAME_SIZE[1] - 1)
-                    painter.drawLine(0, y, DISPLAY_FRAME_SIZE[0] - 1, y)
+                    painter.drawLine(x, 0, x, pixmap.height() - 1)
+                    painter.drawLine(0, y, pixmap.width() - 1, y)
                     painter.end()
 
             if image_name == "raw":

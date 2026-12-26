@@ -12,6 +12,29 @@ from host.lib import cm4_camera_client as client
 
 
 class CameraTests(unittest.TestCase):
+    def test_wide_decode(self):
+        image = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        image[:, :240, 2] = 255
+        image[:, -240:, 0] = 255
+        frame = server.decode_wide(cv2.imencode(".jpg", image)[1])
+        self.assertEqual(frame.shape, (180, 320, 3))
+        self.assertGreater(frame[90, 5, 2], 240)
+        self.assertGreater(frame[90, -5, 0], 240)
+        self.assertIsNone(server.decode_wide(cv2.imencode(".jpg", image[:240, :320])[1]))
+
+    def test_stream_skips_stale_pairs(self):
+        raw = np.zeros((24, 32, 3), np.uint8)
+        mask = raw[:, :, 0]
+        with patch.object(server, "debug_pair", (raw, mask, 1, 1, 20)):
+            stream = server.stream_pairs()
+            self.assertEqual(struct.unpack("!IIHHI", next(stream)[:16])[2], 1)
+            for x in (2, 3):
+                with server.frame_ready:
+                    server.debug_pair = raw, mask, x, 1, 20
+                    server.frame_ready.notify_all()
+            self.assertEqual(struct.unpack("!IIHHI", next(stream)[:16])[2], 3)
+            stream.close()
+
     def test_wrapped_hue(self):
         hsv = np.zeros((32, 64, 3), dtype=np.uint8)
         hsv[:, :16] = 178, 230, 200

@@ -37,6 +37,7 @@ detected = {'x': 0, 'y': 0, 'area': 0, 'radius': 0}
 last_frame = None
 last_mask  = None
 frame_lock = threading.Lock()
+frame_ready = threading.Condition(frame_lock)
 debug_pair = None
 OPEN_KERNEL = np.ones((5, 5), np.uint8)
 
@@ -210,13 +211,34 @@ def configure_uvc(device):
         subprocess.run(cmd + [controls], check=True, timeout=3)
 
 
-def capture_loop(device=0):
+def decode_wide(packet):
+    """フルHDの全画角を保ち、JPEG展開の段階で480×270に縮小する。"""
+    frame = cv2.imdecode(packet, cv2.IMREAD_REDUCED_COLOR_4)
+    if frame is None or frame.shape[:2] != (270, 480):
+        return None
+    return cv2.resize(frame, (320, 180), interpolation=cv2.INTER_LINEAR)
+
+
+def open_camera(device, wide):
     cap = cv2.VideoCapture(device, cv2.CAP_V4L2)
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 320)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 240)
-    cap.set(cv2.CAP_PROP_FPS, 120)
-    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
+    w, h, rate = (1920, 1080, 31) if wide else (320, 240, 120)
+    mjpg = cv2.VideoWriter_fourcc(*'MJPG')
+    cap.set(cv2.CAP_PROP_FOURCC, mjpg)
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, w)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, h)
+    cap.set(cv2.CAP_PROP_FPS, rate)
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 3)
+    if wide and (not cap.set(cv2.CAP_PROP_CONVERT_RGB, 0)
+                 or cap.get(cv2.CAP_PROP_FOURCC) != mjpg
+                 or cap.get(cv2.CAP_PROP_FRAME_WIDTH) != w
+                 or cap.get(cv2.CAP_PROP_FRAME_HEIGHT) != h):
+        cap.release()
+        raise RuntimeError("1920×1080 MJPEGの圧縮データを取得できません")
+    return cap
+
+
+def capture_loop(device=0, wide=False):
+    cap = open_camera(device, wide)
     if os.getenv("ORION_CAMERA_EXPOSURE"):
         # ストリーム開始直後のUVC内部初期化が終わるまで古い露出の画像を捨てる。
         until = time.monotonic() + 1.2
@@ -233,6 +255,14 @@ def capture_loop(device=0):
         ret, frame = cap.retrieve()
         if not ret:
             time.sleep(0.005); continue
+
+        if wide:
+            try:
+                frame = decode_wide(frame)
+            except cv2.error:
+                continue
+            if frame is None:
+                continue
 
         # 検出側が取り出した直後なら、キューはすでに空になっている。
         try:
@@ -266,9 +296,10 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
         x, y, area, radius, mask = detect_ball(frame)
 
         # 以降は画像を変更せず、HTTP側の圧縮中も検出を進める。
-        with frame_lock:
+        with frame_ready:
             last_frame, last_mask = frame, mask
             debug_pair = (frame, mask, x, y, area)
+            frame_ready.notify_all()
         detected['x'], detected['y'], detected['area'], detected['radius'] = x, y, area, radius
 
         # FPS 更新
@@ -281,7 +312,8 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
 
         # UDP 送信: x,y,area,fps
         msg = f"{x},{y},{area},{fps:.1f}"
-        sock.sendto(msg.encode(), (mcast_grp, mcast_port))
+        if mcast_grp is not None:
+            sock.sendto(msg.encode(), (mcast_grp, mcast_port))
         if local_cam_sock is not None:
             try:
                 local_cam_sock.sendto(pack_local_camera_packet(x, y, radius, fps), local_cam_addr)
@@ -296,17 +328,18 @@ app = Flask(__name__)
 def stream_pairs():
     previous = None
     while True:
-        start = time.monotonic()
-        with frame_lock:
-            pair = debug_pair
-        if pair is not None and pair is not previous:
-            previous = pair
-            raw, mask, x, y, area = pair
-            # デバッグ用の圧縮は購読中だけ実行する。
-            jpg = cv2.imencode(".jpg", raw, [cv2.IMWRITE_JPEG_QUALITY, 72])[1].tobytes()
-            png = cv2.imencode(".png", mask, [cv2.IMWRITE_PNG_COMPRESSION, 1])[1].tobytes()
-            yield (struct.pack("!IIHHI", len(jpg), len(png), x, y, area) + jpg + png)
-        time.sleep(max(0, 0.05 - (time.monotonic() - start)))
+        # 次の検出を待つ。低速なクライアントには未送信の古い画像をためない。
+        with frame_ready:
+            if not frame_ready.wait_for(
+                lambda: debug_pair is not None and debug_pair is not previous, timeout=5
+            ):
+                return
+            previous = debug_pair
+        raw, mask, x, y, area = previous
+        # 圧縮と送信は検出スレッドのロック外で実行する。
+        jpg = cv2.imencode(".jpg", raw, [cv2.IMWRITE_JPEG_QUALITY, 72])[1].tobytes()
+        png = cv2.imencode(".png", mask, [cv2.IMWRITE_PNG_COMPRESSION, 1])[1].tobytes()
+        yield struct.pack("!IIHHI", len(jpg), len(png), x, y, area) + jpg + png
 
 
 @app.get("/stream/pairs")
@@ -466,6 +499,8 @@ if __name__ == "__main__":
                         help='local UDP port used by forward_ai_cmd_v2.cpp')
     parser.add_argument('--disable-local-cam-udp', action='store_true',
                         help='disable 7-byte local camera UDP packet output')
+    parser.add_argument("--fhd-debug", action="store_true",
+                        help="1920×1080 MJPEGを320×180で検出し、HTTPだけに配信")
     args = parser.parse_args()
     load_hsv_config(args.hsv_config)
 
@@ -475,7 +510,10 @@ if __name__ == "__main__":
     local_cam_addr = None if args.disable_local_cam_udp else (args.local_cam_host, args.local_cam_port)
 
     # スレッド開始
-    threading.Thread(target=capture_loop, daemon=True).start()
+    if args.fhd_debug:
+        # 広角モードの座標は通常の320×240制御系へ渡さない。
+        mcast_grp = local_cam_addr = None
+    threading.Thread(target=capture_loop, kwargs={"wide": args.fhd_debug}, daemon=True).start()
     threading.Thread(
         target=detect_loop,
         args=(mcast_grp, mcast_port, args.mcast_if, args.mcast_if_ip, local_cam_addr),

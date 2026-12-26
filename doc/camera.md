@@ -33,11 +33,26 @@ ORION_CAMERA_POWER_LINE=2
 
 7番機ではHSVの下限を `[175,150,80]`、上限を `[12,255,255]` に設定します。Hの下限が上限より大きい場合、下限から179と0から上限までの両方を検出します。照明が変わったら画像とマスクを見て調整してください。
 
+### フルHDの画角でデバッグする
+
+7番機では、制御APIの `/status` が `running: false` で、ほかにカメラを使用するプロセスがないことを確認します。SSHで次を実行します。
+
+```bash
+cd ~/robots
+ORION_CAMERA_EXPOSURE=78 ORION_CAMERA_GAIN=35 ORION_CAMERA_POWER_LINE=2 \
+  cm4/camera/dist/cam_server_v3 -n 107 --fhd-debug \
+  --hsv-config "$HOME/robots/cm4/runtime/cam_server_v3_hsv.json"
+```
+
+PCで `uv run cam-viewer --machine-no 7` を実行します。終了時はSSH側でCtrl+Cを押してから通常の制御を開始します。カメラの同時起動は避けてください。
+
+`--fhd-debug` は1920×1080のMJPEGを31 fpsで要求し、JPEGの展開時に480×270へ縮小します。検出画像とPCへの配信は320×180です。画角と座標系が異なるため、制御用UDPと座標multicastは送信しません。ビューアーには画像と組になった座標が表示されます。通常の制御起動は320×240のままです。
+
 ### HTTP API
 
 - API ポート: `8001`
 - `GET /stream/pairs`
-  - 1接続で同じフレームのJPEG画像、PNGマスク、検出座標を毎秒最大20組配信します。検出側は配信完了を待ちません。
+  - 1接続で同じフレームのJPEG画像、PNGマスク、検出座標を配信します。検出のたびに送信側へ通知し、送信や画面の更新が追いつかないときは最新の組を優先します。検出側は圧縮や配信を待ちません。7番機での1接続の実測帯域は通常時に約11.5 Mbps、フルHDデバッグ時に約1.6～2.2 Mbpsです。画像内容や接続数で変わるため、不要なビューアーは閉じてください。
   - 各組は16バイトのヘッダー（ネットワークバイト順 `!IIHHI` でJPEG長、PNG長、x、y、面積）、JPEG、PNGの順です。長さの単位はバイトです。
 - `GET /frame/raw`
   - raw 画像を JPEG で返します。
