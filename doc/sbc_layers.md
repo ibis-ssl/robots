@@ -1,16 +1,14 @@
 # Orion_CM4の処理と分割案
 
+[図解資料をPDFで開く（全3ページ）](sbc_layers.pdf)
+
 [Orion_CM4 の実装](https://github.com/ibis-ssl/Orion_CM4/tree/115828478fc930b9025a8b14ae7956dcb7553f59)を、指令がMainに届き、帰還がPCと次の制御周期に届くまでの順に整理します。[配置案](#robotsでの配置案)は検討中です。
 
 **両機種で共用できるのは、UDPの受信と配信、パケットの読み書き、Mainに渡す指令の組み立てです。** どの指令をいつ送るか、帰還から何を計算するか、Mainとどう通信するかは機種ごとに決まります。
 
 ## 実機のデータの流れ
 
-```text
-crane・PC → UDP受信 → 指令の検査 → 機種別の制御と送信判断 → Main向け指令 → UARTまたはSPI → Main
-Main → UARTまたはSPI → 帰還の検査 → 機種別の処理 → 購読中のcrane・PCへ配信
-SBC内の帰還プロセス → ループバックUDP → 指令プロセス → 次の制御周期
-```
+![指令はUDP受信、パケット処理、制御を経てMainに届く。帰還はPCとSBC内の指令側に配信される。](figures/sbc-flow.svg)
 
 現行の実機用プログラムは指令側の `ai_cmd_v2.out` と帰還側の `robot_feedback.out` です。下表はこの2プロセスの中の処理を分けたものです。
 
@@ -30,6 +28,8 @@ SBC内の帰還プロセス → ループバックUDP → 指令プロセス →
 - 停止を判断する条件は機種とモードに依存します。停止フラグの設定、キック・ドリブルの解除、チップ指定の解除は共通化できます。Atlasの充電許可など、専用領域の処理も同時に確認します。
 
 ### SBCとMainの組み合わせ
+
+![Orionの指令側はMainに直接書き込む。AtlasのCubie A7Zでは帰還側に指令を渡し、SPIで全二重転送する。](figures/sbc-links.svg)
 
 | SBC | 起動経路 | 通信と制約 |
 | --- | --- | --- |
@@ -61,6 +61,8 @@ SBC内の帰還プロセス → ループバックUDP → 指令プロセス →
 - **シミュレーション**　[cm4_sim.cpp](https://github.com/ibis-ssl/Orion_CM4/blob/115828478fc930b9025a8b14ae7956dcb7553f59/cm4/bridge/cm4_sim.cpp) はOrionの位置制御・経路追従を実機と共用します。[host/atlas_sim](https://github.com/ibis-ssl/Orion_CM4/blob/115828478fc930b9025a8b14ae7956dcb7553f59/host/atlas_sim/strategy.cpp) はAtlasの操舵計算を使います。各制御器をUARTやSPIを開かずにテストできる状態に保ちます。
 
 ## robotsでの配置案
+
+![OrionとAtlasのSBCはUDP中継とパケット処理を共用し、PCはパケット処理を直接参照する案。電源FWは各機種に置く。](figures/sbc-layout.svg)
 
 PCでも使うパケット処理と、SBCで動くUDPの中継を分けます。PCのGUIからパケットを作るだけなら、Linuxのデバイスや制御器を組み込まずに済みます。下表のフォルダ名は未確定です。
 

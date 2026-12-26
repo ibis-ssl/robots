@@ -12,12 +12,16 @@
 | Orion Main | [G474_Orion_main](https://github.com/ibis-ssl/G474_Orion_main) | `main` | `Documents/CubeProjects/G474_Orion_main` | [orion/main/](../orion/main/) |
 | Orion 左右BLDC | [Orion_F303_BLDC](https://github.com/ibis-ssl/Orion_F303_BLDC/tree/dev/fw_ota) | `dev/fw_ota` | `STM32CubeIDE/workspace_1.17.0/Orion_F303_BLDC` | [orion/bldc/](../orion/bldc/) |
 | Orion Sub | [Orion_F303_sub](https://github.com/ibis-ssl/Orion_F303_sub/tree/dev/fw_ota) | `dev/fw_ota` | `STM32CubeIDE/workspace_1.17.0/Orion_F303_sub` | [orion/sub/](../orion/sub/) |
-| 共通の電源・キッカー | [F303_boost](https://github.com/ibis-ssl/F303_boost/tree/dev/fw_ota) | `dev/fw_ota` | `STM32CubeIDE/workspace_1.17.0/F303_boost` | [shared/power/](../shared/power/) |
+| Atlas・Orionの電源・キッカー | [F303_boost](https://github.com/ibis-ssl/F303_boost/tree/dev/fw_ota) | `dev/fw_ota` | `STM32CubeIDE/workspace_1.17.0/F303_boost` | [atlas/power/](../atlas/power/)、[orion/power/](../orion/power/) |
 | SBCとPCツール | [Orion_CM4](https://github.com/ibis-ssl/Orion_CM4/tree/feature/a7z-spi-check) | `feature/a7z-spi-check` | `Documents/Orion_CM4` | [処理別の移行先](#orion_cm4の振り分け) |
 
 移行するFWは `robots` で公開します。基板ごとにFW本体、ブートローダー、ビルド手順、専用ツール、テスト、実装資料をまとめます。同じFWで動く左右の基板には一つのソースを使います。
 
+電源・キッカーは両機種とも同じ基板とFWを使っています。機種ごとに管理し、[開発ルール](../AGENTS.md)に従って共通の修正を両方に反映します。
+
 ### Orion_CM4の振り分け
+
+[SBCの図解資料（PDF）](sbc_layers.pdf)の1・2ページは現行実装、3ページは配置案です。
 
 | 移行する部分 | 配置先と扱い |
 | --- | --- |
@@ -35,7 +39,8 @@
 | --- | --- |
 | [atlas/hardware/](../atlas/hardware/) | 4WS Main、ステア、Sub、センサー、SBC給電基板 |
 | [orion/hardware/](../orion/hardware/) | Orion Main、BLDC、Sub、センサー |
-| [shared/hardware/](../shared/hardware/) | 電源・キッカー基板 |
+| [atlas/hardware/power/](../atlas/hardware/power/) | Atlasの電源・キッカー基板 |
+| [orion/hardware/power/](../orion/hardware/power/) | Orionの電源・キッカー基板 |
 
 KiCadの設計プロジェクトと製造用データは移行対象外です。基板設計用の `KiCAD_Projects` や `Mother_Orion`、データ公開用の `OrionHardware` は開発用リポジトリに取り込みません。
 
