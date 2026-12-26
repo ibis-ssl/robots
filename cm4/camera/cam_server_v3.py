@@ -247,6 +247,19 @@ def open_camera(device, wide):
     return cap
 
 
+def switch_resolution(cap, wide):
+    """7番機は各解像度のMJPEGに1種類のフレーム周期しかない。"""
+    w, h, rate = (1920, 1080, 31) if wide else (320, 240, 120)
+    if not (cap.set(cv2.CAP_PROP_FRAME_WIDTH, w)
+            and cap.set(cv2.CAP_PROP_FRAME_HEIGHT, h)
+            and cap.set(cv2.CAP_PROP_CONVERT_RGB, 0 if wide else 1)
+            and cap.get(cv2.CAP_PROP_FRAME_WIDTH) == w
+            and cap.get(cv2.CAP_PROP_FRAME_HEIGHT) == h
+            and cap.get(cv2.CAP_PROP_FOURCC) == cv2.VideoWriter_fourcc(*"MJPG")
+            and abs(cap.get(cv2.CAP_PROP_FPS) - rate) < 1):
+        raise RuntimeError("解像度変更に失敗したためカメラを開き直します")
+
+
 def capture_loop(device=0):
     while True:
         wide = requested_wide.is_set()
@@ -254,6 +267,10 @@ def capture_loop(device=0):
         try:
             cap = open_camera(device, wide)
             capture_mode(cap, device, wide)
+            while debug_only:
+                wide = requested_wide.is_set()
+                switch_resolution(cap, wide)
+                capture_mode(cap, device, wide, switching=True)
         except (cv2.error, RuntimeError) as exc:
             print(f"カメラ再接続: {exc}", file=sys.stderr, flush=True)
             time.sleep(0.5)
@@ -262,17 +279,26 @@ def capture_loop(device=0):
                 cap.release()
 
 
-def capture_mode(cap, device, wide):
+def capture_mode(cap, device, wide, switching=False):
     if os.getenv("ORION_CAMERA_EXPOSURE"):
-        # ストリーム開始直後のUVC内部初期化が終わるまで古い露出の画像を捨てる。
-        until = time.monotonic() + 1.2
-        while time.monotonic() < until:
+        if switching:
+            # STREAMON 後に露出を設定する。再オープン時だけ初期化を待つ。
             if not cap.grab():
-                time.sleep(0.01)
+                raise RuntimeError("切り替え後の撮影開始に失敗しました")
+        else:
+            until = time.monotonic() + 1.2
+            while time.monotonic() < until:
+                if not cap.grab():
+                    time.sleep(0.01)
         try:
             configure_uvc(device)
         except (KeyError, ValueError, OSError, subprocess.SubprocessError) as exc:
             print(f"UVC設定エラー: {exc}", file=sys.stderr, flush=True)
+        if debug_only:
+            # 設定前のバッファと、露出が安定するまでのフレームを除く。
+            for _ in range(4):
+                if not cap.grab():
+                    raise RuntimeError("露出設定後の撮影に失敗しました")
     while requested_wide.is_set() == wide:
         if not cap.grab():
             time.sleep(0.005); continue

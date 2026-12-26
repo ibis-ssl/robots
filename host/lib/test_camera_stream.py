@@ -36,6 +36,28 @@ class CameraTests(unittest.TestCase):
                 self.assertEqual(api.post("/mode", json={"mode": "wide"}).status_code, 504)
                 self.assertFalse(requested.is_set())
 
+    def test_switch_resolution(self):
+        values = {cv2.CAP_PROP_FOURCC: cv2.VideoWriter_fourcc(*"MJPG")}
+
+        class FakeCamera:
+            def set(self, prop, value):
+                values[prop] = value
+                return True
+
+            def get(self, prop):
+                return values[prop]
+
+        cap = FakeCamera()
+        for wide, w, h, rate in ((False, 320, 240, 120.1), (True, 1920, 1080, 31)):
+            values[cv2.CAP_PROP_FPS] = rate
+            server.switch_resolution(cap, wide)
+            self.assertEqual(values[cv2.CAP_PROP_FRAME_WIDTH], w)
+            self.assertEqual(values[cv2.CAP_PROP_FRAME_HEIGHT], h)
+            self.assertEqual(values[cv2.CAP_PROP_CONVERT_RGB], int(not wide))
+        values[cv2.CAP_PROP_FPS] = 30
+        with self.assertRaises(RuntimeError):
+            server.switch_resolution(cap, False)
+
     def test_wide_decode(self):
         image = np.zeros((1080, 1920, 3), dtype=np.uint8)
         image[:, :240, 2] = 255
