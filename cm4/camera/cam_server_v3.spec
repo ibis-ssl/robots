@@ -7,10 +7,11 @@ import subprocess
 
 binaries = []
 if platform.machine() == "aarch64":
-    mask = os.path.join(workpath, "red_mask.so")
-    subprocess.run(["gcc", "-O3", "-fPIC", "-shared", "-o", mask,
-                    os.path.join(SPECPATH, "red_mask.c")], check=True)
-    binaries.append((mask, "."))
+    for name in ("red_mask", "uvc_capture"):
+        library = os.path.join(workpath, name + ".so")
+        subprocess.run(["gcc", "-O3", "-fPIC", "-shared", "-o", library,
+                        os.path.join(SPECPATH, name + ".c")], check=True)
+        binaries.append((library, "."))
     turbo = subprocess.check_output(["gcc", "-print-file-name=libturbojpeg.so.0"], text=True).strip()
     if os.path.isfile(turbo):
         binaries.append((turbo, "."))

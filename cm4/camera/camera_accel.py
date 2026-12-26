@@ -6,6 +6,55 @@ import cv2
 import numpy as np
 
 
+def _load_capture():
+    try:
+        lib = ct.CDLL(str(Path(__file__).with_name("uvc_capture.so")))
+    except OSError:
+        return None
+    lib.uvc_open.argtypes = [ct.c_char_p]
+    lib.uvc_open.restype = ct.c_void_p
+    lib.uvc_close.argtypes = [ct.c_void_p]
+    lib.uvc_close.restype = None
+    lib.uvc_start.argtypes = [ct.c_void_p, ct.c_uint, ct.c_uint, ct.c_uint]
+    lib.uvc_controls.argtypes = [ct.c_void_p, ct.c_int, ct.c_int, ct.c_int]
+    lib.uvc_read.argtypes = [ct.c_void_p, ct.c_void_p, ct.c_uint]
+    return lib
+
+
+CAPTURE = _load_capture()
+
+
+class Capture:
+    """撮影スレッドだけでV4L2バッファを管理し、ワーカーへ独立したJPEGを渡す。"""
+
+    def __init__(self, device):
+        self.buffer = np.empty(2 * 1024 * 1024, np.uint8)
+        self.handle = CAPTURE.uvc_open(f"/dev/video{device}".encode())
+        if not self.handle:
+            raise RuntimeError("カメラを開けません")
+
+    def start(self, mode):
+        if CAPTURE.uvc_start(self.handle, *mode):
+            raise RuntimeError("V4L2の撮影開始に失敗しました")
+
+    def configure(self, frequency, exposure, gain):
+        if CAPTURE.uvc_controls(self.handle, frequency, exposure, gain):
+            raise RuntimeError("UVC設定に失敗しました")
+
+    def read(self, discard=False):
+        for _ in range(5):
+            size = CAPTURE.uvc_read(self.handle, None if discard else self.buffer.ctypes.data,
+                                    self.buffer.size)
+            if size < 0:
+                break
+            if size:
+                return None if discard else self.buffer[:size].copy()
+        raise RuntimeError("MJPEGの取得に失敗しました")
+
+    def close(self):
+        CAPTURE.uvc_close(self.handle)
+
+
 def _load_turbo():
     try:
         lib = ct.CDLL("libturbojpeg.so.0")

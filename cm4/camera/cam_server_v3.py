@@ -203,7 +203,7 @@ def configure_multicast_interface(sock, interface_name, interface_ip):
     return interface_ip
 
 # --- キャプチャスレッド ---
-def configure_uvc(device):
+def configure_uvc(device, native=None):
     """個体別に指定した場合だけ、ストリーム開始後にUVC設定を適用する。"""
     if not os.getenv("ORION_CAMERA_EXPOSURE"):
         return
@@ -212,6 +212,9 @@ def configure_uvc(device):
     frequency = int(os.environ["ORION_CAMERA_POWER_LINE"])
     if not (1 <= exposure <= 5000 and 0 <= gain <= 100 and frequency in (0, 1, 2)):
         raise ValueError("UVC設定が範囲外です")
+    if native is not None:
+        native.configure(frequency, exposure, gain)
+        return
     cmd = ["/usr/bin/v4l2-ctl", "-d", f"/dev/video{device}", "-c"]
     for controls in (f"power_line_frequency={frequency},auto_exposure=1",
                      f"exposure_time_absolute={exposure}", f"gain={gain}"):
@@ -249,7 +252,35 @@ def switch_resolution(cap, wide):
         raise RuntimeError("解像度変更に失敗したためカメラを開き直します")
 
 
+def capture_native(device):
+    camera = camera_accel.Capture(device)
+    try:
+        first = True
+        while True:
+            wide = requested_wide.is_set()
+            camera.start(MODES[wide])
+            if os.getenv("ORION_CAMERA_EXPOSURE"):
+                if first:
+                    until = time.monotonic() + 1.2
+                    while time.monotonic() < until:
+                        camera.read(discard=True)
+                configure_uvc(device, camera)
+                # 設定前にキューに入った3バッファと露出遷移の1枚を除く。
+                for _ in range(4):
+                    camera.read(discard=True)
+            first = False
+            while requested_wide.is_set() == wide:
+                queue_frame(wide, camera.read())
+    finally:
+        camera.close()
+
+
 def capture_loop(device=0):
+    if camera_accel.CAPTURE is not None:
+        try:
+            capture_native(device)
+        except (RuntimeError, KeyError, ValueError) as exc:
+            print(f"V4L2直接取得からOpenCVに切り替えます: {exc}", file=sys.stderr, flush=True)
     while True:
         wide = requested_wide.is_set()
         cap = None
@@ -295,16 +326,20 @@ def capture_mode(cap, device, wide, switching=False):
         if not ret:
             time.sleep(0.005); continue
 
-        frame = (time.monotonic_ns(), wide, frame)
-        # 検出側が取り出した直後なら、キューはすでに空になっている。
+        queue_frame(wide, frame)
+
+
+def queue_frame(wide, frame):
+    frame = (time.monotonic_ns(), wide, frame)
+    try:
+        frame_queue.put_nowait(frame)
+    except queue.Full:
         try:
-            frame_queue.put_nowait(frame)
-        except queue.Full:
-            try:
-                frame_queue.get_nowait()
-            except queue.Empty:
-                pass
-            frame_queue.put_nowait(frame)
+            frame_queue.get_nowait()
+        except queue.Empty:
+            pass
+        frame_queue.put_nowait(frame)
+
 
 def process_frames():
     decoder = camera_accel.Decoder()
@@ -622,7 +657,7 @@ if __name__ == "__main__":
         mcast_grp = local_cam_addr = None
         requested_wide.set()
     cv2.setNumThreads(1)
-    print(f"Camera: TurboJPEG={bool(camera_accel.TURBO)} NEON={bool(camera_accel.NEON)} workers=2", flush=True)
+    print(f"Camera: V4L2={bool(camera_accel.CAPTURE)} TurboJPEG={bool(camera_accel.TURBO)} NEON={bool(camera_accel.NEON)} workers=2", flush=True)
     for _ in range(2):
         threading.Thread(target=process_frames, daemon=True).start()
     threading.Thread(target=capture_loop, daemon=True).start()

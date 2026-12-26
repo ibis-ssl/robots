@@ -157,6 +157,11 @@ typedef struct
 {
   int16_t pos_xy[2], radius;
   uint8_t fps, mode;
+
+  // 受信座標は両モードとも320×240相当の左上原点。未検出時は変位を使わない。
+  bool detected() const { return radius > 0; }
+  int dx() const { return detected() ? pos_xy[0] - 160 : 0; }
+  int dy() const { return detected() ? pos_xy[1] - 120 : 0; }
 } camera_t;
 
 // wlan0 の最終オクテット - 100 をロボット ID とする。
@@ -1005,6 +1010,9 @@ int main(int argc, char * argv[])
       if (!position_control_active || crane_updated || safety_changed) {
         last_logged_check_cnt = (int)(uint8_t)latest_cmd[CHECK_COUNTER];
         printf("cam %+4d %+4d %2d fps(rx)%2d mode%u / %3lld / ", camera.pos_xy[0], camera.pos_xy[1], camera.radius, camera.fps, (unsigned)camera.mode, diff_time);
+        if (!atlas) {
+          printf("center(%+d,%+d) detected=%d / ", camera.dx(), camera.dy(), camera.detected());
+        }
         printf("ck : %3d / ", (uint8_t)uart_tx_buf[UART_PACKET_SIZE - 1]);
         if (position_control_active) {
           printf("POS[%s] fbXY %+6.2f %+6.2f / ", orion::toString(control_out.reason), feedback_pos[0], feedback_pos[1]);

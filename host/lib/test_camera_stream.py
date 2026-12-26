@@ -45,6 +45,31 @@ class CameraTests(unittest.TestCase):
                 self.assertEqual(api.post("/mode", json={"mode": "wide"}).status_code, 504)
                 self.assertFalse(requested.is_set())
 
+    @patch.object(server.camera_accel, "Capture")
+    def test_native_switch(self, capture):
+        camera = capture.return_value
+        requested = threading.Event()
+
+        def consume(wide, frame):
+            if wide:
+                raise StopIteration
+            requested.set()
+
+        with patch.object(server, "requested_wide", requested), \
+                patch.dict(server.os.environ, {"ORION_CAMERA_EXPOSURE": "78",
+                                               "ORION_CAMERA_GAIN": "35",
+                                               "ORION_CAMERA_POWER_LINE": "2"}), \
+                patch.object(server.time, "monotonic", side_effect=[0, 2]), \
+                patch.object(server, "queue_frame", side_effect=consume), \
+                self.assertRaises(StopIteration):
+            server.capture_native(0)
+        self.assertEqual([c.args[0] for c in camera.start.call_args_list],
+                         [(640, 480, 120), (1280, 720, 60)])
+        self.assertEqual([c.args for c in camera.configure.call_args_list], [(2, 78, 35)] * 2)
+        self.assertEqual([c.kwargs.get("discard", False) for c in camera.read.call_args_list],
+                         [True, True, True, True, False] * 2)
+        camera.close.assert_called_once()
+
     def test_switch_resolution(self):
         values = {cv2.CAP_PROP_FOURCC: cv2.VideoWriter_fourcc(*"MJPG")}
 

@@ -267,6 +267,33 @@ class ForwardAiCmdV2Test(unittest.TestCase):
         self.assertEqual(frame[CMD_SIZE:UART_PACKET_SIZE - 1], [0] * 7)
         self.assertEqual(frame[UART_PACKET_SIZE - 1], checksum(frame))
 
+    def test_local_camera_center_and_uart_isolation(self):
+        bridge = self.start(12530, debug=False)
+        counter = 0
+        for payload, expected in [
+            (struct.pack(">HHHB", 27, 180, 9, 119), "center(-133,+60) detected=1"),
+            (struct.pack(">HHHBB", 160, 120, 9, 60, 1), "center(+0,+0) detected=1"),
+            (struct.pack(">HHHBB", 0, 0, 0, 60, 1), "center(+0,+0) detected=0"),
+        ]:
+            offset = len(bridge._read_log())
+            for _ in range(10):
+                bridge.tx.sendto(payload, ("127.0.0.1", bridge.cam_port))
+                counter += 1
+                bridge.send_command(build_command(counter, POLAR_VELOCITY_TARGET_MODE))
+                time.sleep(.02)
+                if expected in bridge._read_log()[offset:]:
+                    break
+            self.assertIn(expected, bridge._read_log()[offset:])
+
+        debug = self.start(12540)
+        for mode in (0, 1):
+            payload = struct.pack(">HHHBB", 27, 180, 9, 60, mode)
+            debug.tx.sendto(payload, ("127.0.0.1", debug.cam_port))
+            cmd = build_command(mode + 1, POLAR_VELOCITY_TARGET_MODE)
+            debug.send_command(cmd)
+            time.sleep(.08)
+            self.assert_passthrough(debug.frames()[-1], cmd)
+
     def test_atlas_profile_accepts_manual_and_stops_mode4(self):
         bridge = self.start(12730, extra_args=["--machine", "atlas"])
         cmd = build_command(1, POLAR_VELOCITY_TARGET_MODE, flags=0x20)
