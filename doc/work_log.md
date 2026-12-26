@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-26 | [Orion_CM4の位置制御の改善の取り込み](work_log/active/2026-12-26-orion-position-control.md) |
 | 2026-12-26 | [基板別の開発ルールと作業記録の統合](work_log/active/2026-12-26-board-rules.md) |
 | 2026-12-26 | [開発ルールと作業ログの整理](work_log/active/2026-12-26-log-management.md) |
 | 2026-12-26 | [球の色登録と背景色の除外](work_log/active/2026-12-26-background-colors.md) |

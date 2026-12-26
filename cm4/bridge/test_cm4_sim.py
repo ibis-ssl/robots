@@ -61,6 +61,10 @@ PORT_BASE = 20000 + (os.getpid() % 60) * 256
 FEEDBACK_BASE = 40000 + (os.getpid() % 90) * 256
 _port_slot = itertools.count()
 
+# 速度指令や目標点を実位置から計算した値と比べるテスト用。機体の位置を固定して指令だけ送ると、
+# 遅延補償（既定 100 ms）が指令の移動量だけ位置を先へ進めて、比べる値が変わる
+NO_LATENCY_COMP = ("--latency-comp-ms", "0")
+
 
 
 def build_command(counter, target=(1.0, 0.0), vision=(0.0, 0.0), mode=MODE_POSITION_TARGET,
@@ -275,6 +279,14 @@ class Cm4SimSmokeTest(unittest.TestCase):
                 _live_sims.remove(sim)
 
 
+    def test_rejects_invalid_body_compensation_options(self):
+        """機体座標の補正の引数が不正なら、理由を出して起動しないこと。"""
+        for option, value in (("--body-map", "1,0,0"), ("--body-map", "2,0,0,2")):
+            with self.subTest(option=option, value=value):
+                proc = subprocess.run([str(BINARY), option, value], capture_output=True, text=True, timeout=10)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn(option, proc.stdout + proc.stderr)
+
     def test_mode4_in_mode3_out(self):
         """mode 4 を受けて mode 3 を出し、CHECK_COUNTER が毎回変化すること。"""
         sim = Cm4Sim(robot_ids="0")
@@ -402,7 +414,7 @@ class Cm4SimSmokeTest(unittest.TestCase):
         再起動を挟まずに変わることがこの機能の要件なので、同じプロセスで
         変更前後の速度指令を比べる。
         """
-        sim = Cm4Sim(robot_ids="0")
+        sim = Cm4Sim(robot_ids="0", extra_args=NO_LATENCY_COMP)
         try:
             self.assertAlmostEqual(self._steady_state_speed(sim), 0.2, delta=5e-3,
                                    msg="既定ゲイン kp=2.0 での速度指令")
@@ -425,7 +437,7 @@ class Cm4SimSmokeTest(unittest.TestCase):
         中途半端に受理すると「kp だけ効いて ki/kd が効いていない機体」が黙って
         混ざる。拒否してログに出すほうが現地で追える。
         """
-        sim = Cm4Sim(robot_ids="0")
+        sim = Cm4Sim(robot_ids="0", extra_args=NO_LATENCY_COMP)
         try:
             legacy = struct.pack("<4sBBHfff", b"OC4C", 1, 0xFF, 0, 4.0, 3.0, 0.01)
             sim.tx.sendto(legacy, ("127.0.0.1", sim.config_port))
@@ -438,7 +450,7 @@ class Cm4SimSmokeTest(unittest.TestCase):
 
     def test_out_of_range_pid_gain_is_rejected(self):
         """範囲外の ki/kd もクランプせずデータグラムごと捨てること。"""
-        sim = Cm4Sim(robot_ids="0")
+        sim = Cm4Sim(robot_ids="0", extra_args=NO_LATENCY_COMP)
         try:
             sim.send_config(kp=4.0, decel=3.0, tolerance=0.01, ki=1000.0)
             time.sleep(0.05)
@@ -454,7 +466,7 @@ class Cm4SimSmokeTest(unittest.TestCase):
         黙ってクランプすると crane 側の表示と実機の実効値が食い違ったまま
         気付けない。捨てたうえで拒否ログを出す方を選んでいる。
         """
-        sim = Cm4Sim(robot_ids="0")
+        sim = Cm4Sim(robot_ids="0", extra_args=NO_LATENCY_COMP)
         try:
             sim.send_config(kp=1000.0, decel=3.0, tolerance=0.01)
             time.sleep(0.05)
@@ -962,7 +974,7 @@ class Cm4SimSmokeTest(unittest.TestCase):
         """--path-follow のとき、経路の射影点から lookahead 先を目標にし、診断が path_active になること。
         無効（既定）のときは受けた指令のサブゴールをそのまま使い、path_rejected になること。"""
         for enabled in (True, False):
-            sim = Cm4Sim(robot_ids="0", extra_args=("--path-follow",) if enabled else ())
+            sim = Cm4Sim(robot_ids="0", extra_args=NO_LATENCY_COMP + (("--path-follow",) if enabled else ()))
             group = "224.5.20.100"
             mc = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             mc.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

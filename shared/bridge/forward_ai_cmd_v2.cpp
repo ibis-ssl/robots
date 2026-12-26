@@ -45,6 +45,7 @@
 
 #include "position_controller.h"
 #include "config_packet.h"
+#include "control_options.h"
 #include "diag_packet.h"
 #include "path_follower.h"
 #include "path_packet.h"
@@ -411,7 +412,11 @@ void printUsage()
     "  --timing-seconds <seconds>  timing trace 記録時間 (既定 30 秒)\n"
     "  --passthrough               mode 4 でも位置制御せず素通しする (A/B 比較用)\n"
     "  --path-follow               mode 4 の経路 (PATH_*) を使って目標点と通過速度を決める (既定は無効)\n"
+    "  --path-corner-brake         経路追従で、通過してよい頂点の速度の上限を tolerance の円に入る時点で満たす (既定は無効)\n"
+    "  --path-brake-lag-ms <ms>    経路追従の制動曲線に入れる応答の遅れ (既定 0 = 無効、上限 500)\n"
     "  --kp / --decel / --tolerance                位置制御のゲイン・許容誤差\n"
+    "  --latency-comp-ms <ms>      速度指令から位置に反映されるまでの遅れの補償 (既定 100、0 で無効)\n"
+    "  --body-map <m00,m01,m10,m11> 機体座標の速度の写像 (実際 = M・指令)。逆行列で指令を補正 (既定は無効)\n"
     "  --command-timeout-ms / --feedback-timeout-ms  安全停止までの無通信時間\n"
     "  --debug                     UART へ送らず 72 バイトを 16 進表示する\n"
     "  -h, --help                  この表示\n",
@@ -482,6 +487,14 @@ int main(int argc, char * argv[])
   control_config.position_gain = getFloatOption(argc, argv, "--kp", control_config.position_gain);
   control_config.deceleration = getFloatOption(argc, argv, "--decel", control_config.deceleration);
   control_config.position_tolerance = getFloatOption(argc, argv, "--tolerance", control_config.position_tolerance);
+  // 速度指令から位置に反映されるまでの遅れの補償 [ms]。0 で無効。設定パケットでは変わらない（起動時のみ）。
+  control_config.latency_comp_s = getFloatOption(argc, argv, "--latency-comp-ms", control_config.latency_comp_s * 1000.f) * 0.001f;
+  // 機体座標の速度の写像 M（実際 = M · 指令）。例: --body-map 0.993,0.089,0.102,0.88
+  const char * body_map = getStringOption(argc, argv, "--body-map", "");
+  if (body_map[0] != '\0' && !orion::parseBodyMapOption(body_map, &control_config)) return 1;
+  control_config.path_corner_brake_at_tolerance = hasFlag(argc, argv, "--path-corner-brake");
+  // 経路追従の制動曲線に入れる応答の遅れ [ms]。0 で無効。
+  control_config.path_brake_lag_s = getFloatOption(argc, argv, "--path-brake-lag-ms", 0.f) * 0.001f;
   control_config.command_timeout_ms = (uint32_t)getIntOption(argc, argv, "--command-timeout-ms", (int)control_config.command_timeout_ms);
   control_config.feedback_timeout_ms = (uint32_t)getIntOption(argc, argv, "--feedback-timeout-ms", (int)control_config.feedback_timeout_ms);
   // --kp / --decel / --tolerance は起動時の初期値。crane が設定パケットを送ってくると
@@ -507,6 +520,7 @@ int main(int argc, char * argv[])
   printf("passthrough %d / path-follow %d / tx rate %d Hz (%lld ms)\n", passthrough_forced, path_follow_enabled, tx_rate_hz, tx_period_ms);
   printf("control kp %.2f decel %.2f tol %.3f cmd-timeout %u ms fb-timeout %u ms\n", control_config.position_gain, control_config.deceleration,
     control_config.position_tolerance, control_config.command_timeout_ms, control_config.feedback_timeout_ms);
+  printf("latency comp %.0f ms / body-map %s\n", orion::effectiveLatencyComp(control_config) * 1000.f, control_config.body_map_enabled ? "on" : "off");
 
   TimingTrace timing_trace;
   if (timing_trace_path) {
@@ -647,6 +661,7 @@ int main(int argc, char * argv[])
   uint64_t feedback_rx_mono_ms = 0;
   uint8_t feedback_check_counter = 0;
   uint8_t last_tx_check_counter = 0;
+  PositionResync position_resync;
   SequenceTracker seq_tracker;
   orion::DiagEmitter diag_emitter;
   uint8_t build_id[4] = {};
@@ -816,6 +831,7 @@ int main(int argc, char * argv[])
         continue;
       }
       feedback_check_counter = decodeFeedbackCheckCounter(feedback_buf);
+      position_resync.onFeedback(feedback_check_counter, last_tx_check_counter);
       has_feedback = true;
       feedback_time_ms = now_ms;
       feedback_rx_mono_ms = orion::monotonicNowMs();
@@ -830,6 +846,9 @@ int main(int argc, char * argv[])
       pre_time = now_ms;
       last_cam_time = now_ms;
     }
+
+    const bool rx_command_stale = orion::isCommandStale(has_command, (uint64_t)command_time_ms, (uint64_t)now_ms, control_config);
+    if (rx_command_stale) position_resync.onCommandStale();
 
     // --- 送信パケットの組み立て ---
     memcpy(uart_tx_buf, latest_cmd, AI_CMD_V2_SIZE);
@@ -854,12 +873,17 @@ int main(int argc, char * argv[])
       fillCommandFields(&in, cmd);
       in.has_command = has_command;
       in.command_time_ms = (uint64_t)command_time_ms;
+      // 送り直す座標の古さに、指令が CM4 に留まっていた時間を含める。時刻合わせの影響を受けない単調時計で測る。
+      // cm4_sim は座標を feedback の値へ書き換えるので、この加算はしない。
+      in.elapsed_time_ms_since_last_vision =
+        visionElapsedWithCommandAge(cmd.elapsed_time_ms_since_last_vision, orion::monotonicNowMs() - command_rx_mono_ms);
       // crane の vision_global_pos ではなく G474 feedback の位置で閉じる。
       // crane 由来の位置で閉じると、今回ループの外へ出そうとしている無線経路が
       // そのままループの内側に戻ってしまう。
       in.current_pos[0] = feedback_pos[0];
       in.current_pos[1] = feedback_pos[1];
-      in.has_feedback = has_feedback;
+      // 再開直後の G474 の位置は古い Vision 座標のままなので、新しい指令を反映するまで無いものとして止めておく。
+      in.has_feedback = has_feedback && !position_resync.waiting;
       in.feedback_time_ms = (uint64_t)feedback_time_ms;
       in.now_ms = (uint64_t)now_ms;
 
@@ -870,8 +894,8 @@ int main(int argc, char * argv[])
         orion::PathCommand path_cmd;
         decodePathCommand(reinterpret_cast<const uint8_t *>(latest_cmd), &path_cmd);
         orion::PathFollowInput path_in;
-        path_in.current_pos[0] = feedback_pos[0];
-        path_in.current_pos[1] = feedback_pos[1];
+        // 経路上の射影と制動も、位置制御と同じ遅延補償済みの予測位置で行う。
+        orion::predictPosition(control_state, control_config, feedback_pos, (uint64_t)now_ms, path_in.current_pos);
         path_in.linear_velocity_limit = cmd.linear_velocity_limit;
         path_in.feedback_time_ms = (uint64_t)feedback_time_ms;
         path_in.now_ms = (uint64_t)now_ms;
@@ -895,6 +919,12 @@ int main(int argc, char * argv[])
       // 使えない（doc/control_packet.md）。
       tx_check_counter = nextCheckCounter(tx_check_counter);
       uart_tx_buf[CHECK_COUNTER] = (char)tx_check_counter;
+
+      const bool command_stale = control_out.reason == orion::PositionControllerReason::CommandStale;
+      writeVisionElapsed(
+        (uint8_t *)uart_tx_buf, command_stale ? visionElapsedForStaleCommand(
+                                                  cmd.elapsed_time_ms_since_last_vision, in.elapsed_time_ms_since_last_vision, cmd.latency_time_ms)
+                                              : in.elapsed_time_ms_since_last_vision);
 
       applyPolarVelocity((uint8_t *)uart_tx_buf, control_out.polar_velocity_r, control_out.polar_velocity_theta);
 
@@ -1002,6 +1032,7 @@ int main(int argc, char * argv[])
     }
     if (do_send) {
       last_tx_check_counter = static_cast<uint8_t>(uart_tx_buf[CHECK_COUNTER]);
+      if (!rx_command_stale) position_resync.onFreshCommandSent(last_tx_check_counter, orion::monotonicNowMs());
     }
 
     // --- CM4 診断パケット送信 (20 Hz + 変化時最小 20 ms 間隔) ---
