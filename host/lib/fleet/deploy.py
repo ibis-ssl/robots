@@ -14,9 +14,9 @@ from pathlib import Path
 
 from host.lib.cm4_control_client import fetch_status
 from host.lib.fleet import inventory, proxy, ssh
-from cm4.deploy.device import DIRECT
+from cm4.deploy.device import TARGET
 
-REMOTE_REPO_RELATIVE = "Orion_CM4"
+REMOTE_REPO_RELATIVE = "robots"
 REMOTE_INCOMING_RELATIVE = ".orion_deploy/incoming"
 REMOTE_VERSION_RELATIVE = ".orion_deploy/deployed_version.json"
 UPDATE_SCRIPT_RELATIVE = "cm4/update.sh"
@@ -149,11 +149,11 @@ def check_device(client, host):
 def service_state(client, host, cfg):
     if cfg["startup"] == "api":
         return fetch_status(host.ip, host.control_port)["state"]
-    result = ssh.run(client, "systemctl is-active " + " ".join(DIRECT))
+    result = ssh.run(client, "systemctl is-active " + TARGET)
     states = result.stdout.splitlines()
-    if states == ["active", "active"]:
+    if states == ["active"]:
         return "Running"
-    if states == ["inactive", "inactive"]:
+    if states == ["inactive"]:
         return "Stopped"
     return "Degraded"
 

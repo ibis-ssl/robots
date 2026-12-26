@@ -16,9 +16,11 @@
 
 ## SBCとPC
 
+機体上の設置先は両機種とも `~/robots` です。AtlasはCubie A7ZとMain J15をSPI2で接続し、指令・帰還とFW更新に使います。OrionはCM4とMainをUARTで接続します。
+
 [全体構成図](sbc_layers.md)と[起動・運用](sbc_operations.md)を参照してください。
 
-- [共通パケット](../shared/protocol/)と[中継処理](../shared/bridge/)では、craneからの指令と機体からの帰還を扱います。C++の中継処理にはUARTとSPIの選択も含まれます。
+- [共通パケット](../shared/protocol/)と[中継処理](../shared/bridge/)では、craneからの指令と機体からの帰還を扱います。
 - [cm4/](../cm4/)にはビルド、起動、配備、Pythonの通信処理、カメラ、FW更新を置きます。[セットアップ](../SETUP.md)と[FW更新](firmware_update.md)を参照してください。
 - [PCツール](host_tools.md)、[機体管理](fleet.md)、[管理画面](../host/robot-manager/)は `host/` に置きます。
 - 共通仕様はルートの [specs](../specs) から参照します。craneとDuckは別リポジトリで管理します。

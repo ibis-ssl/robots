@@ -1,27 +1,25 @@
-/* Orion互換のUARTフレーム境界・検査値とフィードバックの配置を管理する。 */
-#include "Protocol/cm4_uart_packet.h"
+/* SPIで使うOrion互換フレーム境界・検査値とフィードバックの配置を管理する。 */
+#include "Protocol/sbc_spi_packet.h"
 #include <math.h>
 #include <string.h>
 
-bool cm4_uart_rx_byte(cm4_uart_rx_t *rx, uint8_t byte)
+bool sbc_spi_rx_byte(sbc_spi_rx_t *rx, uint8_t byte)
 {
-    rx->maintenance = false;
     if (rx->used == 0U && byte != 0xfeU) { return false; }
     rx->data[rx->used++] = byte;
-    if (rx->used < CM4_UART_COMMAND_SIZE) { return false; }
+    if (rx->used < SBC_SPI_COMMAND_SIZE) { return false; }
 
     uint8_t sum = 0;
-    for (unsigned int i = 0; i < CM4_UART_COMMAND_SIZE - 1U; ++i) { sum += rx->data[i]; }
+    for (unsigned int i = 0; i < SBC_SPI_COMMAND_SIZE - 1U; ++i) { sum += rx->data[i]; }
     if (sum == byte) {
         rx->used = 0;
-        rx->maintenance = memcmp(rx->data + 1, "FWUP", 4) == 0;
         return memcmp(rx->data + 1, "FWVR", 4) != 0 && memcmp(rx->data + 1, "FWUP", 4) != 0;
     }
 
     ++rx->checksum_errors;
     /* バイト欠落・挿入でフレームがずれた場合、次の同期候補から検証をやり直す。 */
-    const uint8_t *next = memchr(rx->data + 1, 0xfe, CM4_UART_COMMAND_SIZE - 1U);
-    rx->used = next == NULL ? 0U : (uint8_t)(rx->data + CM4_UART_COMMAND_SIZE - next);
+    const uint8_t *next = memchr(rx->data + 1, 0xfe, SBC_SPI_COMMAND_SIZE - 1U);
+    rx->used = next == NULL ? 0U : (uint8_t)(rx->data + SBC_SPI_COMMAND_SIZE - next);
     if (rx->used != 0U) { memmove(rx->data, next, rx->used); }
     return false;
 }
@@ -46,10 +44,10 @@ static uint8_t frame_crc(const uint8_t *data, unsigned int length)
     return crc;
 }
 
-void cm4_uart_encode_feedback(uint8_t out[CM4_UART_FEEDBACK_SIZE], const cm4_uart_feedback_t *feedback,
+void sbc_spi_encode_feedback(uint8_t out[SBC_SPI_FEEDBACK_SIZE], const sbc_spi_feedback_t *feedback,
                               uint8_t check_counter, uint8_t tx_sequence)
 {
-    memset(out, 0, CM4_UART_FEEDBACK_SIZE);
+    memset(out, 0, SBC_SPI_FEEDBACK_SIZE);
     out[0] = 0xabU;
     out[1] = 0xebU; /* 4WS Mainの機種識別 */
     out[3] = check_counter;
@@ -82,12 +80,12 @@ void cm4_uart_encode_feedback(uint8_t out[CM4_UART_FEEDBACK_SIZE], const cm4_uar
     /* 位置・オドメトリの未実装値を有効な0として配信しない。 */
     for (unsigned i=0; i<4; ++i) { write_float(out + 36 + 4*i, feedback->mouse[i]); }
     for (unsigned int at = 88; at <= 96; at += 4U) { write_float(out + at, NAN); }
-    for (unsigned int at = 112; at < CM4_UART_FEEDBACK_SIZE; at += 4U) { write_float(out + at, NAN); }
-    out[2] = frame_crc(out, CM4_UART_FEEDBACK_SIZE);
+    for (unsigned int at = 112; at < SBC_SPI_FEEDBACK_SIZE; at += 4U) { write_float(out + at, NAN); }
+    out[2] = frame_crc(out, SBC_SPI_FEEDBACK_SIZE);
 }
 
 /* 128 byte帰還の直後に置く独立フレーム。通常AI走行は未対応のためbit 7を立てない。 */
-void cm4_uart_encode_status(uint8_t out[CM4_UART_STATUS_SIZE], uint8_t cycle, uint8_t state, uint8_t echo)
+void sbc_spi_encode_status(uint8_t out[SBC_SPI_STATUS_SIZE], uint8_t cycle, uint8_t state, uint8_t echo)
 {
     out[0] = 0xabU;
     out[1] = 0xecU;
@@ -96,36 +94,36 @@ void cm4_uart_encode_status(uint8_t out[CM4_UART_STATUS_SIZE], uint8_t cycle, ui
     out[5] = cycle;
     out[6] = state;
     out[7] = echo;
-    out[2] = frame_crc(out, CM4_UART_STATUS_SIZE);
+    out[2] = frame_crc(out, SBC_SPI_STATUS_SIZE);
 }
 
 /* 直前の帰還と照合できる独立した診断フレーム。 */
-void cm4_uart_finish_motion(uint8_t *out, uint8_t cycle, uint8_t echo)
+void sbc_spi_finish_motion(uint8_t *out, uint8_t cycle, uint8_t echo)
 {
     out[0] = 0xab;
     out[1] = 0xef;
     out[3] = 1;
     out[4] = cycle;
     out[5] = echo;
-    out[2] = frame_crc(out, CM4_UART_MOTION_SIZE);
+    out[2] = frame_crc(out, SBC_SPI_MOTION_SIZE);
 }
 
-void cm4_uart_finish_range(uint8_t *out, uint8_t cycle, uint8_t echo)
+void sbc_spi_finish_range(uint8_t *out, uint8_t cycle, uint8_t echo)
 {
     out[0] = 0xab;
     out[1] = 0xee;
     out[3] = 1;
     out[4] = cycle;
     out[5] = echo;
-    out[2] = frame_crc(out, CM4_UART_RANGE_SIZE);
+    out[2] = frame_crc(out, SBC_SPI_RANGE_SIZE);
 }
 
-void cm4_uart_finish_diag(uint8_t out[CM4_UART_DIAG_SIZE], uint8_t cycle, uint8_t echo)
+void sbc_spi_finish_diag(uint8_t out[SBC_SPI_DIAG_SIZE], uint8_t cycle, uint8_t echo)
 {
     out[0] = 0xab;
     out[1] = 0xed;
     out[3] = 1;
     out[4] = cycle;
     out[5] = echo;
-    out[2] = frame_crc(out, CM4_UART_DIAG_SIZE);
+    out[2] = frame_crc(out, SBC_SPI_DIAG_SIZE);
 }

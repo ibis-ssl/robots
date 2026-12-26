@@ -10,8 +10,8 @@
 |---|---|---|
 | 機体 | RoboCup SSL用の4輪ステアリング機体 | 駆動・操舵用アクチュエーター、ドライバー、フィードバックセンサーの構成 |
 | メイン制御ボード | 機体内の高速フィードバック制御と単純なモード切替を担当。TIM6で500 Hz | 制御演算・制御分担 |
-| 上位側HW | 暫定UART接続のSBC | 機種・SBC側ポートは未確定 |
-| 上位通信 | [J15のSPI2](cm4_uart.md) | J15で指令・帰還と全基板のアプリ更新、J13でMain・ステア・電源の保守 |
+| 上位側HW | Radxa Cubie A7Z | SPI2マスター |
+| 上位通信 | [J15のSPI2](sbc_spi.md) | 指令、帰還、全基板のアプリ更新 |
 | 操作入力 | ボタン操作によるアクチュエーター出力デバッグを行う。U_BTNは旧HW同等。DIPと追加SWの配線は下記の対応表を参照 | DIPと追加SWによるモード選択方法・操作仕様 |
 
 以降のピン・周辺機能表は設定済みの内容であり、接続HWの型番や用途の確定を意味しません。IMUはICM-20602、OLEDはSH1106として実装しています。機体軸対応やキャリブレーション、モータードライバー、その他のセンサーやサブ基板の詳細は追加定義が必要です。
@@ -51,7 +51,7 @@ STM32G474RET6（LQFP64）を使用します。16 MHz HSIをPLLへ入力し、`M=
 | PB7 / PA15 | I2C1 SDA / SCL | I2C1、AF4・open-drain。PA15 SCLはLCD用J18-3（ユーザー提示の回路図・基板対応） |
 | PB11 | LED_1 | GPIO出力、初期Low |
 | PB13 / PB14 / PB15 | SPI2 SCK / MISO / MOSI | SPI2スレーブ |
-| PC0 / PC1 | LPUART1 RX / TX | J13の保守UART |
+| PC0 / PC1 | 未使用 | Main J13は接続しない |
 | PC4 | ラベルなし | GPIO出力、初期Low |
 | PC5 | IMU_FSYNC | GPIO入力、内部pullなし |
 | PC6 | CM4_CS | プルアップ入力、立ち上がりで転送終了 |
@@ -121,7 +121,6 @@ U_BTNの複数押下は識別しません。判定した方向に対応するビ
 | FDCAN1 | Normal、Classic、自動再送禁止、1 Mbit/s |
 | FDCAN2 | Normal、Classic、自動再送禁止、1 Mbit/s |
 | I2C1 | 7 bit address、400 kHz設定、timing `0x60400D28`。`.ioc`・生成コード・Boardの値は一致。PB7/PA15の内部プルアップはBoardが実行時に適用 |
-| LPUART1 | J13、1,000,000 baud、8-N-1、フロー制御なし、RX DMA1 Channel3／TX DMA1 Channel4 |
 | UART4 | デバッグ、2,000,000 baud、8-N-1、TX DMA1 Channel2、RX 1 byte割り込み |
 | SPI1 | マスター、full duplex、8 bit、Mode 0、MSB first、software NSS。生成初期値10.625 Mbit/s、IMU開始時にBoardが5.3125 Mbit/sへ設定 |
 | SPI2 | スレーブ、full duplex、8 bit、Mode 0、MSB first、software NSS |
@@ -153,4 +152,4 @@ PA0～PA3はアナログ設定ですが、regular conversionはADC1_IN3（PA2、
 
 SPI1はIMU用のマスターです。SPI_IMU_CSは初期Lowで、Board開始時にHighへ戻し、転送時だけLowにします。
 
-J15は専用のSPI2スレーブです。1番はGND、2番はPC6（CS）、3番はPB13（SCK）、4番はPB14（MISO）、5番はPB15（MOSI）です。PC6はプルアップ入力です。ソフトウェアNSSを使用し、CSがHighの間もMISOが駆動されるため、他のスレーブと共有しないでください。CSを出力する旧FWへ戻す前にハーネスを外してください。[上位通信](cm4_uart.md)ではJ15で指令・帰還を扱い、J13で保守要求を受け付けます。
+J15は専用のSPI2スレーブです。1番はGND、2番はPC6（CS）、3番はPB13（SCK）、4番はPB14（MISO）、5番はPB15（MOSI）です。PC6はプルアップ入力です。ソフトウェアNSSを使用し、CSがHighの間もMISOが駆動されるため、他のスレーブと共有しないでください。CSを出力する旧FWへ戻す前にハーネスを外してください。[上位通信](sbc_spi.md)ではJ15で指令・帰還・保守要求を扱います。

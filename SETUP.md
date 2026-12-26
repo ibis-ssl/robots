@@ -2,29 +2,28 @@
 
 同一LANの機体には[共通仕様の機体番号](specs/common/system_overview.md#機体番号とネットワーク)を重複なく割り当てます。SBC交換で番号を引き継ぐ場合は旧機を先に切り離します。
 
-| 構成名 | SBC | NIC・UARTの既定値 | 起動方式 |
+| 構成名 | SBC | NIC・Main接続の既定値 | 起動方式 |
 |---|---|---|---|
 | `orion-cm4` | Raspberry Pi Compute Module 4 | `wlan0`・`/dev/serial0` | 制御APIから両ブリッジとカメラを起動 |
-| `atlas-zero` | Radxa ZERO | `orionwifi`・`/dev/ttyAML1` | systemdから両ブリッジを直接起動 |
-| `atlas-cubie-a7z` | CubieA7Z | 未設定 | 実機未確認のため登録・配備不可 |
+| `atlas-cubie-a7z` | Radxa Cubie A7Z | `wlan0`・`/dev/spidev2.0` | `atlas-spi.service` から指令と帰還を起動 |
 
 ## 初期導入
 
-Linuxの一般ユーザーで作業します。OS、固定IPv4、UARTの有効化、ログインユーザーのUARTアクセス権、Python 3、iproute2、sudoとSSHを準備します。ZEROはJ13接続のUART_AO_Bを使用します。UARTコンソールやほかの読み取りプロセスと共有しないでください。fleetの設置先は `/home/<ユーザー>/Orion_CM4` です。
+Linuxの一般ユーザーで、固定IPv4、Python 3、iproute2、sudoとSSHを準備します。OrionはUARTとそのアクセス権を設定します。Atlasは[給電基板とMainの配線、SPI2の有効化](doc/bridge.md#cubie-a7zのspi2疎通試験)を済ませ、spidevグループで `/dev/spidev2.0` を読み書きできることを確認します。両機種ともリポジトリを `~/robots` に配置してください。
 
 機体を停止してから、**その機体に該当する行だけ**を実行します。以下はOrion 1番機とAtlas 0番機の例です。初期導入にはAPT接続が必要です。
 
 ```bash
-cd ~/Orion_CM4
+cd ~/robots
 bash cm4/setup.sh orion-cm4 1
 # または
-bash cm4/setup.sh atlas-zero 0
+bash cm4/setup.sh atlas-cubie-a7z 0
 ```
 
-初回に `/etc/ibis-robot/device.json` を登録し、機体番号、SBCのモデル、UART、NICのIPv4を照合します。通常更新ではこのファイルを変更しません。既存の設定は引数で上書きできません。配線差がある場合は管理者が以下の形式でファイルを事前に配置し、`check` を実行してください。`serial` と `interface` は省略できます。
+初回に `/etc/ibis-robot/device.json` を登録し、機体番号、SBCのモデル、通信デバイス、NICのIPv4を照合します。通常更新ではこのファイルを変更しません。既存の設定は引数で上書きできません。配線差がある場合は管理者が以下の形式でファイルを事前に配置し、`check` を実行してください。`interface` は省略できます。`serial` はOrionのみ指定できます。
 
 ```json
-{"profile":"atlas-zero","machine_no":0,"serial":"/dev/ttyAML1","interface":"orionwifi"}
+{"profile":"atlas-cubie-a7z","machine_no":0,"interface":"wlan0"}
 ```
 
 ```bash
@@ -35,22 +34,20 @@ python3 cm4/deploy/device.py check
 
 ### Atlas 0番機のWi-Fi
 
-Radxa ZEROのオンボード無線 `orionwifi` では、機体用の5 GHzアクセスポイントを指定した `Atlas0-SSL-5G`（優先度60、省電力無効）が優先されます。別のアクセスポイントで同じSSIDを使う場合は、BSSIDを固定しない `SSL_ibis-Orion0`（優先度50）も自動接続の候補になります。どちらも機体IPは `192.168.20.100/24` です。
-
-`nmcli -f NAME,DEVICE,AUTOCONNECT,AUTOCONNECT-PRIORITY connection show` と `iw dev orionwifi link` で設定と接続先を確認します。固定を解除する場合は、機体停止中に管理者が `nmcli connection modify Atlas0-SSL-5G connection.autoconnect no` を実行し、`nmcli connection up SSL_ibis-Orion0 ifname orionwifi` で切り替えます。接続の切り替え中はWi-Fiが途切れます。
+0番機では `wlan0` の固定IPv4を `192.168.20.100/24` に設定します。`ip -4 addr show dev wlan0` で確認してください。
 
 ## 起動と確認
 
 - Orionでは `control_server.service` がHTTP APIを提供します。通常はAPI待機に戻り、ホストから起動します。初期導入時に限り `SKIP_APT_UPGRADE=1`、`SKIP_KERNEL_HEADERS=1`、既存のカメラ実行ファイルがある場合の `SKIP_CAMERA_BUILD=1` を指定できます。
-- ZEROでは `orion-bridge.target` が `orion-command.service` と `orion-feedback.service` を起動します。HTTP APIとカメラは起動しません。ホストGUI用Python依存、カーネルヘッダ、PyInstallerの導入は不要です。Orion用MCU更新ツールを適用しないでください。
+- Atlasでは `atlas-spi.service` から指令と帰還を起動します。機体番号、機種、IP、SPIデバイスが一致しない場合は起動されません。
 - [ひな型](cm4/deploy/systemd/)に設置先とユーザーを反映します。機種別の動作は[ブリッジ](doc/bridge.md)、一括更新は[フリート管理](doc/fleet.md)を参照してください。
 
 ```bash
 # Orion
 systemctl status control_server.service
-# Atlas ZERO
-systemctl status orion-bridge.target orion-command.service orion-feedback.service
-journalctl -u orion-feedback.service -u orion-command.service -n 30
+# Atlas A7Z
+systemctl status atlas-spi.service
+journalctl -u atlas-spi.service -b
 ```
 
 ## HSV 設定（Orion）
@@ -73,7 +70,7 @@ journalctl -u orion-feedback.service -u orion-command.service -n 30
 ```
 
 `cm4/update.sh`（`cm4-fleet deploy` 経由）は `--no-tests` で呼びます。デプロイ中の
-実機で UDP を bind するテストプロセスを立てないためです。Orionの初期導入ではテストも実行します。ZEROでは実機用ブリッジだけをビルドします。
+実機で UDP を bind するテストプロセスを立てないためです。Orionの初期導入ではテストも実行します。A7Zでは実機用ブリッジだけをビルドします。
 
 テスト一式は実機 UART も STM32 も使わないので、ホスト PC でそのまま走ります。
 
@@ -91,8 +88,8 @@ journalctl -u orion-feedback.service -u orion-command.service -n 30
 
 - AI指令は自機IPのUDP `12345`へ65バイト（CHECK_COUNTER 1バイト + 指令64バイト）で送る。
 - `--debug` バイナリ表示になる。マイコン側には送信されない。
-- `-s` オプションでボーレートを変更できる。**デフォルト 1 Mbps**。
-- `--serial-port` で UART デバイスを変更できる（既定 `/dev/serial0`）。
+- Orionでは `-s` でボーレートを変更できます。既定値は1 Mbpsです。
+- Orionでは `--serial-port` でUARTを指定できます。Atlasは `atlas-spi.service` から起動し、SPI2を使います。
 - `--ai-cmd-port` / `--local-cam-port` で待ち受けポートを変更できる
   （既定 `12345` / `8890`。ホスト PC でのテスト用）。
 - `--robot-id` でロボット ID を明示指定できる。既定は `wlan0` の IPv4 最終オクテット

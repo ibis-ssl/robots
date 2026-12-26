@@ -145,7 +145,7 @@ void app_power_features_process(uint32_t now, bool update_locked, uint8_t select
                      !power_board_battery_fresh(now) || !power_board_supply_on() || pressed == USER_SWITCH_INVALID;
     upper_input_t input = app_upper_input_read(now);
     bool pad = selected <= 2U && !interlock && !mode_changed && pressed == USER_SWITCH_NONE &&
-               app_motor_j13_state() == J13_ACTIVE && input.source == UPPER_CM4 &&
+               app_motor_j15_state() == J15_ACTIVE && input.source == UPPER_CM4 &&
                input.pad_polar && !input.stop && input.cm4.age_ms < 100U;
     bool charge = pad && input.pad_charge;
     bool kick_edge = charge && input.kick && !pad_kick_held;

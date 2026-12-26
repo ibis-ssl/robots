@@ -28,25 +28,6 @@ class AtlasTest(unittest.TestCase):
             u.show_can_status(link)
             self.assertEqual([c.args for c in link.ask.call_args_list], [(1,), (2,), (3,)])
 
-    def test_frame(self):
-        b = u.frame(2, u.DATA, 65535, 896, bytes(range(48)))
-        self.assertEqual(len(b), 72)
-        self.assertEqual(b[:10], b"\xfeFWUP\x02\x02\xff\xff\x30")
-        self.assertEqual(b[62:67], b"ATJ13")
-        self.assertEqual(struct.unpack_from("<I", b, 67)[0], u.ab.crc32c(b[:67]))
-        self.assertEqual(b[-1], sum(b[:-1]) & 255)
-        with self.assertRaises(ValueError):
-            u.frame(0, 0, 1, 0, bytes(49))
-
-    def test_corrupt_and_stale(self):
-        port = Mock(in_waiting=10)
-        link = u.Link(port)
-        link.seq = 5
-        head = struct.pack("<4sBBH4B5I", b"ATU1", 0, 0, 6, 0, 4, 1, 1, 1234, 0, 0, 888, 3)
-        good = head + struct.pack("<I", u.ab.crc32c(head))
-        port.read.side_effect = [b"xyz"+head+bytes(4), good[:6]+bytes(2)+good[8:], good[:4], good[4:]]
-        self.assertEqual(link.ask(0).crc, 888)
-
     def test_wrong_board(self):
         for target in (1, 2, 3):
             with self.assertRaises(ValueError):

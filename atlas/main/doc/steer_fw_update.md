@@ -2,11 +2,11 @@
 
 ## 接続と責務
 
-運用時の相手はCM4。PCデバッグ時はMainのST-Link RTTを使用する。`App/app_host_rtt` がデバッグコマンドを解釈し、更新要求は型付きの `App/app_steer_update` APIへ渡す。[RadxaのJ13更新](atlas_update.md)も同じAPIを使う。
+運用時の相手はCM4。PCデバッグ時はMainのST-Link RTTを使用する。`App/app_host_rtt` がデバッグコマンドを解釈し、更新要求は型付きの `App/app_steer_update` APIへ渡す。[RadxaのJ15更新](atlas_update.md)も同じAPIを使う。
 
 Mainは対象のFlash基板IDを保守CANで照合し、1回に1基板だけを更新する。ID 0はCAN1、ID 1はCAN2。保守offset 0/16を照会してから、ステア側V3ブートの `0x600/0x601/0x602 + offset` を使用する。Orionのゲートウェイを参考に、上位通信とCAN更新を分離し、停止・応答・書込み結果をMainで管理する。 [Atlas CAN接続仕様](design/atlas_can.md)
 
-Mainでは[更新用の96 KiB](../Application/App/app_update_buffer.h)を共用する。ステア更新では最大96 KiBの全イメージ、[電源更新](power_bringup.md#電源fw照会更新)では先頭896バイトの1ブロックが使われる。受信開始からCAN書込みの終了まで、もう一方の更新開始は拒否される。失敗後も更新ロックが残る場合は、対象の復旧を優先する。RTTとJ13で共通の制約となる。
+Mainでは[更新用の96 KiB](../Application/App/app_update_buffer.h)を共用する。ステア更新では最大96 KiBの全イメージ、[電源更新](power_bringup.md#電源fw照会更新)では先頭896バイトの1ブロックが使われる。受信開始からCAN書込みの終了まで、もう一方の更新開始は拒否される。失敗後も更新ロックが残る場合は、対象の復旧を優先する。RTTとJ15で共通の制約となる。
 
 ## ステア温度
 

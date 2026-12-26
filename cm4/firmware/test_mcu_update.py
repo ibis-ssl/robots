@@ -27,25 +27,9 @@ def steer_image():
 
 
 class InventoryTest(unittest.TestCase):
-    @patch.object(u.time, "sleep")
-    @patch.object(u.serial, "Serial")
-    @patch.object(at, "update_can")
-    @patch.object(u, "atlas_info")
-    def test_cli_mixed_bootloaders(self, info, send, serial, sleep):
-        image = steer_image()
-        new = u.identify("atlas", "steer0", image)
-        v2 = u.Version(10, 20, v2=True)
-        info.side_effect = [inventory(steer1=v2), inventory(steer0=new, steer1=v2),
-                            inventory(steer0=new, steer1=new)]
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "steer.bin"
-            path.write_bytes(image)
-            args = ["mcu_update.py", "atlas", "apply", "--port", "mock",
-                    "--steer0", str(path), "--steer1", str(path)]
-            with patch.object(sys, "argv", args):
-                u.main()
-        self.assertEqual([(c.args[1], c.kwargs["v2"]) for c in send.call_args_list],
-                         [(at.STEER0, False), (at.STEER1, True)])
+    def test_reject_atlas_uart(self):
+        with patch.object(sys, "argv", ["mcu_update.py", "atlas", "info"]), self.assertRaises(SystemExit):
+            u.main()
 
     @patch.object(u.can, "update_image")
     @patch.object(vr, "read_response")

@@ -6,12 +6,12 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from cm4.deploy import install
-from cm4.deploy.device import API, DIRECT, TARGET, resolve
+from cm4.deploy.device import API, TARGET, resolve
 
 
 class InstallTest(unittest.TestCase):
     def test_restore(self):
-        for profile in ("atlas-zero", "orion-cm4"):
+        for profile in ("atlas-cubie-a7z", "orion-cm4"):
             with self.subTest(profile=profile), tempfile.TemporaryDirectory() as d:
                 root = Path(d)
                 units = root / "units"
@@ -20,8 +20,8 @@ class InstallTest(unittest.TestCase):
                 for directory in (units, stage, binaries):
                     directory.mkdir(parents=True)
                 config = resolve(dict(machine_no=0, profile=profile))
-                entry = TARGET if profile == "atlas-zero" else API
-                names = [TARGET, *DIRECT] if entry == TARGET else [API]
+                entry = TARGET if profile == "atlas-cubie-a7z" else API
+                names = [TARGET] if entry == TARGET else [API]
                 camera = root / "cm4/camera/dist/cam_server_v3"
                 camera.parent.mkdir(parents=True)
                 camera.touch()

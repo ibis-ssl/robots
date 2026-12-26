@@ -1,14 +1,10 @@
-"""Atlas専用。J13を占有し、MainのA/B更新とCAN基板の更新結果を照合する。"""
-import argparse
-from pathlib import Path
+"""AtlasのSPI更新で使うイメージ検証、版照会、CAN転送を担当する。"""
 import secrets
 import struct
-import subprocess
 import time
 from typing import NamedTuple
 import zlib
 
-import serial
 
 if __package__:
     from . import main_ab_updater as ab
@@ -34,48 +30,10 @@ class Reply(NamedTuple):
     build: int
 
 
-def frame(target, op, seq, offset=0, data=b""):
-    if len(data) > 48:
-        raise ValueError("payload")
-    packet = struct.pack("<5sBBHBI48s5s", b"\xfeFWUP", target, op, seq, len(data), offset, data, b"ATJ13")
-    packet += struct.pack("<I", ab.crc32c(packet))
-    return packet + bytes([sum(packet) & 255])
-
-
 class Link:
     def __init__(self, port):
         self.port = port
         self.seq = secrets.randbelow(65536)
-
-    def ask(self, target, op=INFO, offset=0, data=b""):
-        self.seq = (self.seq + 1) & 65535
-        raw = frame(target, op, self.seq, offset, data)
-        prefix = b"ATU1" + raw[5:9]
-        # 同じ位置への再送は受信済みデータと照合される。確定要求は再送しない。
-        for _ in range(5 if op in (INFO, DATA, VERSION_READ) else 1):
-            self.port.write(raw)
-            self.port.flush()
-            end = time.monotonic() + .4
-            buf = bytearray()
-            while time.monotonic() < end:
-                buf.extend(self.port.read(self.port.in_waiting or 1))
-                pos = buf.find(prefix)
-                if pos < 0:
-                    del buf[:-7]
-                    continue
-                if len(buf) < pos+36:
-                    continue
-                b = buf[pos:pos+36]
-                del buf[:pos+36]
-                if ab.crc32c(b[:32]) != int.from_bytes(b[32:], "little"):
-                    continue
-                r = Reply(*struct.unpack_from("<4B5I", b, 8))
-                if r.rejected:
-                    raise RuntimeError(f"拒否 target={target} op={op} {r}")
-                return r
-        if op in (ENTER, CONFIRM, RESTART):
-            return  # 正常時は応答前にリセットされる。起動先を別途照合する。
-        raise TimeoutError(f"応答なし target={target} op={op} offset={offset}")
 
     def ready(self, slot, state, image):
         time.sleep(1)
@@ -97,47 +55,6 @@ def validate_main(image, slot):
     ab.validate_image(image, slot)
     if image[0x400:0x408] != b"ATLASJ13":
         raise ValueError("Atlas Main以外のイメージ")
-
-
-def update_main(link, images):
-    for slot, image in enumerate(images):
-        validate_main(image, slot)
-    before = link.ask(MAIN)
-    if before.state == 3 and before.step in (0, 1):
-        image = images[before.step]
-        r = link.ready(before.step, 3, image)
-        link.ask(MAIN, CONFIRM, r.crc)
-        link.ready(before.step, 4, image)
-        return
-    if before.state != 4 or before.step not in (0, 1):
-        raise RuntimeError(f"確定済みスロットから開始してください {before}")
-    slot = before.step ^ 1
-    image = images[slot]
-    link.ask(MAIN, ENTER, before.crc)
-    time.sleep(.5)
-    boot = ab.MainBootloader.from_serial(link.port)
-    boot.serial.reset_input_buffer()
-    status, target, _, valid, generation = boot.request(ab.MSG_INFO, timeout=3)
-    if status or target != slot or not valid & (1 << before.step):
-        raise RuntimeError("更新先が一致しません")
-    crc = ab.crc32c(image)
-    print(f"Main slot={slot} generation={generation} crc={crc:08X}", flush=True)
-    result = boot.request(ab.MSG_BEGIN, struct.pack("<B3xII", slot, len(image), crc), timeout=12)
-    if result[0]:
-        raise RuntimeError(result)
-    for at in range(0, len(image), ab.CHUNK_SIZE):
-        part = image[at:at+ab.CHUNK_SIZE]
-        result = boot.request(ab.MSG_CHUNK, struct.pack("<IIH", at, ab.crc32c(part), len(part))+part)
-        if result[0] not in (0, 3) or result[4] != at+len(part):
-            raise RuntimeError(result)
-    result = boot.request(ab.MSG_FINALIZE, timeout=5)
-    if result[0] or result[4] != len(image):
-        raise RuntimeError(result)
-    if boot.request(ab.MSG_REBOOT)[0]:
-        raise RuntimeError("再起動失敗")
-    r = link.ready(slot, 3, image)
-    link.ask(MAIN, CONFIRM, r.crc)
-    link.ready(slot, 4, image)
 
 
 def describe(target, image):
@@ -210,14 +127,6 @@ def update_can(link, target, image, *, v2=False):
     print("verified", r)
 
 
-def check_services(port):
-    if port == "/dev/ttyAML1":
-        for unit in ("orion-command", "orion-feedback"):
-            check = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True)
-            if check.stdout.strip() not in ("inactive", "failed"):
-                raise RuntimeError(f"{unit} の停止を確認してください")
-
-
 def show_can_status(link):
     # ステアの転送中・中断後はMainが他基板の照会を禁止するため状態だけを読む。
     statuses = {}
@@ -231,44 +140,3 @@ def show_can_status(link):
         time.sleep(.3)
         version = link.ask(POWER)
         print("power version", version if version.build else "未取得")
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", default="/dev/ttyAML1")
-    sub = parser.add_subparsers(dest="action", required=True)
-    sub.add_parser("info")
-    sub.add_parser("restart", help="停止中のMainを再起動する。操舵は再校正が必要")
-    main_cmd = sub.add_parser("main")
-    main_cmd.add_argument("slots", type=Path, nargs=2)
-    for name in ("steer0", "steer1", "power"):
-        command = sub.add_parser(name)
-        command.add_argument("image", type=Path)
-        if name != "power":
-            command.add_argument("--v2", action="store_true", help="互換ブート導入済みステアの復旧専用")
-    args = parser.parse_args()
-    check_services(args.port)
-    with serial.Serial(args.port, ab.UART_BAUD, timeout=.015, write_timeout=2, exclusive=True) as port:
-        link = Link(port)
-        time.sleep(.4)
-        port.reset_input_buffer()
-        print("current", link.ask(MAIN), flush=True)
-        if args.action == "info":
-            show_can_status(link)
-        elif args.action == "restart":
-            before = link.ask(MAIN)
-            link.ask(MAIN, RESTART, before.crc)
-            time.sleep(2)
-            after = link.ask(MAIN)
-            print("after restart", after)
-            if after.error != 1:
-                raise RuntimeError("周辺起動を確認できません")
-        elif args.action == "main":
-            update_main(link, [p.read_bytes() for p in args.slots])
-        else:
-            update_can(link, {"steer0":STEER0, "steer1":STEER1, "power":POWER}[args.action],
-                       args.image.read_bytes(), v2=getattr(args, "v2", False))
-
-
-if __name__ == "__main__":
-    main()

@@ -1,4 +1,4 @@
-/* J13とJ15の保守要求を検証し、停止中だけMainのA/B起動とCAN更新APIへ渡す。 */
+/* J15の保守要求を検証し、停止中だけMainのA/B起動とCAN更新APIへ渡す。 */
 #include "App/app_atlas_update.h"
 #include "Device/buzzer.h"
 #include "App/app_steer_update.h"
@@ -7,7 +7,6 @@
 #include "App/app_motor_debug.h"
 #include "App/app_power_features.h"
 #include "App/app_upper_input.h"
-#include "Board/board_cm4_uart.h"
 #include "boot_crc32c.h"
 #include "atlas_spi.h"
 #include "Board/board_spi_probe.h"
@@ -29,9 +28,8 @@ typedef struct __attribute__((packed)) {
     uint8_t rejected, state, step, error;
     uint32_t size, staged, written, crc, build, checksum;
 } reply_t;
-_Static_assert(sizeof(reply_t) == 36, "J13 reply");
+_Static_assert(sizeof(reply_t) == 36, "SPI reply");
 static reply_t reply;
-static bool pending;
 
 static uint32_t word(const uint8_t *p)
 {
@@ -131,7 +129,7 @@ static bool version(uint8_t target, uint8_t op, uint32_t slot, uint32_t now)
     return true;
 }
 
-static bool dispatch(const uint8_t *p, uint32_t now, bool spi)
+static bool dispatch(const uint8_t *p, uint32_t now)
 {
     uint8_t target = p[5], op = p[6], n = p[9];
     uint32_t at = word(p + 10);
@@ -148,7 +146,7 @@ static bool dispatch(const uint8_t *p, uint32_t now, bool spi)
     if (target == MAIN) {
         const boot_image_metadata_t *m = (const void *)(ATLAS_SLOT ? BOOT_METADATA_SLOT_B_BASE : BOOT_METADATA_SLOT_A_BASE);
         if (app_steer_update_locked() || app_power_update_locked() || at != m->image_crc32c) return false;
-        if (op == ENTER && m->state == BOOT_IMAGE_STATE_CONFIRMED) request_reset(spi ? BOOT_REQUEST_SPI : BOOT_REQUEST_UPDATE);
+        if (op == ENTER && m->state == BOOT_IMAGE_STATE_CONFIRMED) request_reset(BOOT_REQUEST_SPI);
         if (op == RESTART) request_reset(0U);
         if (op == CONFIRM && app_board_reset_status() == BOARD_RESET_READY &&
             m->state == BOOT_IMAGE_STATE_PENDING) request_reset(BOOT_REQUEST_CONFIRM);
@@ -174,10 +172,10 @@ static bool dispatch(const uint8_t *p, uint32_t now, bool spi)
     }
 }
 
-static bool process(const uint8_t *p, uint32_t now, bool spi)
+static bool process(const uint8_t *p, uint32_t now)
 {
     reply = (reply_t){.magic="ATU1", .target=p[5], .op=p[6], .sequence=p[7] | (p[8]<<8)};
-    reply.rejected = !dispatch(p,now,spi);
+    reply.rejected = !dispatch(p,now);
     if (p[6] == VERSION_QUERY || p[6] == VERSION_READ) {
         /* version() が応答欄を設定済み。 */
     } else if (p[5] == MAIN) {
@@ -200,22 +198,14 @@ static bool process(const uint8_t *p, uint32_t now, bool spi)
         }
     }
     reply.checksum=boot_crc32c(&reply,32);
-    pending=!spi;
     return !reply.rejected;
-}
-
-bool app_atlas_request(const uint8_t *p, uint32_t now)
-{
-    if (pending || memcmp(p+1,"FWUP",4) || memcmp(p+62,"ATJ13",5) ||
-        boot_crc32c(p,67) != word(p+67)) return false;
-    return process(p,now,false);
 }
 
 bool app_atlas_spi(uint32_t now)
 {
     static atlas_spi_t q, response;
     static uint32_t previous;
-    if (pending || !board_spi_fw_read(&q) || !atlas_valid(&q) ||
+    if (!board_spi_fw_read(&q) || !atlas_valid(&q) ||
         q.length > 48 || q.target > POWER || q.op > BEGIN_V2) return false;
     if (response.length && previous == q.crc && response.seq == q.seq) {
         board_spi_fw_reply(&response);
@@ -228,17 +218,14 @@ bool app_atlas_spi(uint32_t now)
     p[9] = q.length;
     memcpy(p+10,&q.arg,4);
     memcpy(p+14,q.data,q.length);
-    bool accepted = process(p,now,true);
+    bool accepted = process(p,now);
     atlas_response(&response,&q,reply.rejected,&reply,sizeof(reply));
     previous = q.crc;
     board_spi_fw_reply(&response);
     return accepted;
 }
 
-bool app_atlas_reply(void)
+void app_atlas_poll(void)
 {
     if (selected == MAIN && slot_state == 2) check_slot(selected_slot);
-    if (!pending) return false;
-    if (board_cm4_uart_write((const uint8_t *)&reply,sizeof(reply))) pending=false;
-    return true;
 }

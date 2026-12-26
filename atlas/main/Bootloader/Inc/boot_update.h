@@ -1,4 +1,4 @@
-/* UARTとSPIで非実行スロットの消去、書込み、照合を共有する。 */
+/* SPI更新で非実行スロットの消去、書込み、照合を処理する。 */
 #pragma once
 #include "boot_config.h"
 enum { MSG_INFO = 1, MSG_BEGIN, MSG_CHUNK, MSG_FINALIZE, MSG_REBOOT };

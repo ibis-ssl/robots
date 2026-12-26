@@ -127,7 +127,12 @@ class Bridge(object):
             args += extra_args
         self.log_path = "/tmp/test_ai_cmd_v2_%d.log" % port_base
         self.log = open(self.log_path, "w+")
-        self.proc = subprocess.Popen(["stdbuf", "-oL"] + args, stdout=self.log, stderr=subprocess.STDOUT, text=True)
+        options = {}
+        if "atlas" in args:
+            a, b = socket.socketpair(type=socket.SOCK_SEQPACKET)
+            self.spi = a, b
+            options.update(pass_fds=(b.fileno(),), env=dict(os.environ, ATLAS_SPI_FD=str(b.fileno())))
+        self.proc = subprocess.Popen(["stdbuf", "-oL"] + args, stdout=self.log, stderr=subprocess.STDOUT, text=True, **options)
         self.tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         # --debug なしでは pty へ本当に書く。読み手が居ないと pty のバッファが
         # 埋まって write_some がブロックし、制御ループごと止まる。
@@ -208,11 +213,21 @@ class Bridge(object):
             self.proc.wait(timeout=5)
         self.tx.close()
         self.log.close()
+        for channel in getattr(self, "spi", ()):
+            channel.close()
         os.close(self.master)
         os.close(self.slave)
 
 
 class ForwardAiCmdV2Test(unittest.TestCase):
+    def test_atlas_never_falls_back_to_uart(self):
+        env = os.environ.copy()
+        env.pop("ATLAS_SPI_FD", None)
+        p = subprocess.run([BIN, "--machine", "atlas", "--serial-port", "/dev/null",
+                            "--robot-id", "0"], capture_output=True, env=env, timeout=5)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn(b"Atlas requires the SPI bridge", p.stderr)
+
     def setUp(self):
         if not os.path.exists(BIN):
             self.skipTest("%s がありません。cm4/build.sh を先に実行してください" % BIN)
@@ -321,7 +336,7 @@ class ForwardAiCmdV2Test(unittest.TestCase):
         self.check_unwind(b"A2", 2458, 2, -785)
 
     def check_unwind(self, mode, offset, policy, target):
-        # 実機と別ポートの疑似UARTで、速度ゼロを保ったときだけ巻き戻す。
+        # 実機と別ポートで、速度ゼロを保ったときだけ巻き戻す。
         bridge = self.start(12780, extra_args=["--machine", "atlas"])
         cmd = bytearray(build_command(1, 5, flags=0x20))
         cmd[8:12] = bytes([127, 255, 0, 0])

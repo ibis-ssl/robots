@@ -2,7 +2,7 @@
 Description=Orion control API
 After=network-online.target
 Wants=network-online.target
-Conflicts=orion-bridge.target orion-command.service orion-feedback.service
+Conflicts=atlas-spi.service
 
 [Service]
 User=$user

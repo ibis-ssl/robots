@@ -11,7 +11,7 @@ MACHINE_SPECIFIC_TARGETS = {"hsv"}
 # target ごとの配布先(ホームディレクトリからの相対パス)。--remote-path で上書き可能。
 TARGET_REMOTE_PATHS = {
     "env": ".orion_deploy/env",
-    "hsv": "Orion_CM4/cm4/runtime/cam_server_v3_hsv.json",
+    "hsv": "robots/cm4/runtime/cam_server_v3_hsv.json",
 }
 
 

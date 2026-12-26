@@ -2,11 +2,11 @@
 
 ## 用途と責務
 
-[移動計測](cm4_uart.md)ではMainが方位・マウス変位・車輪積算値を送り、Radxaが機体速度と位置を求める。
+[移動計測](sbc_spi.md)ではMainが方位・マウス変位・車輪積算値を送り、Radxaが機体速度と位置を求める。
 
 RoboCup SSL用ロボットの4輪ステアリング機体に搭載するメイン制御ボードです。2026-09-13に提示された要求として、次を定義します。
 
-- [上位通信](cm4_uart.md)は全構成でJ15 SPI2を使う。J13 UARTは保守専用とする。
+- [上位通信](sbc_spi.md)は全構成でJ15 SPI2を使う。
 - 機体内部の高速なフィードバック制御を担う。制御対象、CM4やアクチュエーター側基板との制御分担は今後決定する。周期はユーザー指定の500 Hzとする。
 - 通常動作とボタン操作による出力デバッグなど、単純なモード切替を行う。
 
@@ -32,7 +32,7 @@ AtlasのMain―周辺基板間の具体的なID・payload・周期・予約は[C
 | SPIの物理条件・転送手順 | [SPI2転送](../../../specs/common/atlas_spi.md) | [J15](hardware.md)で停止指令と帰還の往復を確認済み |
 | CAN機器通信 | [Orion CAN契約](../../../specs/common/orion_can.md)・[Atlas CAN](design/atlas_can.md) | Classic CAN転送、Atlas/C610のデバッグ制御、CAN2電源API、Orion受信解析を実装。[バス割当](atlas_bringup.md#バスと車輪)の実配線・車輪位置は結合時に照合 |
 
-上位へのフィードバックとUART4ログ・SWD診断RAMは独立しています。対応するフレームと未実装項目は[上位通信](cm4_uart.md)を参照してください。文書の所有範囲は[管理境界](specs_migration.md)を参照してください。
+上位へのフィードバックとUART4ログ・SWD診断RAMは独立しています。対応するフレームと未実装項目は[上位通信](sbc_spi.md)を参照してください。文書の所有範囲は[管理境界](specs_migration.md)を参照してください。
 
 ## 旧世代ボードの参照先
 
@@ -81,9 +81,9 @@ AtlasのMain―周辺基板間の具体的なID・payload・周期・予約は[C
 
 ## 現在の起動処理
 
-`main()`はHALとクロックを初期化し、GPIO、ADC1、FDCAN1/2、I2C1、LPUART1、UART4、SPI1/2、TIM1/2/3、CORDICの初期化関数を呼び出します。その後、USER CODEから`app_init()`を呼び、`while (1)`で`app_process()`を繰り返します。
+`main()`はHALとクロックを初期化し、GPIO、ADC1、FDCAN1/2、I2C1、UART4、SPI1/2、TIM1/2/3、CORDICの初期化関数を呼び出します。その後、USER CODEから`app_init()`を呼び、`while (1)`で`app_process()`を繰り返します。
 
-AppはUART4デバッグ、ADCユーザーSW、両Classic CAN、IMU取得の状態管理、OLED検出を開始し、制御IRQ開始後に4音、初回の給電開始後に6音が鳴ります。メイン処理で起動時の周辺基板確認、CAN受信の振り分け、モーターデバッグ、IMU取得、OLED表示、UART入力・状態表示、ブザー時間管理を行います。通常制御用のTIM6 IRQ入口は500 Hz、UART状態表示はmainのp()で10 Hzです。[SPI通信断の自動再起動](cm4_uart.md#通信断と自動再起動)はMainだけが対象です。[起動時の周辺基板リセット](atlas_bringup.md#起動時の周辺基板リセット) · [基礎ドライバ](drivers.md)
+AppはUART4デバッグ、ADCユーザーSW、両Classic CAN、IMU取得の状態管理、OLED検出を開始し、制御IRQ開始後に4音、初回の給電開始後に6音が鳴ります。メイン処理で起動時の周辺基板確認、CAN受信の振り分け、モーターデバッグ、IMU取得、OLED表示、UART入力・状態表示、ブザー時間管理を行います。通常制御用のTIM6 IRQ入口は500 Hz、UART状態表示はmainのp()で10 Hzです。[SPI通信断の自動再起動](sbc_spi.md#通信断と自動再起動)はMainだけが対象です。[起動時の周辺基板リセット](atlas_bringup.md#起動時の周辺基板リセット) · [基礎ドライバ](drivers.md)
 
 `Application/Board/board_gpio.c`には、名前付きデジタル入力の生レベル取得とLED端子のレベル設定を実装しています。LEDはHigh点灯の指定に従い、Appで[通信と動作状態](drivers.md#ledの状態表示)の表示に使います。[コード階層](architecture.md)に各層の責務、依存方向、旧世代の実装から整理する方針を定義しています。
 

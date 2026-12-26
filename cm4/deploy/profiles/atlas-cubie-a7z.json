@@ -1,5 +1,5 @@
 {
   "machine": "atlas", "board": "CubieA7Z",
-  "enabled": false, "startup": null, "camera": null,
-  "interface": null, "serial": null
+  "enabled": true, "startup": "direct", "camera": false,
+  "interface": "wlan0"
 }

@@ -26,7 +26,7 @@
 #include "App/app_power_update.h"
 #include "App/app_oled_pages.h"
 #include "App/app_upper_input.h"
-#include "App/app_cm4_uart.h"
+#include "App/app_sbc_spi.h"
 #include "App/app_led.h"
 
 bool app_init(void)
@@ -43,7 +43,7 @@ bool app_init(void)
     app_power_features_start(now);
     app_oled_pages_init();
     app_upper_input_init();
-    if (!app_cm4_uart_init(now)) { return false; }
+    if (!app_sbc_spi_init(now)) { return false; }
     app_led_init(now);
     app_monitor_init();
     if (!board_control_timer_start(APP_CONTROL_FREQUENCY_HZ, app_control_step)) { return false; }
@@ -80,7 +80,7 @@ void app_process(void)
     bool remote_button = app_host_rtt_process(now, mode, &pressed);
     started = board_cycles();
     app_sub_update_process(now);
-    app_cm4_uart_receive(now);
+    app_sbc_spi_receive(now);
     uint32_t rx_cycles = board_cycles() - started;
     started = board_cycles();
     app_motor_debug_process(now, mode, pressed, remote_button);
@@ -98,8 +98,8 @@ void app_process(void)
     app_steer_update_process(now);
     bool updating = app_steer_update_locked() || app_power_update_locked();
     started = board_cycles();
-    app_cm4_uart_feedback(now, updating);
-    app_diag_time(DIAG_J13, rx_cycles + (board_cycles() - started));
+    app_sbc_spi_feedback(now, updating);
+    app_diag_time(DIAG_J15, rx_cycles + (board_cycles() - started));
     /* 保守操作やFault保持を再起動で解除しない。 */
     if (app_cm4_reset_due(now, mode, updating || remote_button ||
             app_motor_debug_status() == MOTOR_DEBUG_FAULT || app_board_reset_status() != BOARD_RESET_READY ||

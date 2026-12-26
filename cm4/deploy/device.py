@@ -8,8 +8,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 DEVICE = Path("/etc/ibis-robot/device.json")
-DIRECT = ("orion-feedback.service", "orion-command.service")
-TARGET = "orion-bridge.target"
+TARGET = "atlas-spi.service"
 API = "control_server.service"
 
 
@@ -28,8 +27,12 @@ def resolve(device):
     cfg = json.loads(path.read_text(encoding="utf-8"))
     if not cfg["enabled"]:
         raise ValueError("実機確認前の構成は使用できません")
+    if name not in ("orion-cm4", "atlas-cubie-a7z"):
+        raise ValueError("未対応の構成です")
+    if cfg["machine"] == "atlas" and "serial" in device:
+        raise ValueError("AtlasのMain接続はSPI2専用です")
     cfg.update(device)
-    if not re.fullmatch(r"/dev/[A-Za-z0-9_-]+", cfg["serial"]):
+    if cfg["machine"] == "orion" and not re.fullmatch(r"/dev/[A-Za-z0-9_-]+", cfg["serial"]):
         raise ValueError("UARTの指定が不正です")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,15}", cfg["interface"]):
         raise ValueError("NICの指定が不正です")
@@ -43,8 +46,9 @@ def checked(profile=None, number=None):
     model = Path("/proc/device-tree/model").read_text().rstrip("\0\n")
     if not (model == cfg["board"] or model.startswith(cfg["board"] + " Rev ")):
         raise ValueError("SBC不一致: " + model)
-    if not Path(cfg["serial"]).is_char_device():
-        raise ValueError("UARTがありません")
+    port = "/dev/spidev2.0" if cfg["machine"] == "atlas" else cfg["serial"]
+    if not Path(port).is_char_device():
+        raise ValueError("接続先がありません " + port)
     addresses = json.loads(subprocess.check_output(["ip", "-j", "-4", "addr", "show", "dev", cfg["interface"]]))
     ips = [info["local"] for row in addresses for info in row["addr_info"]]
     if not ips or ips[0] != "192.168.20." + str(100 + cfg["machine_no"]):
@@ -65,14 +69,7 @@ def render(cfg, user, home, root):
 
     if cfg["startup"] == "api":
         return {API: unit(API)}
-    return {
-        TARGET: unit(TARGET),
-        DIRECT[0]: unit("bridge.service", role="feedback",
-                        command=f"robot_feedback.out -n {100 + number} -s 1000000"),
-        DIRECT[1]: unit("bridge.service", role="command",
-                        command=f"ai_cmd_v2.out --serial-port {cfg['serial']} --robot-id {number} "
-                                "--ai-cmd-port 12345 -s 1000000 --machine atlas"),
-    }
+    return {TARGET: unit(TARGET)}
 
 
 if __name__ == "__main__":

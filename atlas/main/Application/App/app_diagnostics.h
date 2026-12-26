@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-typedef enum { DIAG_CAN, DIAG_CONTROL, DIAG_J13, DIAG_DISPLAY, DIAG_COUNT } diag_section_t;
+typedef enum { DIAG_CAN, DIAG_CONTROL, DIAG_J15, DIAG_DISPLAY, DIAG_COUNT } diag_section_t;
 typedef struct {
     uint32_t last, peak;
 } diag_time_t;

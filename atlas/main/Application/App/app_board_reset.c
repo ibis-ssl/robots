@@ -1,4 +1,4 @@
-/* 起動時に出力を停止して周辺基板を確認する。J13通信断の再起動では周辺をリセットしない。 */
+/* 起動時に出力を停止して周辺基板を確認する。J15通信断の再起動では周辺をリセットしない。 */
 #include "App/app_board_reset.h"
 #include "Device/power_board.h"
 #include "Protocol/atlas_motor_packet.h"

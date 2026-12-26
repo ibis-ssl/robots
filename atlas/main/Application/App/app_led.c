@@ -1,7 +1,7 @@
 /* 全端子High点灯。受信済みの情報だけを使用し、制御や送信の判定には使わない。 */
 #include "App/app_led.h"
 #include "App/app_board_reset.h"
-#include "App/app_cm4_uart.h"
+#include "App/app_sbc_spi.h"
 #include "App/app_control.h"
 #include "App/app_motor_debug.h"
 #include "App/app_power_update.h"
@@ -55,7 +55,7 @@ void app_led_process(uint32_t now)
                  power_board_supply_fault();
     upper_link_t spi = app_upper_input_read(now).cm4;
     show(BOARD_GPIO_LED_0, spi.age_ms < UPPER_SOURCE_TIMEOUT_MS ? NORMAL :
-         app_cm4_uart_recent_rx(now) ? ERROR_BLINK : DARK);
+         app_sbc_spi_recent_rx(now) ? ERROR_BLINK : DARK);
     show(BOARD_GPIO_LED_1, updating ? DARK : motor_link(BOARD_CAN_1, motor.axes));
     show(BOARD_GPIO_LED_2, updating ? DARK : motor_link(BOARD_CAN_2, motor.axes + 2));
     indication_t power = power_board_battery_fresh(now) ? NORMAL : DARK;

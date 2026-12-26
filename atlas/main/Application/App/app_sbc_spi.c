@@ -1,5 +1,5 @@
 /* J15の受信指令を上位入力へ渡し、取得済みの基板状態を共通feedbackへ格納する。 */
-#include "App/app_cm4_uart.h"
+#include "App/app_sbc_spi.h"
 #ifdef ATLAS_SLOT
 #include "App/app_atlas_update.h"
 #endif
@@ -7,17 +7,16 @@
 #include "App/app_motor_debug.h"
 #include "App/app_power_features.h"
 #include "App/app_upper_input.h"
-#include "Board/board_cm4_uart.h"
 #include "Board/board_spi_probe.h"
 #include "App/app_sub_update.h"
 #include "Device/power_board.h"
-#include "Protocol/cm4_uart_packet.h"
+#include "Protocol/sbc_spi_packet.h"
 #include <math.h>
 #include <string.h>
 
 enum { FEEDBACK_PERIOD_MS = 8, POWER_TELEMETRY_MAX_AGE_MS = 200 };
-_Static_assert((int)CM4_UART_COMMAND_BODY_SIZE == (int)UPPER_PACKET_SIZE, "command payload sizes differ");
-static cm4_uart_rx_t rx;
+_Static_assert((int)SBC_SPI_COMMAND_BODY_SIZE == (int)UPPER_PACKET_SIZE, "command payload sizes differ");
+static sbc_spi_rx_t rx;
 static uint8_t check_counter, tx_sequence;
 static uint32_t feedback_at, last_rx;
 static bool received;
@@ -50,19 +49,19 @@ bool app_cm4_reset_due(uint32_t now, uint8_t mode, bool inhibited)
     return now - link.lost_at >= 6000U;
 }
 
-bool app_cm4_uart_recent_rx(uint32_t now)
+bool app_sbc_spi_recent_rx(uint32_t now)
 {
     return received && now - last_rx < UPPER_SOURCE_TIMEOUT_MS;
 }
 
-bool app_cm4_uart_init(uint32_t now)
+bool app_sbc_spi_init(uint32_t now)
 {
     received = false;
     memset(&link, 0, sizeof(link));
     rx.checksum_errors = 0;
     rx.used = check_counter = tx_sequence = 0;
     feedback_at = now;
-    return board_cm4_uart_init();
+    return true;
 }
 
 static void accept_command(const uint8_t *data, uint32_t now)
@@ -71,7 +70,7 @@ static void accept_command(const uint8_t *data, uint32_t now)
     link.seen = true;
     link.lost = false;
     if (link.accepted && check_counter == data[1]) { ++link.repeats; }
-    if (app_upper_input_accept(UPPER_CM4, data, CM4_UART_COMMAND_BODY_SIZE, now)) {
+    if (app_upper_input_accept(UPPER_CM4, data, SBC_SPI_COMMAND_BODY_SIZE, now)) {
         if (check_counter != data[1]) {
             link.changed_at = now;
             link.changed = true;
@@ -82,37 +81,24 @@ static void accept_command(const uint8_t *data, uint32_t now)
     }
 }
 
-void app_cm4_uart_receive(uint32_t now)
+void app_sbc_spi_receive(uint32_t now)
 {
-    /* 連続入力でも他のメインループ処理へ戻れるよう、1回のデコード量に上限を設ける。 */
-    uint8_t bytes[256];
-    bool discontinuity;
-    size_t count = board_cm4_uart_read(bytes, sizeof(bytes), &discontinuity);
-    if (app_sub_update_locked()) { rx.used = 0; return; }
+    uint8_t bytes[SPI_COMMAND];
+    if (app_sub_update_locked()) return;
 #ifdef ATLAS_SLOT
     if (app_atlas_spi(now)) link.lost = false;
 #endif
-    /* J13は保守専用。SPIはCSごとに独立して検査し、別転送の断片を連結しない。 */
-    for (size_t i = 0; i < count; ++i) {
-        if (discontinuity && i == 0) rx.used = 0;
-        (void)cm4_uart_rx_byte(&rx, bytes[i]);
-#ifdef ATLAS_SLOT
-        if (rx.maintenance && app_atlas_request(rx.data, now)) link.lost = false;
-#endif
-    }
-    static cm4_uart_rx_t spi_rx;
-    _Static_assert((int)SPI_COMMAND == (int)CM4_UART_COMMAND_SIZE, "SPI command");
+    /* CSごとに独立して検査し、別転送の断片を連結しない。 */
+    _Static_assert((int)SPI_COMMAND == (int)SBC_SPI_COMMAND_SIZE, "SPI command");
     if (!board_spi_read(bytes)) return;
-    spi_rx.used = 0;
+    rx.used = 0;
     for (unsigned i = 0; i < SPI_COMMAND; ++i) {
-        if (cm4_uart_rx_byte(&spi_rx, bytes[i])) {
-            accept_command(spi_rx.data, now);
+        if (sbc_spi_rx_byte(&rx, bytes[i])) {
+            accept_command(rx.data, now);
             received = true;
             last_rx = now;
         }
     }
-    rx.checksum_errors += spi_rx.checksum_errors;
-    spi_rx.checksum_errors = 0;
 }
 
 static void diag_word(uint8_t *dst, int32_t value)
@@ -136,20 +122,20 @@ static void control_diag(uint8_t *d, const motor_debug_status_t *motor, uint8_t 
             diag_word(d+36+i, axis->steer_age_ms < 65535 ? axis->steer_age_ms : 65535);
         }
     }
-    cm4_uart_finish_diag(d, cycle, check_counter);
+    sbc_spi_finish_diag(d, cycle, check_counter);
 }
 
-void app_cm4_uart_feedback(uint32_t now, bool maintenance)
+void app_sbc_spi_feedback(uint32_t now, bool maintenance)
 {
 #ifdef ATLAS_SLOT
-    if (app_atlas_reply()) return;
+    app_atlas_poll();
 #endif
     uint32_t elapsed = now - feedback_at;
     if (elapsed < FEEDBACK_PERIOD_MS) { return; }
     feedback_at += elapsed - elapsed % FEEDBACK_PERIOD_MS;
     if (maintenance) { return; }
 
-    cm4_uart_feedback_t feedback = {.battery_v = app_battery_voltage(now), .capacitor_v = NAN, .mouse_quality = NAN};
+    sbc_spi_feedback_t feedback = {.battery_v = app_battery_voltage(now), .capacitor_v = NAN, .mouse_quality = NAN};
     power_board_status_t power;
     feedback.imu_yaw_deg = app_yaw_deg(now);
     if (power_board_get_status(POWER_BOARD_CAN_BUS, &power)) {
@@ -195,14 +181,14 @@ void app_cm4_uart_feedback(uint32_t now, bool maintenance)
             feedback.steer_c[i] = (uint8_t)fminf(255.0f, temperature.decic[i] / 10.0f);
         }
     }
-    uint8_t batch[CM4_UART_MOTION_SIZE + CM4_UART_FEEDBACK_SIZE + CM4_UART_STATUS_SIZE +
-                  CM4_UART_DIAG_SIZE + CM4_UART_RANGE_SIZE] = {0};
-    uint8_t *frame = batch + CM4_UART_MOTION_SIZE;
+    uint8_t batch[SBC_SPI_MOTION_SIZE + SBC_SPI_FEEDBACK_SIZE + SBC_SPI_STATUS_SIZE +
+                  SBC_SPI_DIAG_SIZE + SBC_SPI_RANGE_SIZE] = {0};
+    uint8_t *frame = batch + SBC_SPI_MOTION_SIZE;
     uint8_t next_sequence = (uint8_t)(tx_sequence + 1U);
-    cm4_uart_encode_feedback(frame, &feedback, check_counter, next_sequence);
-    cm4_uart_encode_status(frame + CM4_UART_FEEDBACK_SIZE, next_sequence, (uint8_t)app_motor_j13_state(), check_counter);
-    control_diag(frame + CM4_UART_FEEDBACK_SIZE + CM4_UART_STATUS_SIZE, &motor, next_sequence);
-    uint8_t *bounds = batch + sizeof(batch) - CM4_UART_RANGE_SIZE;
+    sbc_spi_encode_feedback(frame, &feedback, check_counter, next_sequence);
+    sbc_spi_encode_status(frame + SBC_SPI_FEEDBACK_SIZE, next_sequence, (uint8_t)app_motor_j15_state(), check_counter);
+    control_diag(frame + SBC_SPI_FEEDBACK_SIZE + SBC_SPI_STATUS_SIZE, &motor, next_sequence);
+    uint8_t *bounds = batch + sizeof(batch) - SBC_SPI_RANGE_SIZE;
     bounds[6] = bounds[7] = 0;
     for (unsigned i = 0; i < 4; ++i) {
         const motor_debug_axis_status_t *axis = &motor.axes[i];
@@ -211,7 +197,7 @@ void app_cm4_uart_feedback(uint32_t now, bool maintenance)
         diag_word(bounds+8+4*i, valid ? axis->steer_lower_mrad : INT16_MIN);
         diag_word(bounds+10+4*i, valid ? axis->steer_upper_mrad : INT16_MIN);
     }
-    cm4_uart_finish_range(bounds, next_sequence, check_counter);
+    sbc_spi_finish_range(bounds, next_sequence, check_counter);
     /* 計測を先に送り、直後の共通帰還をSBCで補完する。G474は下位バイト先行。 */
     batch[7] = motor.encoder_epoch;
     memcpy(batch+8, &now, 4);
@@ -237,7 +223,7 @@ void app_cm4_uart_feedback(uint32_t now, bool maintenance)
         diag_word(batch+34, lroundf(gyro.rate_rad_s*1000));
     }
     memcpy(batch+36, &diff, 4);
-    cm4_uart_finish_motion(batch, next_sequence, check_counter);
+    sbc_spi_finish_motion(batch, next_sequence, check_counter);
     _Static_assert(sizeof(batch) == SPI_BATCH, "SPI feedback");
     board_spi_publish(batch);
     tx_sequence = next_sequence;

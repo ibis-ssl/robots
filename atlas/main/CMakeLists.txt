@@ -64,11 +64,10 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Application/App/app_yaw.c
     Application/App/app_motor_debug.c
     Application/App/app_control.c
-    Application/App/app_cm4_uart.c
+    Application/App/app_sbc_spi.c
     Application/Board/board_buzzer.c
     Application/Board/board_can.c
     Application/Board/board_control_timer.c
-    Application/Board/board_cm4_uart.c
     Application/Board/board_spi_probe.c
     Application/Board/board_debug_uart.c
     Application/Board/board_debug_rtt.c
@@ -87,7 +86,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Application/Device/user_switch_board.c
     Application/Protocol/power_packet.c
     Application/Protocol/atlas_motor_packet.c
-    Application/Protocol/cm4_uart_packet.c
+    Application/Protocol/sbc_spi_packet.c
     Application/Protocol/orion_telemetry.c
 )
 
@@ -126,7 +125,7 @@ add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
     VERBATIM
 )
 
-# 直接書込み構成と分けて、J13更新用のスロット別アプリを生成する。
+# 直接書込み構成と分けて、SPI更新用のスロット別アプリを生成する。
 if(DEFINED ATLAS_SLOT)
     if(ATLAS_SLOT STREQUAL "0")
         set(slot_base 0x08008000)

@@ -477,6 +477,10 @@ int main(int argc, char * argv[])
 
   printf("debug mode : %d\n", debug_mode_enabled);
   const int spi_fd = atlas_spi::channel();
+  if (atlas != (spi_fd >= 0)) {
+    fprintf(stderr, "Atlas requires the SPI bridge, Orion requires UART.\n");
+    return 1;
+  }
   if (spi_fd >= 0) printf("Atlas SPI2 Mode 0 5 MHz\n");
   else printf("UART %s %d bps\n", serial_port_path, uart_baudrate);
   printf("ID %d%s\n", machine_id, robot_id_explicit ? " (--robot-id 指定)" : " (wlan0 から検出)");
@@ -595,7 +599,7 @@ int main(int argc, char * argv[])
     serial.set_option(boost::asio::serial_port_base::character_size(8));
     serial.set_option(boost::asio::serial_port_base::parity(boost::asio::serial_port_base::parity::none));
     serial.set_option(boost::asio::serial_port_base::stop_bits(boost::asio::serial_port_base::stop_bits::one));
-  } else if (machine != "atlas") { return 1; }
+  }
 
   char pre_check_cnt = 0;
   uint8_t tx_check_counter = 0;

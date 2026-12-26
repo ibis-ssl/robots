@@ -1,5 +1,0 @@
-{
-  "machine": "atlas", "board": "Radxa Zero",
-  "enabled": true, "startup": "direct", "camera": false,
-  "interface": "orionwifi", "serial": "/dev/ttyAML1"
-}

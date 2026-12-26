@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Atlas 0番機の既存UDPブリッジを専用ソケットで接続し、片側の停止時は両方を止める。"""
+"""AtlasのUDPブリッジを専用ソケットで接続し、片側の停止時は両方を止める。"""
+import argparse
 import os
 from pathlib import Path
 import signal
@@ -8,13 +9,16 @@ import subprocess
 
 
 def main():
-    base = Path(__file__).resolve().parent
+    parser = argparse.ArgumentParser()
+    parser.add_argument("number", type=int, choices=range(11))
+    number = parser.parse_args().number
+    base = Path(__file__).resolve().parents[2] / "cm4/bin"
     children = []
     rx, tx = socket.socketpair(type=socket.SOCK_SEQPACKET)
     with rx, tx:
         try:
-            for sock, args in ((rx, ["robot_feedback.out", "-n", "100"]),
-                               (tx, ["ai_cmd_v2.out", "--machine", "atlas", "--robot-id", "0"])):
+            for sock, args in ((rx, ["robot_feedback.out", "-n", str(100 + number)]),
+                               (tx, ["ai_cmd_v2.out", "--machine", "atlas", "--robot-id", str(number)])):
                 fd = sock.fileno()
                 children.append(subprocess.Popen(
                     [base / args[0], *args[1:]], pass_fds=(fd,),

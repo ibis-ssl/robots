@@ -22,12 +22,11 @@
 #include "App/app_power_features.h"
 #include "App/app_power_update.h"
 #include "App/app_upper_input.h"
-#include "App/app_cm4_uart.h"
+#include "App/app_sbc_spi.h"
 #include "App/app_diagnostics.h"
-#include "Board/board_cm4_uart.h"
 #include "Board/board_spi_probe.h"
 #include "App/app_yaw.h"
-#include "Protocol/cm4_uart_packet.h"
+#include "Protocol/sbc_spi_packet.h"
 #include "App/app_oled_pages.h"
 #include "App/app_oled_rx.h"
 #include "Device/oled.h"
@@ -51,13 +50,12 @@ static unsigned reset_count;
 mock_rcc_t mock_rcc;
 mock_pwr_t mock_pwr;
 mock_tamp_t mock_tamp;
-static bool fail_cm4_dma;
 void NVIC_SystemReset(void) { ++reset_count; mock_rcc.CSR = RCC_CSR_SFTRSTF; }
 static uint32_t irq_priorities[MOCK_IRQ_COUNT], uart_transfers;
 void TIM6_DAC_IRQHandler(void);
 static FDCAN_GlobalTypeDef can_regs[2];
 FDCAN_HandleTypeDef hfdcan1 = {0, &can_regs[0]}, hfdcan2 = {1, &can_regs[1]};
-UART_HandleTypeDef huart4, hlpuart1;
+UART_HandleTypeDef huart4;
 ADC_HandleTypeDef hadc1;
 static TIM_TypeDef timer;
 TIM_HandleTypeDef htim1 = {.Instance=&timer};
@@ -69,8 +67,7 @@ static FDCAN_RxHeaderTypeDef rx_header_override;
 static bool override_header;
 static uint8_t *uart_rx, *uart_tx;
 static uint16_t uart_tx_length;
-static uint8_t *cm4_rx, *cm4_tx;
-static uint16_t cm4_rx_length;
+static uint8_t *cm4_tx;
 static unsigned int cm4_tx_count;
 static size_t uart_offset(const char *expected)
 {
@@ -171,15 +168,6 @@ HAL_StatusTypeDef HAL_DMA_Init(DMA_HandleTypeDef *h) { (void)h; return HAL_OK; }
 void HAL_DMA_IRQHandler(DMA_HandleTypeDef *h) { (void)h; }
 HAL_StatusTypeDef HAL_UART_Receive_IT(UART_HandleTypeDef *h, uint8_t *data, uint16_t length)
 { assert(h == &huart4 && length == 1); uart_rx=data; h->ErrorCode=0; return fail_uart_rx ? HAL_ERROR : HAL_OK; }
-HAL_StatusTypeDef HAL_UART_Receive_DMA(UART_HandleTypeDef *h, uint8_t *data, uint16_t length)
-{
-    assert(h == &hlpuart1 && h->hdmarx->Init.Mode == DMA_CIRCULAR);
-    if (fail_cm4_dma) { return HAL_ERROR; }
-    cm4_rx = data;
-    cm4_rx_length = length;
-    h->hdmarx->remaining = length;
-    return HAL_OK;
-}
 static uint8_t spi_command[SPI_COMMAND], spi_batch[SPI_BATCH];
 static bool spi_pending;
 
@@ -195,7 +183,7 @@ void board_spi_sub_reply(const uint8_t *data) { (void)data; assert(false); }
 void board_spi_publish(const uint8_t *data)
 {
     memcpy(spi_batch, data, SPI_BATCH);
-    cm4_tx = spi_batch + CM4_UART_MOTION_SIZE;
+    cm4_tx = spi_batch + SBC_SPI_MOTION_SIZE;
     assert(data[0]==0xab && data[1]==0xef && data[3]==1 && data[4]==cm4_tx[4] && data[5]==cm4_tx[3]);
     cm4_tx_count++;
 }
@@ -203,7 +191,6 @@ HAL_StatusTypeDef HAL_UART_Transmit_DMA(UART_HandleTypeDef *h, uint8_t *data, ui
 {
     assert(h == &huart4); uart_tx=data; uart_tx_length=length; if (!fail_uart_tx) { uart_transfers++; } return fail_uart_tx ? HAL_ERROR : HAL_OK;
 }
-HAL_StatusTypeDef HAL_UART_Abort(UART_HandleTypeDef *h) { assert(h == &hlpuart1); h->ErrorCode=0; return HAL_OK; }
 HAL_StatusTypeDef HAL_UART_AbortTransmit(UART_HandleTypeDef *h) { (void)h; return HAL_OK; }
 HAL_StatusTypeDef HAL_UART_AbortReceive(UART_HandleTypeDef *h) { h->ErrorCode=0; return HAL_OK; }
 void HAL_UART_IRQHandler(UART_HandleTypeDef *h) { (void)h; }
@@ -1823,7 +1810,7 @@ static void test_corner(unsigned agility, bool turning)
         assert(app_upper_input_accept(UPPER_CM4,data,64,mock_tick));
         motor_ticks(20,4095,true,3);
         s=app_motor_debug_snapshot(mock_tick);
-        assert(app_motor_j13_state()==J13_ACTIVE);
+        assert(app_motor_j15_state()==J15_ACTIVE);
         if (turning && j==0) {
             for (int i=0; i<4; ++i) { mock_angle[i] = (i==0 || i==2) ? 0 : 1571; }
         }
@@ -1869,11 +1856,11 @@ static void test_corner(unsigned agility, bool turning)
         motor_ticks(20,4095,true,3);
     }
     motor_ticks(10,4095,true,3);
-    assert(app_motor_j13_state()==J13_ACTIVE && cm4_tx[104]==127 && cm4_tx[105]==255);
+    assert(app_motor_j15_state()==J15_ACTIVE && cm4_tx[104]==127 && cm4_tx[105]==255);
     assert(cm4_tx[137]==0xed && cm4_tx[170]+256*cm4_tx[171]>=3000);
     mock_steer_can2_invalid=true;
     motor_ticks(4,4095,true,3);
-    assert(app_motor_j13_state()==J13_WAIT);
+    assert(app_motor_j15_state()==J15_WAIT);
     assert_stop(0); assert_stop(1);
 }
 
@@ -1916,7 +1903,7 @@ static void test_allocation(char scenario)
         mock_all_rpm=1500;
     }
     motor_ticks(25,4095,true,3);
-    assert(app_motor_j13_state()==J13_ACTIVE);
+    assert(app_motor_j15_state()==J15_ACTIVE);
     motor_debug_status_t state=app_motor_debug_snapshot(mock_tick);
     for (int i=0; i<4; i++) {
         if (scenario=='u') {
@@ -1952,17 +1939,17 @@ static void test_field_yaw(bool agile, bool change_frame)
     for (int i=0; i<4; ++i) { p[32+i*2]=127; p[33+i*2]=255; }
     assert(app_upper_input_accept(UPPER_CM4,p,64,mock_tick));
     motor_ticks(10,4095,true,3);
-    assert(app_motor_j13_state()==J13_WAIT);
+    assert(app_motor_j15_state()==J15_WAIT);
     p[22]=0x2d;
     for (int i=0; i<30; ++i) {
         ++p[1]; assert(app_upper_input_accept(UPPER_CM4,p,64,mock_tick));
         motor_ticks(20,4095,true,3);
     }
-    assert(app_motor_j13_state()==J13_READY && fabsf(app_yaw_deg(mock_tick)-90)<0.1f);
+    assert(app_motor_j15_state()==J15_READY && fabsf(app_yaw_deg(mock_tick)-90)<0.1f);
     p[22]=0x25;
     ++p[1]; assert(app_upper_input_accept(UPPER_CM4,p,64,mock_tick));
     motor_ticks(30,4095,true,3);
-    assert(app_motor_j13_state()==J13_ACTIVE && app_motor_manual_yaw_mrad()==0);
+    assert(app_motor_j15_state()==J15_ACTIVE && app_motor_manual_yaw_mrad()==0);
     for (int i=0; i<4; ++i) {
         assert(app_motor_debug_snapshot(mock_tick).axes[i].drive_target_rpm>0);
         assert(abs(angle_mrad(i/2,i%2))<10);
@@ -1971,9 +1958,9 @@ static void test_field_yaw(bool agile, bool change_frame)
     for (int i=0;i<26;++i) {
         ++p[1]; assert(app_upper_input_accept(UPPER_CM4,p,64,mock_tick));
         motor_ticks(20,4095,true,3);
-        if (i==0) assert((app_motor_j13_state()==J13_ACTIVE)==!change_frame);
+        if (i==0) assert((app_motor_j15_state()==J15_ACTIVE)==!change_frame);
     }
-    assert(app_motor_j13_state()==J13_WAIT);
+    assert(app_motor_j15_state()==J15_WAIT);
     assert_stop(0); assert_stop(1);
 }
 
@@ -2008,7 +1995,7 @@ static void test_pad_ball(bool chip)
         if (chip && data[10]) data[22] |= 2;
         assert(app_upper_input_accept(UPPER_CM4, data, 64, mock_tick));
         motor_ticks(20,4095,true,3);
-        assert(app_motor_j13_state() == J13_ACTIVE);
+        assert(app_motor_j15_state() == J15_ACTIVE);
         assert(app_power_features_status(mock_tick).armed == (i != 0));
         assert(app_power_features_status(mock_tick).dribbler_duty_percent == (i < 4 ? 20 : 0));
     }
@@ -2049,13 +2036,13 @@ static void test_network_polar(unsigned int mode, bool agile)
     assert(app_upper_input_accept(UPPER_CM4, data, 64, mock_tick));
     motor_ticks(3, 4095, true, 3);
     assert(strcmp(app_motor_manual_status(), "READY") == 0);
-    assert(app_motor_j13_state() == J13_READY);
+    assert(app_motor_j15_state() == J15_READY);
     data[22] = 0x21;
     data[1]++;
     assert(app_upper_input_accept(UPPER_CM4, data, 64, mock_tick));
     motor_ticks(25, 4095, true, 3);
     assert(strcmp(app_motor_manual_status(), "ACTIVE") == 0);
-    assert(app_motor_j13_state() == J13_ACTIVE);
+    assert(app_motor_j15_state() == J15_ACTIVE);
     assert(app_motor_debug_snapshot(mock_tick).axes[0].drive_target_rpm > 0);
     motor_debug_status_t tracking = app_motor_debug_snapshot(mock_tick);
     int feedback_ma = tracking.axes[0].drive_command_ma - tracking.axes[0].drive_ff_ma;
@@ -2381,24 +2368,12 @@ static void cm4_inject(const uint8_t *bytes, size_t size)
     spi_pending = true;
 }
 
-static void uart_inject(const uint8_t *bytes, size_t size)
-{
-    DMA_HandleTypeDef *dma = hlpuart1.hdmarx;
-    for (size_t i = 0; i < size; ++i) {
-        cm4_rx[cm4_rx_length - dma->remaining] = bytes[i];
-        if (--dma->remaining == cm4_rx_length / 2U) { HAL_UART_RxHalfCpltCallback(&hlpuart1); }
-        if (dma->remaining == 0) {
-            dma->remaining = cm4_rx_length;
-            HAL_UART_RxCpltCallback(&hlpuart1);
-        }
-    }
-}
 
-static void cm4_checksum(uint8_t command[CM4_UART_COMMAND_SIZE])
+static void cm4_checksum(uint8_t command[SBC_SPI_COMMAND_SIZE])
 {
     uint8_t sum = 0;
-    for (unsigned int i = 0; i < CM4_UART_COMMAND_SIZE - 1U; ++i) { sum += command[i]; }
-    command[CM4_UART_COMMAND_SIZE - 1U] = sum;
+    for (unsigned int i = 0; i < SBC_SPI_COMMAND_SIZE - 1U; ++i) { sum += command[i]; }
+    command[SBC_SPI_COMMAND_SIZE - 1U] = sum;
 }
 
 static void test_link_diagnostics(void)
@@ -2407,56 +2382,45 @@ static void test_link_diagnostics(void)
     uint8_t cmd[72] = {[0]=0xfe,[22]=8,[23]=3};
     cm4_checksum(cmd);
     cm4_inject(cmd,72);
-    app_cm4_uart_receive(1);
+    app_sbc_spi_receive(1);
     assert(!app_cm4_reset_due(501,0,false) && !app_cm4_reset_due(8000,0,false));
     cmd[1]=200;
     cm4_checksum(cmd);
     cm4_inject(cmd,72);
-    app_cm4_uart_receive(8010);
+    app_sbc_spi_receive(8010);
     cm4_inject(cmd,72);
-    app_cm4_uart_receive(8020);
+    app_sbc_spi_receive(8020);
     app_cm4_link_t s = app_cm4_link(8025);
     assert(s.frame_age==5 && s.accepted_age==5 && s.change_age==15 && s.repeats==1);
     cmd[1]=0;
     cm4_checksum(cmd);
     cm4_inject(cmd,72);
-    app_cm4_uart_receive(8030);
+    app_sbc_spi_receive(8030);
     assert(app_cm4_link(8030).change_age==0);
     cmd[23]=0;
     cm4_checksum(cmd);
     cm4_inject(cmd,72);
-    app_cm4_uart_receive(8040);
+    app_sbc_spi_receive(8040);
     s=app_cm4_link(8040);
     assert(s.frame_age==0 && s.accepted_age==10 && s.change_age==10);
     memcpy(cmd+1,"FWVR",4);
     cm4_checksum(cmd);
     cm4_inject(cmd,72);
-    app_cm4_uart_receive(8050);
+    app_sbc_spi_receive(8050);
     cmd[71]^=1;
     cm4_inject(cmd,72);
-    app_cm4_uart_receive(8060);
+    app_sbc_spi_receive(8060);
     s=app_cm4_link(8060);
     assert(s.checksum_errors==1 && s.frame_age==20);
     assert(!app_cm4_reset_due(8540,2,false) && !app_cm4_reset_due(15000,2,false));
     assert(!app_cm4_reset_due(15001,0,false) && !app_cm4_reset_due(21000,0,false));
     assert(!app_cm4_reset_due(21001,0,true));
     assert(!app_cm4_reset_due(21002,0,false) && app_cm4_reset_due(27002,0,false));
-    hlpuart1.ErrorCode=HAL_UART_ERROR_PE|HAL_UART_ERROR_NE|HAL_UART_ERROR_FE|HAL_UART_ERROR_ORE|HAL_UART_ERROR_DMA;
-    HAL_UART_ErrorCallback(&hlpuart1);
-    fail_cm4_dma=true;
-    app_cm4_uart_receive(27003);
-    fail_cm4_dma=false;
-    app_cm4_uart_receive(27004);
-    uart_inject((const uint8_t[513]){0},513);
-    app_cm4_uart_receive(27005);
-    board_cm4_errors_t e=board_cm4_errors();
-    assert(e.pe==1 && e.ne==1 && e.fe==1 && e.ore==1 && e.dma==1);
-    assert(e.failed==1 && e.recovered==1 && e.overflow==1);
     memset(cmd+1,0,71);
     cmd[1]=10; cmd[22]=8; cmd[23]=3;
     cm4_checksum(cmd);
     cm4_inject(cmd,72);
-    app_cm4_uart_receive(UINT32_MAX-250);
+    app_sbc_spi_receive(UINT32_MAX-250);
     assert(!app_cm4_reset_due(248,0,false));
     assert(!app_cm4_reset_due(249,0,false));
     assert(!app_cm4_reset_due(6248,0,false));
@@ -2617,9 +2581,9 @@ static void test_diagnostics(void)
     assert(!strcmp(app_fault_name(0,(uint8_t[8]){100,0,4}),"UNKNOWN"));
     assert(!strcmp(app_fault_name(1,(uint8_t[8]){2,0,4}),"HOME"));
     assert(!strcmp(app_fault_name(1,(uint8_t[8]){2,0,99}),"UNKNOWN"));
-    const char *expect[]={"SUMERR=","ORE=","skew cyc=","ENC 0.01deg","cyc last/max","CAN=--"};
-    for (unsigned i=0;i<6;++i) {
-        *uart_rx="0jt78f"[i]; HAL_UART_RxCpltCallback(&huart4);
+    const char *expect[]={"SUMERR=","skew cyc=","ENC 0.01deg","cyc last/max","CAN=--"};
+    for (unsigned i=0;i<5;++i) {
+        *uart_rx="0t78f"[i]; HAL_UART_RxCpltCallback(&huart4);
         mock_tick+=100; app_process();
         assert(uart_contains(expect[i]));
         assert(assert_uart_lines()>=1);
@@ -2881,7 +2845,7 @@ static void test_led(void)
     assert(!mock_led[BOARD_GPIO_LED_0] && !mock_led[BOARD_GPIO_LED_1]);
     motor_ticks(989, 4095, true, 3);
     assert(app_board_reset_status() == BOARD_RESET_READY);
-    uint8_t command[CM4_UART_COMMAND_SIZE] = {[0]=0xfe, [1]=42, [22]=8, [23]=3,
+    uint8_t command[SBC_SPI_COMMAND_SIZE] = {[0]=0xfe, [1]=42, [22]=8, [23]=3,
         [24]=0x7f, [25]=0xff, [26]=0x7f, [27]=0xff};
     cm4_checksum(command);
     cm4_inject(command, sizeof(command));
@@ -2911,16 +2875,12 @@ static void test_led(void)
     assert(!mock_led[BOARD_GPIO_LED_R]);
 }
 
-static void test_cm4_uart(void)
+static void test_sbc_spi(void)
 {
     assert(app_init());
-    assert(hlpuart1.hdmarx->Init.Request == DMA_REQUEST_LPUART1_RX);
-    assert(hlpuart1.hdmatx->Init.Request == DMA_REQUEST_LPUART1_TX);
-    uint8_t command[CM4_UART_COMMAND_SIZE] = {[0] = 0xfe, [1] = 42, [22] = 8, [23] = 3,
+    uint8_t command[SBC_SPI_COMMAND_SIZE] = {[0] = 0xfe, [1] = 42, [22] = 8, [23] = 3,
         [24] = 0x7f, [25] = 0xff, [26] = 0x7f, [27] = 0xff, [29] = 0xfe};
     cm4_checksum(command);
-    /* J13で完全な指令を受けても上位入力にはならない。 */
-    uart_inject(command, sizeof(command));
     mock_tick = 2;
     app_process();
     assert(app_upper_input_read(mock_tick).source == UPPER_NONE);
@@ -2941,17 +2901,17 @@ static void test_cm4_uart(void)
 
     /* 別実装の多項式除算で、ヘッダへのCRC格納と対象範囲を照合する。 */
     uint16_t remainder = 0;
-    for (unsigned int i = 3; i <= CM4_UART_FEEDBACK_SIZE; ++i) {
-        uint8_t byte = i == CM4_UART_FEEDBACK_SIZE ? 0 : cm4_tx[i];
+    for (unsigned int i = 3; i <= SBC_SPI_FEEDBACK_SIZE; ++i) {
+        uint8_t byte = i == SBC_SPI_FEEDBACK_SIZE ? 0 : cm4_tx[i];
         for (unsigned int bit = 0; bit < 8; ++bit) {
             remainder = (uint16_t)((remainder << 1U) | ((byte >> (7U - bit)) & 1U));
             if ((remainder & 0x100U) != 0U) { remainder ^= 0x107U; }
         }
     }
     assert(cm4_tx[2] == remainder);
-    const uint8_t *status = cm4_tx + CM4_UART_FEEDBACK_SIZE;
+    const uint8_t *status = cm4_tx + SBC_SPI_FEEDBACK_SIZE;
     assert(status[0] == 0xab && status[1] == 0xec && status[3] == 1 && status[4] == 0xeb);
-    assert(status[5] == 1 && status[6] == J13_BOOTING && status[7] == 42);
+    assert(status[5] == 1 && status[6] == J15_BOOTING && status[7] == 42);
     uint8_t crc = 0;
     for (int i = 3; i < 8; ++i) {
         crc ^= status[i];
@@ -2960,15 +2920,15 @@ static void test_cm4_uart(void)
     assert(status[2] == crc);
 
     /* RTTが選択されても帰還にはJ15上の最後の有効指令のカウンタを反射する。 */
-    assert(app_upper_input_accept(UPPER_RTT, command, CM4_UART_COMMAND_BODY_SIZE, 9));
+    assert(app_upper_input_accept(UPPER_RTT, command, SBC_SPI_COMMAND_BODY_SIZE, 9));
     command[1] = 43;
     cm4_checksum(command);
     cm4_inject(command, sizeof(command));
-    app_cm4_uart_receive(10);
+    app_sbc_spi_receive(10);
     assert(app_upper_input_read(10).source == UPPER_RTT);
-    app_cm4_uart_feedback(16, false);
+    app_sbc_spi_feedback(16, false);
     assert(cm4_tx_count == 2 && cm4_tx[3] == 43);
-    app_cm4_uart_feedback(24, true);
+    app_sbc_spi_feedback(24, true);
     assert(cm4_tx_count == 2);
     imu_status_t imu = {.valid = true, .gyro_z_calibrated = true, .sampled_ms = 32,
                         .gyro_z_corrected_dps = 500.0f};
@@ -2976,14 +2936,14 @@ static void test_cm4_uart(void)
     board_can_frame_t mouse = {.id=0x241, .length=6, .data={20,0,0,0,30,0}, .received_ms=31};
     assert(isnan(app_yaw_mouse_rad(29)) && isnan(app_yaw_mouse_rad(133)));
     assert(app_power_features_accept(BOARD_CAN_2, &mouse));
-    app_cm4_uart_feedback(32, false);
+    app_sbc_spi_feedback(32, false);
     const float k = .066f/1.56f/3;
     float motion[4];
     memcpy(motion,cm4_tx+36,sizeof motion);
     assert(fabsf(motion[0]-k*(1-2*cosf(.017453293f)))<1e-6f);
     assert(fabsf(motion[1]+2*k*sinf(.017453293f))<1e-6f);
     assert(motion[2]==motion[0] && motion[3]==motion[1]);
-    const uint8_t *prefix=cm4_tx-CM4_UART_MOTION_SIZE;
+    const uint8_t *prefix=cm4_tx-SBC_SPI_MOTION_SIZE;
     assert((prefix[6]&32) && prefix[8]==32 && prefix[34]+prefix[35]*256==8727);
     memcpy(&position, cm4_tx + 13, sizeof(position));
     assert(fabsf(position - 1.0f) < 0.0001f);
@@ -2991,39 +2951,24 @@ static void test_cm4_uart(void)
 
     command[1] = 44;
     cm4_inject(command, sizeof(command)); /* チェックサムを更新していない。 */
-    app_cm4_uart_receive(40);
+    app_sbc_spi_receive(40);
     assert(app_upper_input_read(40).cm4.age_ms == 30);
 
-    /* J13のDMAリング末尾をまたぐ指令は無視し、SPIから受け付ける。 */
-    const uint8_t padding[512] = {0};
-    uint32_t length_to_wrap = hlpuart1.hdmarx->remaining;
-    uart_inject(padding, length_to_wrap - 8U);
-    app_cm4_uart_receive(41);
-    app_cm4_uart_receive(41);
     cm4_checksum(command);
-    uart_inject(command, sizeof(command));
-    app_cm4_uart_receive(41);
+    app_sbc_spi_receive(41);
     assert(app_upper_input_read(41).cm4.age_ms == 31);
     cm4_inject(command, sizeof(command));
-    app_cm4_uart_receive(42);
+    app_sbc_spi_receive(42);
     assert(app_upper_input_read(42).cm4.age_ms == 0);
 
-    /* 受信欠落とUARTエラーで同期を捨て、次の完全なフレームだけを受理する。 */
     command[1] = 45;
     cm4_checksum(command);
-
-    uart_inject((const uint8_t[513]){0}, 513);
-    app_cm4_uart_receive(48);
-    cm4_checksum(command);
-    uart_inject(command, 22);
-    app_cm4_uart_receive(49);
-    HAL_UART_ErrorCallback(&hlpuart1);
-    app_cm4_uart_receive(50);
+    app_sbc_spi_receive(50);
     assert(app_upper_input_read(50).cm4.age_ms == 8);
     cm4_inject(command, sizeof(command));
-    app_cm4_uart_receive(300);
+    app_sbc_spi_receive(300);
     assert(app_upper_input_read(300).source == UPPER_CM4);
-    app_cm4_uart_feedback(300, false);
+    app_sbc_spi_feedback(300, false);
     assert(cm4_tx_count == 4 && cm4_tx[3] == 45 && cm4_tx[4] == 4);
     assert(app_upper_input_read(550).source == UPPER_NONE);
 }
@@ -3066,7 +3011,7 @@ static void test_arc(bool replay, int sign, int mode, int agility)
         motor_debug_status_t s={0};
         for (int k=0;k<10;k++) {
             motor_ticks(2,4095,true,3);
-            assert(app_motor_j13_state()==J13_ACTIVE);
+            assert(app_motor_j15_state()==J15_ACTIVE);
             s=app_motor_debug_snapshot(mock_tick);
             int target=s.axes[0].steer_target_mrad;
             if (!replay) { assert(abs(target-last)<40); }
@@ -3124,7 +3069,7 @@ static int plant_loop(int argc, char **argv)
         if (*next==' ') {
             ++next;
             if (strspn(next,"0123456789abcdefABCDEF") != 128) { return 2; }
-            uint8_t data[CM4_UART_COMMAND_SIZE] = {0};
+            uint8_t data[SBC_SPI_COMMAND_SIZE] = {0};
             for (unsigned i=0; i<64; ++i) {
                 char pair[3] = {next[2*i],next[2*i+1],0};
                 data[i] = (uint8_t)strtol(pair,NULL,16);
@@ -3136,8 +3081,8 @@ static int plant_loop(int argc, char **argv)
         can_sent_count[0] = can_sent_count[1] = 0;
         unsigned tx_before = cm4_tx_count;
         motor_ticks(armed ? 2 : 20,4095,true,3);
-        if (armed && app_motor_j13_state()!=J13_ACTIVE) {
-            fprintf(stderr,"J13 state=%d reason=%s\n",app_motor_j13_state(),app_motor_manual_reason());
+        if (armed && app_motor_j15_state()!=J15_ACTIVE) {
+            fprintf(stderr,"J15 state=%d reason=%s\n",app_motor_j15_state(),app_motor_manual_reason());
             return 4;
         }
         armed = true;
@@ -3149,8 +3094,8 @@ static int plant_loop(int argc, char **argv)
         if (cm4_tx_count!=tx_before) {
             /* Mainの帰還と軸範囲を、診断を含む実際の送信順に渡す。 */
             putchar('|');
-            for (unsigned i=0; i<CM4_UART_FEEDBACK_SIZE+CM4_UART_STATUS_SIZE+
-                    CM4_UART_DIAG_SIZE+CM4_UART_RANGE_SIZE; ++i) { printf("%02x",cm4_tx[i]); }
+            for (unsigned i=0; i<SBC_SPI_FEEDBACK_SIZE+SBC_SPI_STATUS_SIZE+
+                    SBC_SPI_DIAG_SIZE+SBC_SPI_RANGE_SIZE; ++i) { printf("%02x",cm4_tx[i]); }
         }
         puts("");
         fflush(stdout);
@@ -3182,17 +3127,17 @@ int main(int argc, char **argv)
     if (argc>1 && strcmp(argv[1],"power-bench")==0) { test_power_bench(); puts("PASS: power limits, mouse and kicker mode interlock"); return 0; }
     if (argc>1 && strcmp(argv[1],"oled-groups")==0) { test_oled_groups(); puts("PASS: OLED 29 pages"); return 0; }
     if (argc>1 && strcmp(argv[1],"upper-oled")==0) { test_upper_oled(); puts("PASS: SW7, RTT priority, firmware IDs and OLED pages"); return 0; }
-    if (argc>1 && strcmp(argv[1],"link-diag")==0) { test_link_diagnostics(); puts("PASS: J13 link diagnostics"); return 0; }
-    if (argc>1 && strcmp(argv[1],"disconnect")==0) { test_disconnect(false); puts("PASS: J13 reset"); return 0; }
-    if (argc>1 && strcmp(argv[1],"link-restart")==0) { test_link_restart(false,0x18); puts("PASS: J13 Main-only restart"); return 0; }
-    if (argc>1 && strcmp(argv[1],"link-fault")==0) { test_link_restart(true,0x18); puts("PASS: J13 restart with steering fault"); return 0; }
-    if (argc>1 && strcmp(argv[1],"link-missing")==0) { test_link_restart(false,-1); puts("PASS: J13 restart without power flags"); return 0; }
-    if (argc>1 && strcmp(argv[1],"link-charge")==0) { test_link_restart(false,0x1c); puts("PASS: J13 restart stops charging"); return 0; }
+    if (argc>1 && strcmp(argv[1],"link-diag")==0) { test_link_diagnostics(); puts("PASS: J15 link diagnostics"); return 0; }
+    if (argc>1 && strcmp(argv[1],"disconnect")==0) { test_disconnect(false); puts("PASS: J15 reset"); return 0; }
+    if (argc>1 && strcmp(argv[1],"link-restart")==0) { test_link_restart(false,0x18); puts("PASS: J15 Main-only restart"); return 0; }
+    if (argc>1 && strcmp(argv[1],"link-fault")==0) { test_link_restart(true,0x18); puts("PASS: J15 restart with steering fault"); return 0; }
+    if (argc>1 && strcmp(argv[1],"link-missing")==0) { test_link_restart(false,-1); puts("PASS: J15 restart without power flags"); return 0; }
+    if (argc>1 && strcmp(argv[1],"link-charge")==0) { test_link_restart(false,0x1c); puts("PASS: J15 restart stops charging"); return 0; }
     if (argc>1 && strcmp(argv[1],"overcurrent")==0) { test_disconnect(true); puts("PASS: overcurrent latch"); return 0; }
     if (argc>1 && strcmp(argv[1],"hot-drive")==0) { test_hot_drive_stop(); puts("PASS: heat stops running wheels"); return 0; }
     if (argc>1 && strcmp(argv[1],"heat")==0) { test_motor_heat(); puts("PASS: motor heat latch"); return 0; }
     if (argc>1 && strcmp(argv[1],"diagnostics")==0) { test_diagnostics(); puts("PASS: control diagnostics"); return 0; }
-    if (argc>1 && strcmp(argv[1],"cm4-uart")==0) { test_yaw(); test_cm4_uart(); puts("PASS: J15 SPI commands and feedback, J13 maintenance isolation"); return 0; }
+    if (argc>1 && strcmp(argv[1],"sbc-spi")==0) { test_yaw(); test_sbc_spi(); puts("PASS: J15 SPI commands and feedback"); return 0; }
     if (argc>1 && strcmp(argv[1],"rtt-buttons")==0) { test_rtt_buttons(); puts("PASS: RTT button mode, release, lease and physical takeover"); return 0; }
     if (argc>1 && strcmp(argv[1],"gyro-hold")==0) { test_gyro_hold(); puts("PASS: IMU heading hold, wheel slip and gyro loss"); return 0; }
     if (argc>1 && strcmp(argv[1],"rtt-manual")==0) { test_rtt_manual(); puts("PASS: RTT manual drive, steering, lease and mode interlocks"); return 0; }

@@ -10,9 +10,9 @@ import time
 import urllib.request
 
 if __package__:
-    from .device import API, DIRECT, TARGET, HERE, checked, render
+    from .device import API, TARGET, HERE, checked, render
 else:
-    from device import API, DIRECT, TARGET, HERE, checked, render
+    from device import API, TARGET, HERE, checked, render
 
 ROOT = HERE.parents[1]
 SYSTEM = Path("/etc/systemd/system")
@@ -31,7 +31,7 @@ def verify(cfg):
     for _ in range(15):
         time.sleep(1)
         if cfg["startup"] == "direct":
-            ready = all(active(name) for name in DIRECT) and not active(API)
+            ready = active(TARGET) and not active(API)
             consecutive = consecutive + 1 if ready else 0
             if consecutive >= 3:
                 return
@@ -52,7 +52,7 @@ def install(stage, user):
     home = pwd.getpwnam(user).pw_dir
     units = render(cfg, user, home, str(ROOT))
     target = TARGET if cfg["startup"] == "direct" else API
-    opposite = [API] if target == TARGET else [TARGET, *DIRECT]
+    opposite = [API] if target == TARGET else [TARGET]
     if any(active(name) for name in opposite):
         raise RuntimeError("別の起動方式が稼働中です。先に停止してください")
     if target == API and not (ROOT / "cm4/camera/dist/cam_server_v3").is_file():
@@ -75,8 +75,8 @@ def install(stage, user):
         for dest in files:
             if dest.exists():
                 shutil.copy2(dest, backup / dest.name)
-        stop = [target, *DIRECT] if target == TARGET else [API]
-        if running or (target == TARGET and any(map(active, DIRECT))):
+        stop = [target]
+        if running:
             systemctl("stop", *stop)
         try:
             for dest, src in files.items():

@@ -1,6 +1,6 @@
-# J15 SPI2の上位通信とJ13 UARTの保守
+# J15 SPI2の上位通信
 
-Debug、Release、A/BともにMainの[J15](hardware.md#spiとcs)で[指令・帰還](../../../specs/common/atlas_spi.md)を扱う。A/B用FWは `Script/build_atlas.ps1` で生成する。J13 UARTからの走行指令は受け付けない。A/B版の[保守要求](atlas_update.md)にはJ15またはJ13、[Atlas Subの更新](atlas_update.md#cubie-a7zからatlas-subを更新する)にはJ15とCAN1を使う。
+Debug、Release、A/BともにMainの[J15](hardware.md#spiとcs)で[指令・帰還](../../../specs/common/atlas_spi.md)を扱う。A/B用FWは `Script/build_atlas.ps1` で生成する。A/B版の[保守要求](atlas_update.md)にはJ15、[Atlas Subの更新](atlas_update.md#cubie-a7zからatlas-subを更新する)にはJ15とCAN1を使う。
 
 [受信DMA](drivers.md#j15のspi2指令と帰還)から取得した指令をCS区間ごとに検査する。空読みでは受理番号も受信時刻も更新されない。帰還の周期番号は生成ごとに進む。
 
@@ -10,16 +10,8 @@ Debug、Release、A/BともにMainの[J15](hardware.md#spiとcs)で[指令・帰
 
 | 方向 | フレーム | 実装 |
 |---|---|---|
-| SBC → Main | [Orion互換72 byte指令](../../../specs/common/control_packet.md#cm4main-パケット72-バイト) | `0xFE`で同期し、byte 0～70の加算チェックサムを検証。64 byte本体を既存の`UPPER_CM4`入力へ渡す。種別3・5は既存の上位入力判定に従う。`FWVR`／`FWUP`は走行入力から除外。A/B構成で[Atlas保守要求](atlas_update.md)だけ別処理 |
+| SBC → Main | [Orion互換72 byte指令](../../../specs/common/control_packet.md#cm4main-パケット72-バイト) | `0xFE`で同期し、byte 0～70の加算チェックサムを検証。64 byte本体を既存の`UPPER_CM4`入力へ渡す。種別3・5は既存の上位入力判定に従う。`FWVR`／`FWUP`は走行入力から除外。[Atlas保守要求](atlas_update.md)は専用の240 byte転送で処理 |
 | Main → SBC | [移動計測](../../../specs/common/feedback_packet.md#atlasの移動計測)＋[共通128 byteフィードバック](../../../specs/common/feedback_packet.md)＋[駆動状態通知](../../../specs/common/drive_status.md) | `AB EB`（4WS）、CRC-8/ATM、最後に受理した上位指令の`check_counter`、TX登録数を格納。[制御診断](../../../specs/common/drive_status.md#atlasの制御診断)と[操舵範囲](../../../specs/common/drive_status.md#atlasの操舵範囲)を加えた248 byteの帰還を8 msごとに生成する。未送信分は最新1件で上書きされる。周辺基板のFW更新中は生成されない。 |
-
-## J13の保守UART通信
-
-Main側はLPUART1の **PC0 RX／PC1 TX、1,000,000 baud、8N1、フロー制御なし**。接続先SBCの機種・ポートは固定しない。実機結合時は両端の信号レベル、TXとRXの交差、共通GNDを確認する。デバッグ端子はUART4を使う。
-
-`mother_4steer_v3`のJ13は1番がGND、2番がMain RX（PC0、`CM4_TX`）、3番がMain TX（PC1、`CM4_RX`）。Radxa ZEROのUART_AO_Bを使う場合、J13の1・2・3番をそれぞれZEROの物理ピン9・11・7に接続する。
-
-RXはDMA1 Channel3の512 byte循環バッファ、TXはChannel4の専用バッファを使う。LPUART1と両DMA IRQはBoard側が管理する。受信欠落・UARTエラー後は途中のフレームを破棄する。フレーム検証・入力の公開・フィードバックの生成はメインループで行う。
 
 ## 上位入力と移動計測
 
@@ -34,7 +26,7 @@ C610のエンコーダー差分を4輪別に積算する。受信間隔が8 ms�
 通常の72バイトフレームで同期とチェックサムが正しければRXが更新される。FWVR・FWUPは除外する。上位入力の形式と連番の検査に合格した場合にOKが更新され、受理番号が変わった場合にCHGが更新される。初期番号は0。初回の番号が0なら変化実績は付かない。UART4の `0` で確認できる。
 
 - 未受信はNONE。RXが500 ms以上前ならLOST、受信が続いても受理がないか500 ms以上前ならREJECT、受理が続いても番号変化がないか500 ms以上前ならFIXEDになる。その他はOK。
-- 起動後に受理番号が変化した実績があり、SW7が2以外でLOSTが連続6000 ms続くとMainが再起動される。正常フレームが戻るか、J15またはJ13の保守要求が受理されると切断継続時間はリセットされる。上位入力の250 msと手動走行の100 msの期限は変わらない。
+- 起動後に受理番号が変化した実績があり、SW7が2以外でLOSTが連続6000 ms続くとMainが再起動される。正常フレームが戻るか、J15の保守要求が受理されると切断継続時間はリセットされる。上位入力の250 msと手動走行の100 msの期限は変わらない。
 - 周辺起動未完了、Fault保持中、ステア・電源FW更新ロック中、RTT上位指令やボタン代行中、モーター操作中、物理キーが離されていない場合、キッカー待機・ドリブラー動作中は再起動を抑止し、継続時間をリセットする。抑止解除後も断が続く場合はそこから6000 msを計る。
 - 上位通信断による自動再起動の対象はMainだけ。Vision無効でも正常フレームが届いていれば再起動されない。電源の過電流などのFaultに自動解除や再試行はない。
 - 再起動直前にリセット要因をクリアしてTAMPのBKP2Rに通信断の印が記録される。Mainの起動時に一度だけ読み出され、ソフトリセットかつ電圧低下・ウォッチドッグ・低電力・オプションバイトのリセット要因がない場合に限り、[周辺基板へのリセット要求が省略される](atlas_bringup.md#起動時の周辺基板リセット)。BKP0RとBKP1RはA/Bブート用に予約されている。

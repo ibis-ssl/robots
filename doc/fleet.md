@@ -8,12 +8,12 @@ uv sync --extra fleet
 
 ## インベントリ
 
-[台帳の例](../host/fleet.example.json)をローカルにコピーし、実機の構成名、SSHユーザー、機体番号を設定します。パスワードや鍵は台帳に書きません。以下はAtlas ZEROを0番、Orion CM4を1番とする例です。
+[台帳の例](../host/fleet.example.json)をローカルにコピーし、実機の構成名、SSHユーザー、機体番号を設定します。パスワードや鍵は台帳に書きません。以下はAtlas A7Zを0番、Orion CM4を1番とする例です。
 
 ```json
 {
   "hosts": [
-    {"machine_no": 0, "profile": "atlas-zero", "ssh_user": "radxa"},
+    {"machine_no": 0, "profile": "atlas-cubie-a7z", "ssh_user": "radxa"},
     {"machine_no": 1, "profile": "orion-cm4", "ssh_user": "ibis"}
   ]
 }
@@ -116,7 +116,7 @@ uv run cm4-fleet push-config --all --target file --file .\local-note.txt --remot
 
 `--target env` は `~/.orion_deploy/env` に配置され、`cm4/deploy/systemd/control_server.service` の `EnvironmentFile` から読み込まれます。反映には `sudo systemctl daemon-reload && sudo systemctl restart control_server.service` が必要です(次回 `cm4-fleet deploy` を実行した際にも `cm4/update.sh` が同じ再起動を行うため自動的に反映されます)。
 
-`--target file` / `--remote-path` で git 管理下のパス(`Orion_CM4/` 配下でリポジトリに追跡されているファイル)を指定しないでください。次回 `cm4-fleet deploy` の展開で上書きされ、変更が消えます。機体固有の恒久的な設定は `.orion_deploy/` 配下など git 管理外の場所に配置してください。
+`--target file` / `--remote-path` で git 管理下のパス(`robots/` 配下でリポジトリに追跡されているファイル)を指定しないでください。次回 `cm4-fleet deploy` の展開で上書きされ、変更が消えます。機体固有の恒久的な設定は `.orion_deploy/` 配下など git 管理外の場所に配置してください。
 
 ## ステータス確認
 

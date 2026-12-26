@@ -25,7 +25,7 @@ sources = [
     'Application/App/app_power_features.c', 'Application/App/app_power_update.c',
     'Tests/test_peripherals.c', 'Application/App/app_monitor.c', 'Application/App/app_yaw.c',
     'Application/App/app_oled_pages.c', 'Application/App/app_oled_rx.c', 'Application/App/app_upper_input.c',
-    'Application/App/app_sub_update.c', 'Application/App/app_cm4_uart.c', 'Application/Board/board_cm4_uart.c', 'Application/Protocol/cm4_uart_packet.c',
+    'Application/App/app_sub_update.c', 'Application/App/app_sbc_spi.c', 'Application/Protocol/sbc_spi_packet.c',
     'Application/Board/board_imu_spi.c', 'Application/Board/board_oled_i2c.c',
     'Application/Device/imu.c', 'Application/Device/oled.c',
     'Application/Device/orion_can.c', 'Application/Protocol/orion_telemetry.c',
@@ -60,7 +60,7 @@ subprocess.run([str(exe), 'upper-oled'], check=True, cwd=out)
 for case in ('link-diag', 'diagnostics', 'heat', 'hot-drive', 'disconnect', 'overcurrent',
              'link-restart', 'link-fault', 'link-missing', 'link-charge'):
     subprocess.run([str(exe), case], check=True, cwd=out)
-subprocess.run([str(exe), 'cm4-uart'], check=True, cwd=out)
+subprocess.run([str(exe), 'sbc-spi'], check=True, cwd=out)
 subprocess.run([str(exe), 'rtt-buttons'], check=True, cwd=out)
 subprocess.run([str(exe), 'gyro-hold'], check=True, cwd=out)
 subprocess.run([str(exe), 'rtt-manual'], check=True, cwd=out)

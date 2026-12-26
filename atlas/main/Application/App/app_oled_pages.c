@@ -863,7 +863,7 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
             row(6, "EST %ld MDEG", lroundf(yaw_deg * 1000.0f));
         }
         row(1, "%s %s", source, vision);
-        if (app_motor_j13_state() == J13_ACTIVE) {
+        if (app_motor_j15_state() == J15_ACTIVE) {
             row(7, "REL %d MRAD", app_motor_manual_yaw_mrad());
         }
         if (upper.source != UPPER_NONE) {

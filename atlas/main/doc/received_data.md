@@ -51,7 +51,7 @@ Atlas Subの3種類の通知は500 µsごとに順番に送信される。各ID�
 
 ## J15 SPI2とRTTの上位入力
 
-[J15 SPI2](cm4_uart.md)では72バイトの指令の同期とチェックサムが検査され、先頭64バイトが[上位入力](../Application/App/app_upper_input.c)に渡される。RTTの `cmd` は同じ64バイトを16進文字列で受ける。以下の位置は本体の先頭を0とする。[共通仕様](../../../specs/common/control_packet.md)のうち、Mainで解釈される値を示す。
+[J15 SPI2](sbc_spi.md)では72バイトの指令の同期とチェックサムが検査され、先頭64バイトが[上位入力](../Application/App/app_upper_input.c)に渡される。RTTの `cmd` は同じ64バイトを16進文字列で受ける。以下の位置は本体の先頭を0とする。[共通仕様](../../../specs/common/control_packet.md)のうち、Mainで解釈される値を示す。
 
 | 位置・形式 | データ | 表示上の注意 |
 |---|---|---|
@@ -74,7 +74,7 @@ J15 SPI2でバイト列が届いていても指令が受理されるとは限ら
 | SW7・SW8～10 | DIP 4入力と接点閉成を1としたモードコード、SW_90・SW_1・SW_2の生レベル | SW8～10はLowで押下。RTTのボタン代行と区別 |
 | UART4 | 数字、改行、Backspace、DEL、? | デバッグ表示の選択・一覧用。走行入力には使われない |
 
-IMU_FSYNCにはGPIO読取りAPIがあるが通常の周期取得はない。PHOTO_0/1・BATT_VはADC取得対象外。OLEDのI²C応答は接続・転送診断に使われる。[基礎ドライバ](drivers.md)・[センサー仕様](peripherals.md)・[方位補正](cm4_uart.md#機体方位の補正)を参照する。
+IMU_FSYNCにはGPIO読取りAPIがあるが通常の周期取得はない。PHOTO_0/1・BATT_VはADC取得対象外。OLEDのI²C応答は接続・転送診断に使われる。[基礎ドライバ](drivers.md)・[センサー仕様](peripherals.md)・[方位補正](sbc_spi.md#機体方位の補正)を参照する。
 
 ## 保守・操作用の入力
 
@@ -86,10 +86,8 @@ IMU_FSYNCにはGPIO読取りAPIがあるが通常の周期取得はない。PHOT
 | CAN2電源 6C4・6B4 | ビルドID・CRC32C、更新応答の命令・結果・ノード・トークン・値。再起動後は215も確認 | 版、書込み位置、更新結果 |
 | RTTの操作・照会 | SW7指定とボタンビット・解除、入力状態、温度、モーター状態、FF、キャリブレーション・継続、正逆転・継続、ベンチ設定、停止 | 代行中か、実行中の試験、停止理由。ボタン代行は150 msで失効 |
 | RTTのfw・pwr系 | 対象、サイズ、CRC、電源ビルドID、位置、分割データ、確定・中断、状態・版照会 | 更新対象、受領済み・書込み済みバイト数、エラー |
-| A/BアプリのJ13 | FWUPとATJ13識別、対象、操作、連番、長さ、引数、データ、CRC32C。情報・版照会、周辺更新、Main更新への移行・再起動・確定 | 通常の指令と分離。FWVRも走行入力から除外 |
-| MainブートのJ13 | OFW1の照会、開始、分割データ、完了、再起動。連番、長さ、サイズ、位置、CRCを照合 | ブート中はアプリのOLED処理は動作しない |
 
-保守応答の一部は照合に使われた後に破棄される。受信内容のすべてが常時参照できるわけではない。[起動処理](../Application/App/app_board_reset.c)・[RTT](../Application/App/app_host_rtt.c)・[ステア更新](../Application/App/app_steer_update.c)・[電源更新](../Application/App/app_power_update.c)・[アプリ保守](../Application/App/app_atlas_update.c)・[ブート受信](../Bootloader/Src/boot_uart_update.c)を参照する。
+保守応答の一部は照合に使われた後に破棄される。受信内容のすべてが常時参照できるわけではない。[起動処理](../Application/App/app_board_reset.c)・[RTT](../Application/App/app_host_rtt.c)・[ステア更新](../Application/App/app_steer_update.c)・[電源更新](../Application/App/app_power_update.c)・[アプリ保守](../Application/App/app_atlas_update.c)・[ブート受信](../Bootloader/Src/boot_spi_update.c)を参照する。
 
 ## Main内で生成される診断値
 

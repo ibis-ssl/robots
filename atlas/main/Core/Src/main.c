@@ -99,7 +99,6 @@ int main(void)
   MX_FDCAN1_Init();
   MX_FDCAN2_Init();
   MX_I2C1_Init();
-  MX_LPUART1_UART_Init();
   MX_UART4_Init();
   MX_SPI1_Init();
   MX_SPI2_Init();

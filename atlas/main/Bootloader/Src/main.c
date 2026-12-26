@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include "boot_config.h"
 #include "boot_image.h"
-#include "boot_uart_update.h"
 #include "boot_update.h"
 #include "stm32g474xx.h"
 
@@ -26,8 +25,6 @@ int main(void)
 
   if (request == BOOT_REQUEST_SPI && argument <= BOOT_SLOT_B &&
       boot_slot_is_valid((boot_slot_t)argument, false, NULL)) boot_spi_update((boot_slot_t)argument);
-  if (request == BOOT_REQUEST_UPDATE && argument <= BOOT_SLOT_B &&
-      boot_slot_is_valid((boot_slot_t)argument, false, NULL)) boot_uart_update((boot_slot_t)argument);
   if (request == BOOT_REQUEST_CONFIRM && argument <= BOOT_SLOT_B) (void)boot_confirm_slot((boot_slot_t)argument);
 
   boot_slot_t slot;

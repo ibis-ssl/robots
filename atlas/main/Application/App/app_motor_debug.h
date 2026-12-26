@@ -33,10 +33,10 @@ void app_motor_debug_latch_fault(void);
 void app_motor_debug_process(uint32_t now, uint8_t selected, user_switch_t key, bool remote_button);
 motor_debug_state_t app_motor_debug_status(void);
 typedef enum {
-    J13_WAIT = 0, J13_READY = 1, J13_ACTIVE = 2, J13_CALIBRATING = 3,
-    J13_FAULT = 4, J13_BOOTING = 5, J13_BOOT_FAILED = 6, J13_OTHER = 7
-} j13_drive_state_t;
-j13_drive_state_t app_motor_j13_state(void);
+    J15_WAIT = 0, J15_READY = 1, J15_ACTIVE = 2, J15_CALIBRATING = 3,
+    J15_FAULT = 4, J15_BOOTING = 5, J15_BOOT_FAILED = 6, J15_OTHER = 7
+} j15_drive_state_t;
+j15_drive_state_t app_motor_j15_state(void);
 const char *app_motor_manual_status(void);
 const char *app_motor_manual_reason(void);
 int app_motor_manual_yaw_mrad(void);

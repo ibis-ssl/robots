@@ -2,7 +2,7 @@
 
 ## Cubie A7ZとMain経由の更新
 
-Sub更新対応のSPI版4WS MainのCAN1に接続する。WeActは不要。通常起動の状態で駆動を止め、電源を維持する。本プロジェクトのルートで `python Script/build_can.py` を実行し、出力されたAtlasSubBoard.asbを使う。PCからOrion_CM4の `cm4/firmware/atlas_sub_remote.py` でinfo、plan、applyの順に実行する。手順はOrion_CM4の `doc/firmware_update.md` を参照する。消去後の中断時は同じファイルでapplyをやり直す。
+Sub更新対応のSPI版4WS MainのCAN1に接続する。WeActは不要。通常起動の状態で駆動を止め、電源を維持する。本プロジェクトのルートで `python Script/build_can.py` を実行し、出力されたAtlasSubBoard.asbを使う。PCからrobotsの `cm4/firmware/atlas_sub_remote.py` でinfo、plan、applyの順に実行する。手順はrobotsの `doc/firmware_update.md` を参照する。消去後の中断時は同じファイルでapplyをやり直す。
 
 ## WeActによる直接更新
 
@@ -10,14 +10,14 @@ Arm GNU Toolchain と Python 3、pyserial を使う。作業場所はこのプ�
 
 ~~~powershell
 python Script/build_can.py
-$tool = "$HOME/Documents/Orion_CM4/cm4/firmware/mcu_update.py"
+$tool = "$HOME/Documents/robots/cm4/firmware/mcu_update.py"
 $pkg = (Get-ChildItem build/can/*/AtlasSubBoard.asb | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 python $tool atlas info --sub-can COM12
 python $tool atlas plan --sub-can COM12 --sub $pkg
 python $tool atlas apply --sub-can COM12 --sub $pkg
 ~~~
 
-ビルド成功後、表示された出力先とplanの対象IDを確認してからapplyを実行する。同じビルドID・CRC32Cなら書き込みは省略される。プロジェクト単独では `python Script/can_update.py --port COM12` で照会し、`--write $pkg` を付けて再書き込みできる。PC版の同じ処理は Orion_CM4/cm4/firmware/atlas_sub_can.py に収録している。
+ビルド成功後、表示された出力先とplanの対象IDを確認してからapplyを実行する。同じビルドID・CRC32Cなら書き込みは省略される。プロジェクト単独では `python Script/can_update.py --port COM12` で照会し、`--write $pkg` を付けて再書き込みできる。PC版の同じ処理は robots/cm4/firmware/atlas_sub_can.py に収録している。
 
 ## 初回導入と復旧
 

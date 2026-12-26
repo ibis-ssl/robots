@@ -12,3 +12,5 @@
 | ORION_boost_v4 | [PDF](power/schematic.pdf) | [表](power/F.svg)・[裏](power/B.svg) |
 
 [ステアの端子割り当て](steer/PIN_ASSIGNMENT.md)と[A7Z給電基板のJ13](a7z/Pinout.md)を参照してください。
+
+[ステア基板の外部エンコーダー接続](../steer/doc/hardware_dual_dc_motor_driver_v4.md#62-磁気エンコーダーコネクター)を参照してください。

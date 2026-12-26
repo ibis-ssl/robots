@@ -2,7 +2,9 @@
 
 AtlasとOrionのFW、機体上のソフトウェア、PCツールをまとめる公開リポジトリです。[構成とビルド手順](doc/overview.md)から各機種の実装と基板資料を参照できます。
 
-[SBC全体構成図（PDF）](doc/sbc_layers.pdf)
+AtlasはCubie A7ZとSPI2、OrionはRaspberry Pi CM4とUARTを使います。機体上の設置先はどちらも `~/robots` です。
+
+[セットアップ](SETUP.md)・[SBC全体構成図（PDF）](doc/sbc_layers.pdf)
 
 | 場所 | 内容 |
 | --- | --- |

@@ -3,9 +3,8 @@
 #include "App/app_board_reset.h"
 #include "App/app_monitor.h"
 #include "App/app_diagnostics.h"
-#include "App/app_cm4_uart.h"
+#include "App/app_sbc_spi.h"
 #include "App/app_oled_rx.h"
-#include "Board/board_cm4_uart.h"
 #include "App/app_motor_debug.h"
 #include "App/app_power_features.h"
 #include "Board/board_control_timer.h"
@@ -20,10 +19,10 @@
 #include <stdio.h>
 
 typedef enum {
-    CMD, MOTOR, DRIBBLER, KICKER, MOUSE, ODOM, MOTION, VEL, LATENCY, SYSTEM, UART_RAW, J13_ERRORS, CAN_TX, FAULTS, PAGE_COUNT
+    CMD, MOTOR, DRIBBLER, KICKER, MOUSE, ODOM, MOTION, VEL, LATENCY, SYSTEM, UART_RAW, CAN_TX, FAULTS, PAGE_COUNT
 } page_t;
 static const char *const names[] = {
-    "CMD", "MOTOR", "DRIBBLER", "KICKER", "MOUSE", "ODOM", "MOTION", "VEL", "LATENCY", "SYSTEM", "UART RAW", "J13 ERR", "CAN TX", "FAULT",
+    "CMD", "MOTOR", "DRIBBLER", "KICKER", "MOUSE", "ODOM", "MOTION", "VEL", "LATENCY", "SYSTEM", "UART RAW", "CAN TX", "FAULT",
 };
 enum { REPORT_MS = 100, POWER_FRESH_MS = 2500, LINE_MAX = 198 };
 static page_t page;
@@ -58,7 +57,6 @@ static void read_keys(void)
         page_t next = page;
         if (key >= '0' && key <= '9') { next = (page_t)(key - '0'); }
         else if (key == '>') { next = UART_RAW; }
-        else if (key == 'j') { next = J13_ERRORS; }
         else if (key == 't') { next = CAN_TX; }
         else if (key == 'f') { next = FAULTS; }
         else if (key == '\r' || (key == '\n' && !previous_cr)) { next = (page + 1U) % PAGE_COUNT; }
@@ -365,13 +363,6 @@ void app_debug_uart_process(uint32_t now)
             else { append("%lu", (unsigned long)ages[i]); }
         }
         append(" CNT=%u REP=%lu SUMERR=%lu", s.counter, (unsigned long)s.repeats, (unsigned long)s.checksum_errors);
-        break;
-    }
-    case J13_ERRORS: {
-        board_cm4_errors_t e = board_cm4_errors();
-        append("PE=%lu FE=%lu NE=%lu ORE=%lu DMA=%lu OVR=%lu REC=%lu FAIL=%lu",
-            (unsigned long)e.pe, (unsigned long)e.fe, (unsigned long)e.ne, (unsigned long)e.ore,
-            (unsigned long)e.dma, (unsigned long)e.overflow, (unsigned long)e.recovered, (unsigned long)e.failed);
         break;
     }
     case LATENCY: {

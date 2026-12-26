@@ -47,7 +47,7 @@ uv run --extra main-gui main-network-gui
 uv run --extra main-gui main-network-gui --machine-no 0 --interface-ip 192.168.20.155 --udp-port 12345
 ```
 
-機体側で[指令・feedbackの両ブリッジ](bridge.md)を起動し、他の指令元を停止します。既定の0番機はRadxa ZERO（`192.168.20.100:12345`、`/dev/ttyAML1`）です。
+機体側で[指令・feedbackの両ブリッジ](bridge.md)を起動し、他の指令元を停止します。既定の0番機はCubie A7Z（`192.168.20.100:12345`、`/dev/spidev2.0`）です。
 受信状態欄には同期値から判別した機種を表示します。Orionの受信時は4WS専用の操作を許可せず、停止指令だけを送ります。通常は起動時から50 Hzで停止指令が送信されます。送信先とPC側IPは起動引数で指定でき、PC側IPの既定値 `auto` では機体への経路を使います。
 受信待ち、フォーカス喪失、DualSense切断、feedback途絶（500 ms）では停止を送ります。画面更新が150 ms途絶した場合と終了時は停止を送って連続送信を終了します。画面復帰後は停止状態から再開します。
 
@@ -61,7 +61,7 @@ Windowsで駆動状態のmulticastポート（0番機ではUDP 50400）を開け
 
 直接受信で有効な帰還が3秒以上届かない場合は、状態欄に「購読帰還待ち」と表示されます。状態欄にカーソルを合わせてPC側IPを確認してください。機体の停止を確認してGUIを閉じ、次の順に切り分けます。
 
-1. 0番機では `ping 192.168.20.100` で疎通を確認します。応答があり、帰還が届かない場合は、Radxaで `systemctl is-active orion-feedback` を実行し、購読パケット（UDP 12360宛て）がRadxaに届いているかを `sudo timeout 5 tcpdump -ni orionwifi -c 5 'udp dst port 12360'` で確認します。
+1. 0番機では `ping 192.168.20.100` で疎通を確認します。応答があり、帰還が届かない場合は、Radxaで `systemctl is-active atlas-spi` を実行し、購読パケット（UDP 12360宛て）がRadxaに届いているかを `sudo timeout 5 tcpdump -ni wlan0 -c 5 'udp dst port 12360'` で確認します。
 2. Radxaが送信中でPCの機体用NICに届かない場合は、Windowsで機体用Wi-Fiだけを切断し、同じSSIDへ再接続します。インターネット用の接続は維持します。
 3. PCで `uv run robot-feedback-receiver --machine-no 0 --max-packets 1 --receive-timeout 5` を実行します。これは指令を送らず、直接受信を確認するコマンドです。受信後にGUIを開きます。
 

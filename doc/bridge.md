@@ -1,8 +1,12 @@
-# CM4ブリッジ実装
+# SBCの中継処理
 
-この文書は`cm4/bridge/`のプロセス構成、起動オプション、CM4内の受信と転送を説明する。AI・CM4・Main間のバイト配置と単位は[制御パケット](../specs/common/control_packet.md)、[位置制御設定](../specs/common/config_packet.md)、[feedback](../specs/common/feedback_packet.md)を参照する。機器間の停止条件は[停止判定](../specs/common/safety_stop.md)を正本とする。
+[共通の中継処理](../shared/bridge/)と機種別の起動方法を説明します。AI・CM4・Main間のバイト配置と単位は[制御パケット](../specs/common/control_packet.md)、[位置制御設定](../specs/common/config_packet.md)、[feedback](../specs/common/feedback_packet.md)を参照する。機器間の停止条件は[停止判定](../specs/common/safety_stop.md)を参照してください。
 
 ## プロセス構成
+
+Atlasは `atlas-spi.service` から[専用の起動スクリプト](../atlas/sbc/atlas_spi.py)を実行します。指令と帰還はソケットで接続され、帰還側だけがSPI2を開きます。SPI用ソケットを渡さずに `--machine atlas` を指定すると起動に失敗します。[配線と起動方法](#cubie-a7zの指令と帰還)を参照してください。
+
+### Orionの起動とUART
 
 `cm4/lancher.py`の`POST /start`が`ai_cmd_v2.out`、`robot_feedback.out`、`cam_server_v3`を起動する。`/stop`はそれぞれを停止する。`/status`は`ai_cmd_v2.out`の存在だけで判定するため、feedbackやカメラを含む全機能の正常性は保証しない。
 
@@ -55,11 +59,11 @@ feedbackは`127.0.0.1`にbindして受け、`robot_feedback_packet.h`の共有�
 
 ## robot_feedback.out
 
-`forward_robot_feedback.cpp`をビルドしたバイナリで、UARTの唯一の読み手である。デバイスは既定で`/dev/serial0`を開き、`ORION_CM4_SERIAL_PORT`で変更できる。同期を探してフレームを組み立て、共有ヘッダの検証を通過したものだけを、購読者へのunicastとloopbackへ渡す。購読はUDP `12360`で受け、購読パケットの送信元ip:portが返送先になる（TTL既定5 s、上限8、[購読仕様](../specs/common/feedback_subscription.md)）。購読者がいない間は外部へ送らない。
+`forward_robot_feedback.cpp`をビルドしたバイナリで、OrionではUARTの唯一の読み手である。Orionのデバイスは既定で`/dev/serial0`を開き、`ORION_CM4_SERIAL_PORT`で変更できる。同期を探してフレームを組み立て、共有ヘッダの検証を通過したものだけを、購読者へのunicastとloopbackへ渡す。購読はUDP `12360`で受け、購読パケットの送信元ip:portが返送先になる（TTL既定5 s、上限8、[購読仕様](../specs/common/feedback_subscription.md)）。購読者がいない間は外部へ送らない。
 
 `-n`には機体IDではなくCM4のIP末尾を渡す。たとえばID 4では`-n 104`とする。`lancher.py`が自動設定する。外部宛先は[ネットワーク仕様](../specs/common/system_overview.md#機体番号とネットワーク)、内部宛先は`127.0.0.1:(50000 + n)`である。
 
-Orionと4WSのUART受信は[共通ヘッダ](../specs/common/feedback_packet.md#ヘッダ)で機種を識別し、Orionの共通帰還はそのまま両宛先へ送る。Cubie A7ZではSPI2から読み出した4WSの共通帰還も同じ経路で配信する。
+OrionのUART受信とAtlasのSPI受信は[共通ヘッダ](../specs/common/feedback_packet.md#ヘッダ)で機種を識別し、Orionの共通帰還はそのまま両宛先へ送る。Cubie A7ZではSPI2から読み出した4WSの共通帰還も同じ経路で配信する。
 
 ### Atlasの移動推定
 
@@ -165,14 +169,11 @@ a7z-spi-probe --hz 1000000 --count 1000
 0番機では上記の配線とオーバーレイを使い、Mainに `Script/build_atlas.ps1` のFWを搭載する。[全基板のFW更新](firmware_update.md#cubie-a7zから全基板をspiで更新する)にもJ15を使う。A7Z側ではradxaユーザーとspidevグループを使う。リポジトリのルートから次を実行する。
 
 ~~~sh
-bash cm4/build.sh --no-tests --targets=bridge
-sudo install -d /opt/atlas-spi
-sudo install -m755 cm4/bin/ai_cmd_v2.out cm4/bin/robot_feedback.out atlas/sbc/atlas_spi.py /opt/atlas-spi/
-sudo install -m644 cm4/deploy/systemd/atlas-spi.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now atlas-spi
+cd ~/robots
+bash cm4/setup.sh atlas-cubie-a7z 0
+systemctl is-active atlas-spi
 ~~~
 
-wlan0に192.168.20.100が付くと2プロセスが起動される。UDP 12345で受けた指令は専用ソケットで帰還側に渡される。帰還側だけが/dev/spidev2.0を開き、[SPI2転送](../specs/common/atlas_spi.md)を繰り返す。待機中の指令は8 ms未満の最新1件だけを送る。片方が終了すると両方が再起動される。UART版と同時に起動しない。
+wlan0に192.168.20.100が付くと2プロセスが起動される。UDP 12345で受けた指令は専用ソケットで帰還側に渡される。帰還側だけが/dev/spidev2.0を開き、[SPI2転送](../specs/common/atlas_spi.md)を繰り返す。待機中の指令は8 ms未満の最新1件だけを送る。片方が終了すると両方が再起動される。
 
 PCからUDP 12360で共通帰還を購読し、停止指令の番号と帰還のbyte 3を照合する。駆動状態、制御診断、操舵範囲、移動推定診断は224.5.20.100のUDP 50400で受信する。

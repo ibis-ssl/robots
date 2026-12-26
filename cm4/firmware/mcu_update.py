@@ -7,7 +7,6 @@ from pathlib import Path
 import struct
 import time
 
-import serial
 
 if __package__:
     from . import atlas_updater as at, fw_version_reader as vr, main_ab_updater as ab, sub_can_updater_v2 as can
@@ -156,15 +155,14 @@ def execute(machine, read, write, images, expected, apply):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("machine", choices=("atlas", "orion"))
+    parser.add_argument("machine", choices=("orion",))
     parser.add_argument("action", choices=("info", "plan", "apply"))
     parser.add_argument("--port")
-    for name in dict.fromkeys((*SLOTS, *ATLAS, *ORION)):
+    for name in dict.fromkeys((*SLOTS, *ORION)):
         parser.add_argument("--" + name.replace("_", "-"), type=Path)
     args = parser.parse_args()
-    atlas = args.machine == "atlas"
-    port = args.port or ("/dev/ttyAML1" if atlas else "/dev/serial0")
-    allowed = (*SLOTS, *(ATLAS if atlas else ORION))
+    port = args.port or "/dev/serial0"
+    allowed = (*SLOTS, *ORION)
     paths = {k: v for k, v in vars(args).items() if isinstance(v, Path)}
     if set(paths) - set(allowed) or ("main_a" in paths) != ("main_b" in paths):
         parser.error("対象機種と指定基板、Main A/Bの組み合わせを確認してください")
@@ -172,29 +170,13 @@ def main():
         parser.error("infoはファイル指定不要、plan/applyは更新する基板のbinを指定してください")
     images = {k: path.read_bytes() for k, path in paths.items()}
     expected = {k: identify(args.machine, k, data) for k, data in images.items()}
-    if atlas:
-        at.check_services(port)
-        with serial.Serial(port, ab.UART_BAUD, timeout=.015, write_timeout=2, exclusive=True) as uart:
-            time.sleep(.4)
-            uart.reset_input_buffer()
-            link = at.Link(uart)
+    def write_orion(name, data, inv):
+        if name == "main":
+            ab.update_images(port, [data[k] for k in SLOTS])
+        else:
+            can.update_image(port, data[name], 0, False, *ORION[name])
 
-            def write_atlas(name, data, inv):
-                if name == "main":
-                    at.update_main(link, [data[k] for k in SLOTS])
-                else:
-                    at.update_can(link, ATLAS[name], data[name],
-                                  v2=name.startswith("steer") and inv.versions[name].v2)
-
-            execute("atlas", lambda: atlas_info(link), write_atlas, images, expected, args.action == "apply")
-    else:
-        def write_orion(name, data, inv):
-            if name == "main":
-                ab.update_images(port, [data[k] for k in SLOTS])
-            else:
-                can.update_image(port, data[name], 0, False, *ORION[name])
-
-        execute("orion", lambda: orion_info(port), write_orion, images, expected, args.action == "apply")
+    execute("orion", lambda: orion_info(port), write_orion, images, expected, args.action == "apply")
 
 
 if __name__ == "__main__":
