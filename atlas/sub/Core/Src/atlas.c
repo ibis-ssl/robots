@@ -85,7 +85,7 @@ bool telemetry(Telemetry * t, uint8_t byte, uint32_t now)
     t->bad++;
     return false;
   }
-  t->temperature = t->data[0];
+  t->temperature = (int8_t)t->data[0];
   t->centivolts = ((uint16_t)t->data[1] << 8) | t->data[2];
   t->centiamps = ((uint16_t)t->data[3] << 8) | t->data[4];
   t->mah = ((uint16_t)t->data[5] << 8) | t->data[6];
@@ -126,7 +126,7 @@ static void schedule(Report *t, uint32_t payload, unsigned ticks)
   t->remaining = ticks;
 }
 
-void report_schedule(Reports *r, uint32_t ball, uint32_t speed_event, float voltage)
+void report_schedule(Reports *r, uint32_t ball, const Telemetry *esc, float voltage)
 {
   Report *b = &r->tx[REPORT_BALL];
   Report *s = &r->tx[REPORT_SPEED];
@@ -134,10 +134,13 @@ void report_schedule(Reports *r, uint32_t ball, uint32_t speed_event, float volt
   if (periodic) r->ball_due = 30;
   --r->ball_due;
   if (periodic || b->payload != ball) schedule(b, ball, 4);
-  if (speed_event & SPEED_READY) {
-    schedule(s, float_bits((float)(int16_t)speed_event), 4);
+  if (esc) {
+    // CAN1 0x204 bytes 4..7: centivolts LE, signed Celsius, status.
+    s->extra = esc->centivolts | ((uint32_t)(uint8_t)esc->temperature << 16) | (1UL << 24);
+    schedule(s, float_bits((float)(int16_t)esc->speed), 4);
     r->speed_timeout = 2 * TLM_TIMEOUT_MS;
   } else if (r->speed_timeout && !--r->speed_timeout) {
+    s->extra = 2UL << 24;  // Timeout, no last-known reading.
     schedule(s, 0, 4);
   }
   if (!r->volt_due) {

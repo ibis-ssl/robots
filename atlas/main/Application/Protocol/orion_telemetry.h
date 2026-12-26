@@ -12,4 +12,13 @@ typedef struct {
     int32_t integer[3];
 } orion_value_t;
 bool orion_telemetry_decode(uint16_t id, const uint8_t *data, uint8_t length, orion_value_t *out);
+// Atlas CAN1 only. CAN2 0x204 belongs to C610.
+typedef enum { ESC_LEGACY, ESC_VALID, ESC_TIMEOUT } atlas_esc_status_t;
+typedef struct {
+    float speed_raw;
+    uint16_t centivolts;
+    int8_t temperature_c;
+    atlas_esc_status_t status;
+} atlas_esc_t;
+bool atlas_esc_decode(const uint8_t *data, uint8_t length, atlas_esc_t *out);
 #endif

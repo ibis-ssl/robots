@@ -22,7 +22,7 @@ static bool armed_remote, dribbler_remote;
 static bool pad_charge_used, pad_kick_held;
 static const char *block;
 static app_mouse_status_t mouse;
-static struct { bool seen; uint32_t at; float speed_raw; } dribbler;
+static struct { bool seen; uint32_t at; atlas_esc_t esc; } dribbler;
 static struct { bool seen, detected; uint32_t at; } ball;
 
 void app_power_features_start(uint32_t now)
@@ -45,6 +45,13 @@ bool app_power_features_accept(board_can_bus_t bus, const board_can_frame_t *fra
     uint16_t id = frame->id;
     if (!((bus == POWER_BOARD_CAN_BUS && id == 0x241U) ||
           (bus == BOARD_CAN_1 && id == 0x204U) || id == 0x240U)) { return false; }
+    if (id == 0x204U) {
+        if (atlas_esc_decode(frame->data, frame->length, &dribbler.esc)) {
+            dribbler.seen = true;
+            dribbler.at = frame->received_ms;
+        }
+        return true;
+    }
     orion_value_t value;
     if (!orion_telemetry_decode(id, frame->data, frame->length, &value)) { return true; }
     if (id == 0x241U) {
@@ -72,8 +79,6 @@ bool app_power_features_accept(board_can_bus_t bus, const board_can_frame_t *fra
                 mouse.odom[i] = next[i];
             }
         }
-    } else if (id == 0x204U) {
-        dribbler.seen = true; dribbler.at = frame->received_ms; dribbler.speed_raw = value.value[0];
     } else {
         ball.seen = true;
         ball.detected = value.integer[0] == 1;
@@ -94,7 +99,7 @@ bool app_power_features_mouse(uint32_t now, app_mouse_status_t *out)
 
 bool app_power_features_dribbler(uint32_t now, float *speed_raw)
 {
-    *speed_raw = dribbler.speed_raw;
+    *speed_raw = dribbler.esc.speed_raw;
     return dribbler.seen && now - dribbler.at < TELEMETRY_MS;
 }
 

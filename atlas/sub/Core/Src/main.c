@@ -16,7 +16,8 @@ typedef struct
 } Status;
 static volatile Status state;
 static Reports reports;
-static volatile uint32_t speed_event, last_speed, valid_frames, errors;
+static volatile bool speed_ready;
+static volatile uint32_t last_speed, valid_frames, errors;
 static volatile uint32_t received, crc_errors, activity, spacing;
 static volatile Telemetry published;
 static uint32_t started;
@@ -122,9 +123,11 @@ void USART1_IRQHandler(void)
     uint32_t bad = t.bad;
     if (telemetry(&t, (uint8_t)USART1->RDR, now)) {
       spacing = valid_frames ? now - last_speed : 0;
+      // Publish one coherent ESC frame to the higher-priority TIM6 handler.
+      __disable_irq();
       published = t;
-      // Publish the value and event in one aligned store to higher-priority TIM6.
-      speed_event = SPEED_READY | t.speed;
+      speed_ready = true;
+      __enable_irq();
       last_speed = now;
       valid_frames++;
     }
@@ -354,9 +357,13 @@ void TIM6_DAC_IRQHandler(void)
 #endif
 #endif
   }
-  uint32_t event = speed_event;
-  speed_event = 0;
-  report_schedule(&reports, data[0] | ((uint32_t)data[1] << 8), event, voltage);
+  Telemetry esc;
+  bool ready = speed_ready;
+  if (ready) {
+    esc = published;
+    speed_ready = false;
+  }
+  report_schedule(&reports, data[0] | ((uint32_t)data[1] << 8), ready ? &esc : NULL, voltage);
   send_reports(&reports);
   state.missed = reports.dropped;
   phase = (phase + 1) % 3;
@@ -489,7 +496,7 @@ int main(void)
       (unsigned long)valid_frames, (unsigned long)errors, (unsigned long)s.missed, s.manual, rgb_ready, (unsigned)s.blocked, (unsigned long)s.positive, (unsigned long)s.decisions);
     debug_log(line);
     snprintf(line, sizeof line,
-      "ESC fresh=%u rx=%lu crc=%lu edgeslots=%lu pin=%lu dt=%lu T=%u cV=%u cA=%u mAh=%u eRPM=%lu\r\n",
+      "ESC fresh=%u rx=%lu crc=%lu edgeslots=%lu pin=%lu dt=%lu T=%d cV=%u cA=%u mAh=%u eRPM=%lu\r\n",
       (unsigned)fresh, (unsigned long)received, (unsigned long)crc_errors,
       (unsigned long)activity, (GPIOA->IDR >> 10) & 1UL, (unsigned long)interval,
       (unsigned)report.temperature, (unsigned)report.centivolts, (unsigned)report.centiamps,

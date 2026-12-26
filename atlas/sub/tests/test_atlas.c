@@ -13,6 +13,7 @@ static void set(Drive * d, float value, uint32_t time)
 }
 static void test_reports(void)
 {
+  Telemetry esc = {.speed = 0xfffe, .centivolts = 2481, .temperature = -5};
   Reports r = {.volt_due = 1, .ball_due = 2};
   // Validate the full one-second schedule, including an unchanged speed,
   // signed raw values, timeout once and recovery at the deadline.
@@ -21,13 +22,14 @@ static void test_reports(void)
     bool rx = tick == 5 || tick == 65 || tick == 400 || tick == 600;
     bool timeout = tick == 265 || tick == 800;
     uint32_t ball = tick < 15 ? 0 : tick < 32 ? 0x501 : tick < 40 ? 1 : 0;
-    report_schedule(&r, ball, rx ? SPEED_READY | 0xfffeU : 0, 24.5f);
+    report_schedule(&r, ball, rx ? &esc : NULL, 24.5f);
     bool expected[] = {tick % 30 == 2 || tick == 15 || tick == 40,
                        rx || timeout, tick % 200 == 1};
     for (unsigned i = 0; i < REPORT_COUNT; ++i) {
       Report *t = &r.tx[i];
       assert(report_due(t, i) == expected[i]);
       if (!expected[i]) continue;
+      assert(t->extra == (i == REPORT_SPEED ? (rx ? 0x01fb09b1U : 0x02000000U) : 0));
       if (i == REPORT_BALL) assert(t->payload == ball);
       else {
         float value;
@@ -42,7 +44,7 @@ static void test_reports(void)
   for (unsigned i = REPORT_BALL; i <= REPORT_SPEED; ++i) {
     Reports q = {0};
     Report *t = &q.tx[i];
-    report_schedule(&q, 0x501, SPEED_READY | 10, 0);
+    report_schedule(&q, 0x501, &esc, 0);
     assert(report_due(t, i));
     t->mask = 4;
     report_complete(&q, 4, 4);
@@ -50,14 +52,16 @@ static void test_reports(void)
     report_complete(&q, 0, 0);
     assert(report_due(t, i) && t->retries == 1);
     t->mask = 1;
-    report_schedule(&q, 0, SPEED_READY, 0);
+    Telemetry next = {.temperature = 42, .centivolts = 2480};
+    report_schedule(&q, 0, &next, 0);
+    if (i == REPORT_SPEED) assert(t->extra == 0x012a09b0U);
     assert(t->obsolete && !t->payload && !report_due(t, i));
     report_complete(&q, 0, 1);  // Old completion cannot clear new report.
     assert(report_due(t, i));
     t->mask = 2;
     report_complete(&q, 0, 2);
     assert(!report_due(t, i) && !q.dropped);
-    report_schedule(&q, 1, SPEED_READY | 42, 0);
+    report_schedule(&q, 1, &esc, 0);
     for (int j = 0; j < 4; ++j) {
       assert(report_due(t, i));
       t->mask = 2;

@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-27 | [Atlas SubからMainへESC温度と入力電圧を送信しOLEDに表示](work_log/active/2026-12-27-atlas-esc-display.md) |
 | 2026-12-27 | [Atlas SubのCAN送信周期変更とボール・速度の再送確認](work_log/active/2026-12-27-atlas-sub-can-retry.md) |
 | 2026-12-27 | [Atlas Mainの走行時CAN帯域とSubのボール通知を確認](work_log/active/2026-12-27-atlas-can-load.md) |
 | 2026-12-27 | [Atlas Subの外光による誤検知対策と発光停止による応答試験](work_log/active/2026-12-27-atlas-sub-optics.md) |

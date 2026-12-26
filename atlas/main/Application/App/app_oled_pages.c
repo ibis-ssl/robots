@@ -382,6 +382,26 @@ static void orion_values(const orion_value_t *v)
     }
 }
 
+static void esc_rows(uint32_t now, unsigned speed_line, unsigned sensor_line)
+{
+    const oled_rx_t *rx = &oled_rx[DRIB];
+    atlas_esc_t v;
+    uint32_t ms = age(DRIB, now);
+    if (ms >= 200 || !atlas_esc_decode(rx->data, rx->dlc, &v)) {
+        row(speed_line, "C1 DRIB %s", ms < 200 ? "N/A" : mark(ms, 200));
+    } else if (v.status == ESC_TIMEOUT) {
+        row(speed_line, "ESC TIMEOUT");
+    } else {
+        decimal(speed_line, "ESC RAW", v.speed_raw, "");
+        if (v.status == ESC_VALID) {
+            row(sensor_line, "ESC %dC %u.%02uV", (int)v.temperature_c,
+                (unsigned)v.centivolts / 100, (unsigned)v.centivolts % 100);
+            return;
+        }
+    }
+    row(sensor_line, "ESC --C --.--V");
+}
+
 static void raw_page(uint32_t now)
 {
     const oled_rx_t *r = &oled_rx[selection];
@@ -438,10 +458,10 @@ static void raw_page(uint32_t now)
         } else {
             decimal(3, "VALUE", power.value, selection == IBAT ? "A" : "V");
         }
+    } else if (selection == DRIB) {
+        esc_rows(now, 3, 4);
     } else if (selection >= DRIB && orion_telemetry_decode(node->id, d, r->dlc, &val)) {
-        if (selection == DRIB) {
-            decimal(3, "ESC RAW", val.value[0], "");
-        } else if (selection == BALL1) {
+        if (selection == BALL1) {
             row(3, "DET %u POS %u", d[0], d[1]);
         } else {
             orion_values(&val);
@@ -749,11 +769,7 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
     }
     case AUX: {
         orion_value_t v;
-        if (age(DRIB, now) < 200 && orion_telemetry_decode(0x204, oled_rx[DRIB].data, oled_rx[DRIB].dlc, &v)) {
-            decimal(1, "ESC RAW", v.value[0], "");
-        } else {
-            row(1, "C1 DRIB %s", age(DRIB, now) < 200 ? "N/A" : mark(age(DRIB, now), 200));
-        }
+        esc_rows(now, 1, 3);
         const oled_rx_t *voltage = &oled_rx[SUB_VOLT];
         uint32_t elapsed = age(SUB_VOLT, now);
         if (elapsed < 200 && orion_telemetry_decode(0x214, voltage->data, voltage->dlc, &v)) {
@@ -761,7 +777,6 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
         } else {
             row(2, "214 SUB %s", elapsed < 200 ? "N/A" : mark(elapsed, 200));
         }
-        row(3, "DUTY %u PCT", test.dribbler_duty_percent);
         for (unsigned b = 0; b < 2; ++b) {
             const oled_rx_t *r = &oled_rx[BALL1 + b];
             uint32_t ms = age(BALL1 + b, now);
@@ -777,7 +792,7 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
         if (upper.source != UPPER_NONE) {
             row(6, "REQ DR%u K%u RAW", upper.dribble, upper.kick);
         }
-        row(7, "BALL %s", test.ball_fresh ? (test.ball_present ? "YES" : "NO") : "--");
+        row(7, "DUTY %u PCT BALL %s", test.dribbler_duty_percent, test.ball_fresh ? (test.ball_present ? "YES" : "NO") : "--");
         break;
     }
     case MOUSE: {
@@ -1024,14 +1039,9 @@ static void local_pages(uint32_t now, const power_board_status_t *p, const motor
         }
         row(7, "C CAL L/R ANG U/D RPM");
     } else if (mode == 4U) {
-        float speed_raw;
         row(0, "M4 DRIBBLER");
         battery_row(1, now);
-        if (app_power_features_dribbler(now, &speed_raw)) {
-            decimal(2, "ESC RAW", speed_raw, "");
-        } else {
-            row(2, "CAN1 NO FRESH RX");
-        }
+        esc_rows(now, 2, 6);
         row(3, "DUTY %u PCT", test.dribbler_duty_percent);
         row(4, "BALL %s", test.ball_fresh ? (test.ball_present ? "YES" : "NO") : "NO FRESH RX");
         row(5, "%s", test.ready ? "READY" : test.block);

@@ -19,7 +19,7 @@ typedef struct
   uint8_t data[10], used;
   uint32_t last_byte, good, bad, last_frame;
   uint16_t speed, centivolts, centiamps, mah;
-  uint8_t temperature;
+  int8_t temperature;
 } Telemetry;
 typedef struct {
   bool ready, pressed, running;
@@ -35,9 +35,9 @@ float battery(uint16_t raw);
 bool telemetry(Telemetry * t, uint8_t byte, uint32_t now);
 
 // TIM6 owns the transmit state. One tick is 500 us.
-enum { REPORT_BALL, REPORT_SPEED, REPORT_VOLT, REPORT_COUNT, SPEED_READY = 1U << 16 };
+enum { REPORT_BALL, REPORT_SPEED, REPORT_VOLT, REPORT_COUNT };
 typedef struct {
-  uint32_t payload, mask, sent, retries;
+  uint32_t payload, extra, mask, sent, retries;
   uint8_t remaining;
   bool obsolete;
 } Report;
@@ -46,6 +46,6 @@ typedef struct {
   uint16_t ball_due, volt_due, speed_timeout;
   uint32_t dropped;
 } Reports;
-void report_schedule(Reports *r, uint32_t ball, uint32_t speed_event, float voltage);
+void report_schedule(Reports *r, uint32_t ball, const Telemetry *esc, float voltage);
 void report_complete(Reports *r, uint32_t pending, uint32_t sent);
 bool report_due(Report *t, unsigned id);

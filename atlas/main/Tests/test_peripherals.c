@@ -116,6 +116,19 @@ static void put_float(uint8_t *p, float f)
 static void test_orion(void)
 {
     uint8_t data[8] = {0}; orion_value_t value;
+    atlas_esc_t esc;
+    assert(atlas_esc_decode(data, 8, &esc) && esc.status == ESC_LEGACY);
+    uint8_t ext[8] = {0,0,0,0,0xb1,9,0xfb,1};
+    put_float(ext, -2.0f);
+    assert(atlas_esc_decode(ext, 8, &esc) && esc.status == ESC_VALID);
+    assert(esc.temperature_c == -5 && esc.centivolts == 2481 && esc.speed_raw == -2.0f);
+    assert(!atlas_esc_decode(ext, 7, &esc));
+    ext[7] = 2;
+    assert(!atlas_esc_decode(ext, 8, &esc));
+    memset(ext, 0, 7);
+    assert(atlas_esc_decode(ext, 8, &esc) && esc.status == ESC_TIMEOUT);
+    ext[7] = 3;
+    assert(!atlas_esc_decode(ext, 8, &esc));
     const uint16_t ids[] = {0,1,0x200,0x204,0x210,0x216,0x220,0x223,0x224,0x230,0x234,0x240,0x241,0x500,0x503};
     for (unsigned int i=0; i<sizeof(ids)/sizeof(ids[0]); ++i) {
         assert(orion_telemetry_decode(ids[i], data, 8, &value));

@@ -1309,6 +1309,17 @@ static void test_oled_groups(void)
                 motor_ticks(710,0,true,3);
                 motor_ticks(190,4095,true,3);
                 assert_oled_row(1,"CAN1 ID 202 DLC 8");
+                for (unsigned i=1; i<DRIB; ++i) {
+                    motor_ticks(710,0,true,3);
+                    motor_ticks(190,4095,true,3);
+                }
+                board_can_frame_t esc = {.id=0x204,.length=8,.data={0,0,0,0,0xb1,9,0xfb,1}};
+                for (int j=0;j<4;++j) {
+                    esc.received_ms=mock_tick;
+                    app_oled_pages_observe(BOARD_CAN_1,&esc);
+                    motor_ticks(60,4095,true,3);
+                }
+                assert_oled_row(4,"ESC -5C 24.81V");
             }
             if (g==5 && p==0) {
                 board_can_frame_t f = {.length=8};
@@ -1319,6 +1330,7 @@ static void test_oled_groups(void)
                     app_oled_pages_observe(BOARD_CAN_1,&f);
                     f.id=0x204;
                     memcpy(f.data,&(float){-123},4);
+                    f.data[4]=0xb1; f.data[5]=9; f.data[6]=42; f.data[7]=1;
                     app_oled_pages_observe(BOARD_CAN_1,&f);
                     f.id=0x240;
                     f.data[0]=1; f.data[1]=5;
@@ -1326,10 +1338,20 @@ static void test_oled_groups(void)
                     motor_ticks(60,4095,true,3);
                     if (i==3) assert_oled_row(1,"ESC RAW -123.00");
                     if (i==6) assert_oled_row(2,"214 SUB 24.75 V");
+                    if (i==8) assert_oled_row(3,"ESC 42C 24.81V");
                 }
                 assert_oled_row(4,"C1 DET 1 POS 5");
                 motor_ticks(400,4095,true,3);
                 assert_oled_row(2,"214 SUB STALE");
+                motor_ticks(180,4095,true,3);
+                assert_oled_row(3,"ESC --C --.--V");
+                f = (board_can_frame_t){.id=0x204,.length=8,.data={0,0,0,0,0,0,0,2}};
+                for (int j=0;j<4;++j) {
+                    f.received_ms=mock_tick;
+                    app_oled_pages_observe(BOARD_CAN_1,&f);
+                    motor_ticks(60,4095,true,3);
+                }
+                assert_oled_row(1,"ESC TIMEOUT");
             }
             if (g==6 && p==0) {
                 motor_ticks(180,4095,true,3);
@@ -1401,6 +1423,15 @@ static void test_oled_groups(void)
     assert_oled_row(4,"SRC 0 CODE 0003");
     oled_key(0);
     assert_oled_row(0,"1.1 HOME");
+    mock_gpio_low = 4;
+    board_can_frame_t esc = {.id=0x204,.length=8,.data={0,0,0,0,0xb0,9,43,1}};
+    for (int j=0;j<8;++j) {
+        esc.received_ms=mock_tick;
+        assert(app_power_features_accept(BOARD_CAN_1, &esc));
+        app_oled_pages_observe(BOARD_CAN_1,&esc);
+        motor_ticks(60,4095,true,3);
+    }
+    assert_oled_row(6,"ESC 43C 24.80V");
 }
 
 static void test_upper_oled(void)

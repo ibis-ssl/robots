@@ -11,6 +11,21 @@ static float get_float(const uint8_t *p)
     uint32_t v = (uint32_t)p[0] | ((uint32_t)p[1] << 8U) | ((uint32_t)p[2] << 16U) | ((uint32_t)p[3] << 24U);
     float f; memcpy(&f, &v, 4); return f;
 }
+bool atlas_esc_decode(const uint8_t *data, uint8_t length, atlas_esc_t *out)
+{
+    if (!data || !out || length != 8 || data[7] > ESC_TIMEOUT) return false;
+    atlas_esc_t v = {.speed_raw = get_float(data), .status = (atlas_esc_status_t)data[7]};
+    if (!isfinite(v.speed_raw)) return false;
+    if (v.status == ESC_VALID) {
+        v.centivolts = data[4] | ((uint16_t)data[5] << 8);
+        v.temperature_c = (int8_t)data[6];
+    } else if (data[4] || data[5] || data[6] || (v.status == ESC_TIMEOUT && v.speed_raw != 0)) {
+        return false;
+    }
+    *out = v;
+    return true;
+}
+
 static int32_t signed_le(const uint8_t *p)
 {
     uint32_t v = (uint32_t)p[0] | ((uint32_t)p[1] << 8U);

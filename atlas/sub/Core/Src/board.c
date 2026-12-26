@@ -383,7 +383,8 @@ void send_reports(Reports *r)
     if (t->mask && (t->obsolete || !t->remaining)) FDCAN1->TXBCR = t->mask;
     if (t->obsolete && t->remaining == 1) ++r->dropped;
     if (!report_due(t, i)) continue;
-    if (can_send(ids[i], &t->payload, sizeof t->payload)) {
+    const uint32_t words[2] = {t->payload, t->extra};
+    if (can_send(ids[i], words, sizeof words)) {
       t->mask = can.LatestTxFifoQRequest;
       reserved |= t->mask;
     } else if (!t->remaining) ++r->dropped;
