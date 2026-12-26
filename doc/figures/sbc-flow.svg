@@ -1,58 +1,77 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- OrionとAtlasのSBC構成を示す図。 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1320" height="934" viewBox="0 0 1320 934" xml:lang="ja" role="img" aria-labelledby="title desc" stroke-linecap="round" stroke-linejoin="round">
-<title id="title">Orion・Atlas　SBC全体構成</title>
+<title id="title">Orion・Atlas　SBC全体構成と処理層</title>
 <desc id="desc">PCと各機体のSBCはUDPで通信する。SBCは通信とパケット処理を共用し、機種別に制御とMain接続を行う。</desc>
   <rect x="0" y="0" width="1320" height="934" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
-  <text x="65" y="76" font-size="35.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#202930">Orion・Atlas　SBC全体構成</text>
-  <text x="1255" y="74" font-size="21.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="end" fill="#42515B">↓ 指令　　 ↑ 帰還</text>
-  <polyline points="65,101 1255,101" fill="none" stroke="#65747C" stroke-width="1.5"/>
-  <rect x="264" y="137" width="956" height="79" rx="0" fill="#F0F3F5" stroke="#65747C" stroke-width="1.6"/>
-  <text x="742" y="186" font-size="26.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">crane  /  操作PC</text>
-  <text x="66" y="186" font-size="25.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#202930">PC</text>
-  <polyline points="725,224 725,311" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="730.6,301 725,311 719.4,301" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="759,311 759,224" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="753.4,234 759,224 764.6,234" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <text x="795" y="276" font-size="22.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#42515B">UDP</text>
-  <rect x="231" y="285" width="1022" height="443" rx="0" fill="none" stroke="#65747C" stroke-width="1.6"/>
-  <text x="66" y="337" font-size="24.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#202930">各機体のSBC</text>
-  <text x="66" y="399" font-size="22.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#42515B">共通処理</text>
-  <text x="66" y="612" font-size="22.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#42515B">機種別処理</text>
-  <rect x="264" y="319" width="956" height="126" rx="0" fill="#F0F3F5" stroke="#65747C" stroke-width="1.6"/>
-  <text x="742" y="370" font-size="26.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">ネットワーク通信・パケット処理</text>
-  <text x="742" y="411" font-size="21.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#42515B">指令の受信・検査　／　パケットの変換　／　帰還の配信</text>
-  <polyline points="470,453 470,514" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="475.6,504 470,514 464.4,504" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="504,514 504,453" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="498.4,463 504,453 509.6,463" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <rect x="264" y="522" width="446" height="171" rx="0" fill="#FFFFFF" stroke="#65747C" stroke-width="1.6"/>
-  <text x="487" y="569" font-size="25.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">Orion  /  CM4</text>
-  <polyline points="291,590 683,590" fill="none" stroke="#CAD9E2" stroke-width="1.5"/>
-  <text x="487" y="633" font-size="23.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">位置制御・経路追従</text>
-  <text x="487" y="671" font-size="21.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#42515B">Mainとの通信</text>
-  <polyline points="470,701 470,793" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="475.6,783 470,793 464.4,783" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="504,793 504,701" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="498.4,711 504,701 509.6,711" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <text x="533" y="775" font-size="21.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#42515B">UART</text>
-  <rect x="264" y="801" width="446" height="77" rx="0" fill="#F0F3F5" stroke="#65747C" stroke-width="1.6"/>
-  <text x="487" y="849" font-size="25.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">Orion Main</text>
-  <polyline points="980,453 980,514" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="985.6,504 980,514 974.4,504" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="1014,514 1014,453" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="1008.4,463 1014,453 1019.6,463" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <rect x="774" y="522" width="446" height="171" rx="0" fill="#FFFFFF" stroke="#65747C" stroke-width="1.6"/>
-  <text x="997" y="569" font-size="25.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">Atlas  /  Cubie A7Z</text>
-  <polyline points="801,590 1193,590" fill="none" stroke="#CAD9E2" stroke-width="1.5"/>
-  <text x="997" y="633" font-size="23.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">操舵計算・移動推定</text>
-  <text x="997" y="671" font-size="21.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#42515B">Mainとの通信</text>
-  <polyline points="980,701 980,793" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="985.6,783 980,793 974.4,783" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="1014,793 1014,701" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <polyline points="1008.4,711 1014,701 1019.6,711" fill="none" stroke="#42515B" stroke-width="2.5"/>
-  <text x="1043" y="775" font-size="21.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#42515B">SPI</text>
-  <rect x="774" y="801" width="446" height="77" rx="0" fill="#F0F3F5" stroke="#65747C" stroke-width="1.6"/>
-  <text x="997" y="849" font-size="25.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">4WS Main</text>
-  <text x="66" y="849" font-size="24.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#202930">Main基板</text>
+  <text x="60" y="65" font-size="34.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#202930">Orion・Atlas　SBC全体構成と処理層</text>
+  <text x="1260" y="63" font-size="21.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="end" fill="#42515B">↓ 指令　　 ↑ 帰還</text>
+  <polyline points="60,88 1260,88" fill="none" stroke="#65747C" stroke-width="1.5"/>
+  <rect x="228" y="111" width="1010" height="63" rx="0" fill="#F0F3F5" stroke="#65747C" stroke-width="1.6"/>
+  <text x="733" y="152" font-size="25.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">crane  /  操作PC</text>
+  <text x="60" y="152" font-size="24.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#202930">PC</text>
+  <rect x="207" y="231" width="1052" height="532" rx="0" fill="none" stroke="#65747C" stroke-width="1.5"/>
+  <text x="60" y="266" font-size="22.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#202930">各機体のSBC</text>
+  <text x="60" y="368" font-size="21.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#42515B">共通処理</text>
+  <text x="60" y="550" font-size="21.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#42515B">機種別処理</text>
+  <text x="60" y="699" font-size="21.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#42515B">Main接続</text>
+  <polyline points="442,181 442,248" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="448.16,237 442,248 435.84,237" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="1024,248 1024,181" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="1017.84,192 1024,181 1030.16,192" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <text x="464" y="212" font-size="19.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#42515B">UDP指令</text>
+  <text x="1046" y="212" font-size="19.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#42515B">UDP帰還</text>
+  <rect x="232" y="255" width="420" height="82" rx="0" fill="#FFFFFF" stroke="#65747C" stroke-width="1.5"/>
+  <text x="442" y="289" font-size="23.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">1　ネットワーク入力</text>
+  <text x="442" y="321" font-size="19.50" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#42515B">指令の受信・検査</text>
+  <rect x="232" y="374" width="420" height="82" rx="0" fill="#FFFFFF" stroke="#65747C" stroke-width="1.5"/>
+  <text x="442" y="408" font-size="23.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">2　パケット処理</text>
+  <text x="442" y="440" font-size="19.50" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#42515B">指令の復号・変換</text>
+  <rect x="814" y="255" width="420" height="201" rx="0" fill="#FFFFFF" stroke="#65747C" stroke-width="1.5"/>
+  <text x="1024" y="289" font-size="23.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">6　配信・診断</text>
+  <text x="1024" y="341" font-size="20.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#42515B">共通帰還を購読者に配信</text>
+  <text x="1024" y="379" font-size="20.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#42515B">診断情報をPCに送信</text>
+  <text x="1024" y="417" font-size="20.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#42515B">制御に使う帰還をSBC内に転送</text>
+  <polyline points="442,344 442,367" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="446.48,359 442,367 437.52,359" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="442,463 442,498" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="448.16,487 442,498 435.84,487" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="1024,498 1024,463" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="1017.84,474 1024,463 1030.16,474" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <rect x="232" y="505" width="420" height="118" rx="0" fill="#FFFFFF" stroke="#65747C" stroke-width="1.5"/>
+  <text x="442" y="539" font-size="23.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">3　制御・送信判断</text>
+  <text x="442" y="571" font-size="19.50" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#42515B">Orion　位置制御・経路追従</text>
+  <text x="442" y="602" font-size="19.50" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#42515B">Atlas　操舵計算</text>
+  <rect x="814" y="505" width="420" height="118" rx="0" fill="#FFFFFF" stroke="#65747C" stroke-width="1.5"/>
+  <text x="1024" y="539" font-size="23.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">5　帰還処理</text>
+  <text x="1024" y="571" font-size="19.50" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#42515B">Orion　Mainの推定位置を利用</text>
+  <text x="1024" y="602" font-size="19.50" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#42515B">Atlas　移動推定・操舵情報の取得</text>
+  <polyline points="806,394 733,394 733,566 660,566" fill="none" stroke="#42515B" stroke-width="2.2" stroke-dasharray="6 5"/>
+  <polyline points="669,571.04 660,566 669,560.96" fill="none" stroke="#42515B" stroke-width="2.2"/>
+  <rect x="661" y="452" width="144" height="53" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1"/>
+  <text x="733" y="473" font-size="17.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">SBC内の帰還</text>
+  <text x="733" y="498" font-size="16.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#42515B">次の制御へ</text>
+  <polyline points="442,630 442,655" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="447.04,646 442,655 436.96,646" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="1024,655 1024,630" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="1018.96,639 1024,630 1029.04,639" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <rect x="232" y="662" width="1002" height="82" rx="0" fill="#F0F3F5" stroke="#65747C" stroke-width="1.5"/>
+  <text x="733" y="694" font-size="23.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">4　Main通信</text>
+  <text x="442" y="728" font-size="21.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">Orion  /  CM4</text>
+  <text x="1024" y="728" font-size="21.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">Atlas  /  Cubie A7Z</text>
+  <polyline points="425,752 425,816" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="430.6,806 425,816 419.4,806" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="459,816 459,752" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="453.4,762 459,752 464.6,762" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <text x="482" y="803" font-size="20.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#42515B">UART</text>
+  <rect x="232" y="824" width="420" height="65" rx="0" fill="#F0F3F5" stroke="#65747C" stroke-width="1.6"/>
+  <text x="442" y="866" font-size="24.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">Orion Main</text>
+  <polyline points="1007,752 1007,816" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="1012.6,806 1007,816 1001.4,806" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="1041,816 1041,752" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <polyline points="1035.4,762 1041,752 1046.6,762" fill="none" stroke="#42515B" stroke-width="2.5"/>
+  <text x="1064" y="803" font-size="20.00" font-weight="450" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#42515B">SPI</text>
+  <rect x="814" y="824" width="420" height="65" rx="0" fill="#F0F3F5" stroke="#65747C" stroke-width="1.6"/>
+  <text x="1024" y="866" font-size="24.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="middle" fill="#202930">4WS Main</text>
+  <text x="60" y="866" font-size="24.00" font-weight="700" font-family="'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic', Meiryo, sans-serif" text-anchor="start" fill="#202930">Main基板</text>
 </svg>
