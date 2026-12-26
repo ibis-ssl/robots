@@ -1,11 +1,14 @@
 # Build both Atlas G431 images, the SWD factory binary and the CAN package.
-import json, struct, time, subprocess as sp
+import argparse, json, struct, time, subprocess as sp
 from pathlib import Path
 from can_update import crc32c, validate
 
 root = Path(__file__).resolve().parents[1]
 stamp = int(time.time())
-dest = root / "build/can" / str(stamp)
+parser = argparse.ArgumentParser()
+parser.add_argument("--ir-trace", action="store_true", help="ボールセンサー生値をUARTへ出力する診断版")
+trace = parser.parse_args().ir_trace
+dest = root / ("build/ir-trace" if trace else "build/can") / str(stamp)
 dest.mkdir(parents=True)
 print(dest, flush=True)
 hal = root / "Drivers/STM32G4xx_HAL_Driver"
@@ -118,6 +121,7 @@ report = dict(
         "app",
         [
             "-DATLAS_RESIDENT",
+            *(["-DATLAS_IR_TRACE"] if trace else []),
             "-DATLAS_BUILD_ID=%dU" % stamp,
             "-DUSER_VECT_TAB_ADDRESS",
             "-DVECT_TAB_OFFSET=0x2000U",

@@ -16,6 +16,27 @@ static volatile uint32_t received, crc_errors, activity, spacing;
 static volatile Telemetry published;
 static uint32_t started;
 static volatile uint32_t adc_ball, adc_batt;
+#ifdef ATLAS_IR_TRACE
+/* TIM6は記録のみ。UARTが遅れた場合は新着を捨て、連番の欠落で検出する。 */
+typedef struct {
+  uint32_t seq;
+  uint16_t dark, ir0, ir1, blocked;
+} IrSample;
+static volatile IrSample ir_queue[32];
+static volatile unsigned ir_head, ir_tail;
+static uint32_t ir_seq;
+
+static void trace_ir(void)
+{
+  if (ir_tail == ir_head) return;
+  IrSample s = ir_queue[ir_tail];
+  ir_tail = (ir_tail + 1U) % 32U;
+  char line[48];
+  snprintf(line, sizeof line, "IR,%lu,%u,%u,%u,%u\r\n",
+           (unsigned long)s.seq, s.dark, s.ir0, s.ir1, s.blocked);
+  debug_log(line);
+}
+#endif
 #ifdef ATLAS_BENCH
 static volatile uint32_t loop_pass, loop_fail;
 static void loop_test(void)
@@ -163,6 +184,14 @@ void TIM6_DAC_IRQHandler(void)
     state.blocked = ball.blocked[0] | (ball.blocked[1] << 1);
     GPIOB->BSRR = state.ball ? GPIO_PIN_6 : (GPIO_PIN_6 << 16);
     sent = can_send(BALL_ID, data, 8);
+#ifdef ATLAS_IR_TRACE
+    unsigned next = (ir_head + 1U) % 32U;
+    ++ir_seq;
+    if (next != ir_tail) {
+      ir_queue[ir_head] = (IrSample){ir_seq, dark, ir0, raw, state.blocked};
+      ir_head = next;
+    }
+#endif
   }
   if (!sent) state.missed++;
   phase = (phase + 1) % 3;
@@ -233,6 +262,9 @@ int main(void)
     watchdog();
 #ifdef ATLAS_RESIDENT
     if (update_requested) enter_update();
+#endif
+#ifdef ATLAS_IR_TRACE
+    trace_ir();
 #endif
     uint32_t now = HAL_GetTick();
     // Keep I2C outside the control interrupt. Refresh unchanged state at 10 Hz.

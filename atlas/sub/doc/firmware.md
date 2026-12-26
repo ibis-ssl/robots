@@ -26,6 +26,12 @@ Orion の ID とデータ形式を維持。500 µs ごとに速度、電圧、�
 - PA15/PB7 は I2C1。LP5814DRLR の7 bitアドレスは 0x2C。OUT0/1/2 は R/G/B、OUT3 は不使用。D8はCANやモーター指令に関係なく光路を表示。緑は遮光なし、黄はIR0のみ遮光、紫はIR1のみ遮光、赤は両方遮光。緑以外の3状態でCAN 0x240の先頭バイトが1になる。未接続や光軸ずれでも遮光判定になる。ログのblockedはIR0をbit0、IR1をbit1とする。SW6（SW_1、PB3）押下中は白色表示テスト。D8のRGB PWM値は赤・緑・白が16、青が24（従来比1/4）。D4・D7は電源直結。SWO は使わない。
 - USART2 ログの tlm は有効期限内の受信値、ok は正常フレーム累計、err は通信・CRC異常累計、txdrop は送信キュー投入失敗累計。CAN行のrxは有効指令の累計、tec/recは送受信エラーカウンタ、boはバスオフ状態。独立ウォッチドッグは公称250 ms。
 
+## ボールセンサーのADC診断
+
+Atlas Subのフォルダで `python Script/build_can.py --ir-trace` を実行する。診断版の出力先は `build/ir-trace/<ビルドID>/AtlasSubBoard.asb`。通常版の自動選択から分けているため、[CAN更新](can-update.md)では対象をSubに限定し、診断版のパスを明示する。通常のビルドでは追加出力しない。
+
+USART2（2 Mbps、8N1）の通常ログに `IR,連番,消灯,IR0点灯,IR1点灯,blocked` が加わる。3つのADC値は差分計算前の12ビット値で、500 µsずつずらして測った1.5 ms分を1組とする。blockedの下位2ビットは各光路の判定。TIM6では測定済みの値をキューに格納し、メインループで送信する。キュー満杯時は新しい組を破棄する。解析では完全な行だけを使い、連番が飛んだ箇所で連続区間を分ける。
+
 ## 参照
 
 [STM32G431 データシート](https://www.st.com/resource/en/datasheet/stm32g431k8.pdf) ／ [LP5814 データシート](https://www.ti.com/lit/ds/symlink/lp5814.pdf)
