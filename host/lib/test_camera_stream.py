@@ -27,10 +27,10 @@ class CameraTests(unittest.TestCase):
             self.assertEqual(server.centered_coords(*edge, wide), (-40, 30))
             self.assertEqual(server.control_coords(0, 0, 0, wide), (0, 0, 0))
             values = server.control_coords(*edge, 33 if wide else 17, wide)
-            self.assertEqual(values, (120, 150, 9))
+            self.assertEqual(values, (-40, 30, 8.25 if wide else 8.5))
             data = server.pack_local_camera_packet(*values, 60, wide)
-            self.assertEqual(data[:7], struct.pack(">HHHB", 120, 150, 9, 60))
-            self.assertEqual(data[7:], bytes([wide]))
+            self.assertEqual(data[:7], struct.pack(">hhHB", -5120, 3840, 1056 if wide else 1088, 60))
+            self.assertEqual(data[7:], bytes([128 + wide]))
 
     def test_switch_mode(self):
         api = server.app.test_client()
@@ -126,7 +126,7 @@ class CameraTests(unittest.TestCase):
         sock.return_value.sendto.assert_called_once()
         packet, address = sock.return_value.sendto.call_args.args
         self.assertEqual(address, ("127.0.0.1", 8890))
-        self.assertEqual(struct.unpack(">HHHBB", packet), (137, 195, 9, 0, 0))
+        self.assertEqual(struct.unpack(">hhHBB", packet), (-2880, 9664, 1088, 0, 128))
 
     @patch.object(server.socket, "socket")
     @patch.object(server, "results")
@@ -140,12 +140,12 @@ class CameraTests(unittest.TestCase):
                 patch.object(server, "requested_wide", requested), self.assertRaises(StopIteration):
             server.detect_loop("224.5.10.107", 5107, local_cam_addr=("127.0.0.1", 8890))
         multicast, local = sock.return_value.sendto.call_args_list
-        self.assertEqual(multicast.args[0], b"550,660,2300,0.0,1,-23,75")
-        self.assertEqual(struct.unpack(">HHHBB", local.args[0]), (137, 195, 9, 0, 1))
+        self.assertEqual(multicast.args[0], b"550.000,660.000,2300,0.0,1,-22.500,75.000")
+        self.assertEqual(struct.unpack(">hhHBB", local.args[0]), (-2880, 9600, 1120, 0, 129))
 
     def test_control_coords(self):
         self.assertEqual(server.control_coords(0, 0, 0), (0, 0, 0))
-        self.assertEqual(server.control_coords(639, 479, 17), (319, 239, 9))
+        self.assertEqual(server.control_coords(639, 479, 17), (159.5, 119.5, 8.5))
 
     def test_mask_matches_opencv(self):
         img = np.random.default_rng(7).integers(0, 256, (240, 320, 3), dtype=np.uint8)
@@ -200,16 +200,41 @@ class CameraTests(unittest.TestCase):
         raw = np.full((24, 32, 3), 95, dtype=np.uint8)
         mask = np.zeros((24, 32), dtype=np.uint8)
         mask[5:15, 3:12] = 255
-        with patch.object(server, "debug_pair", (raw, mask, 7, 10, 72)):
-            response = server.app.test_client().get("/stream/pairs", buffered=False)
+        with patch.object(server, "debug_pair", (raw, mask, 7.375, 10.8125, 72)):
+            response = server.app.test_client().get("/stream/pairs/v2", buffered=False)
             data = next(iter(response.response))
             response.close()
         get.return_value.__enter__.return_value.raw = io.BytesIO(data)
         jpg, png, coords = next(client.iter_frame_pairs(7))
         self.assertEqual(png[24], 1)
-        self.assertEqual(coords, (7, 10, 72))
+        self.assertEqual(coords, (7.375, 10.8125, 72))
         self.assertEqual(cv2.imdecode(np.frombuffer(jpg, np.uint8), 1).shape, raw.shape)
         np.testing.assert_array_equal(cv2.imdecode(np.frombuffer(png, np.uint8), 0), mask)
+
+    @patch("host.lib.cm4_camera_client.requests.get")
+    def test_legacy_pair(self, get):
+        from unittest.mock import MagicMock
+        missing, legacy = MagicMock(status_code=404), MagicMock(status_code=200)
+        get.side_effect = [missing, legacy]
+        legacy.__enter__.return_value.raw = io.BytesIO(struct.pack("!IIHHI", 1, 1, 55, 361, 70) + b"ab")
+        self.assertEqual(next(client.iter_frame_pairs(7)), (b"a", b"b", (55, 361, 70)))
+        missing.close.assert_called_once()
+        self.assertTrue(get.call_args_list[0].args[0].endswith("/stream/pairs/v2"))
+        self.assertTrue(get.call_args_list[1].args[0].endswith("/stream/pairs"))
+
+    def test_fixed_point_precision(self):
+        mask = np.zeros((480, 640), np.uint8)
+        mask[210:230, 201:225] = 255
+        x, y, area, radius = server.select_ball(mask)
+        self.assertEqual((x, y), (212.5, 219.5))
+        self.assertNotEqual(radius, int(radius))
+        for wide in (False, True):
+            for xy in [(x, y), (0, 0), (639.95, 479.91)]:
+                values = server.control_coords(*xy, radius, wide)
+                packet = server.pack_local_camera_packet(*values, 119.1, wide)
+                decoded = struct.unpack(">hhHBB", packet)
+                for actual, expected in zip(decoded, values):
+                    self.assertLessEqual(abs(actual / 128 - expected), 1 / 256)
 
     @patch("host.lib.cm4_camera_client.requests.get")
     def test_invalid_stream(self, get):

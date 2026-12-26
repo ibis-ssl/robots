@@ -53,7 +53,7 @@ Atlasは `atlas-spi.service` から[専用の起動スクリプト](../atlas/sbc
 
 ### カメラとfeedback
 
-カメラのローカルUDPは[カメラ実装](camera.md#cm4向けローカルカメラ-udp)に従って受け、受信値をCM4内に保持する。UARTへコピーしない。
+カメラのローカルUDPは[カメラ実装](camera.md#cm4向けローカルカメラ-udp)に従って受け、中心基準の変位と半径を小数でCM4内に保持する。固定小数点形式と整数形式を識別し、UARTへコピーしない。
 
 feedbackは`127.0.0.1`にbindして受け、`robot_feedback_packet.h`の共有検証・復号を通す。正しいフレームだけで現在位置と受信時刻を更新する。CRCの計算と位置フィールドの配置はspecsが定義する。
 

@@ -154,7 +154,7 @@ def select_ball(mask):
         c = max(cnts, key=cv2.contourArea)
         (x_f, y_f), radius_f = cv2.minEnclosingCircle(c)
         area_f = cv2.contourArea(c)
-        x, y, area, radius = int(x_f), int(y_f), int(area_f), int(radius_f)
+        x, y, area, radius = x_f, y_f, int(area_f), radius_f
     else:
         x = y = area = radius = 0
 
@@ -169,14 +169,12 @@ def clamp_uint8(value):
     return max(0, min(255, int(value)))
 
 
-def pack_local_camera_packet(x, y, radius, camera_fps, wide=False):
+def pack_local_camera_packet(dx, dy, radius, camera_fps, wide=False):
+    """共通座標の1/128単位。最終バイトのbit7で左上原点の旧形式と区別する。"""
     return struct.pack(
-        ">HHHBB",
-        clamp_uint16(x),
-        clamp_uint16(y),
-        clamp_uint16(radius),
-        clamp_uint8(round(camera_fps)),
-        int(wide),
+        ">hhHBB", round(dx * 128), round(dy * 128),
+        clamp_uint16(round(radius * 128)), clamp_uint8(round(camera_fps)),
+        0x80 | int(wide),
     )
 
 
@@ -361,16 +359,16 @@ def centered_coords(x, y, wide):
     """高速画像を320×240に縮小したときの画素単位で、中心からの変位を返す。"""
     w, h, _ = MODES[wide]
     scale = w // 320
-    return (x - w // 2) // scale, (y - h // 2) // scale
+    return (x - w // 2) / scale, (y - h // 2) / scale
 
 
 def control_coords(x, y, radius, wide=False):
-    """未検出のゼロ値を保ち、従来の左上原点に戻す。"""
+    """中心からの変位と半径を共通座標に換算し、送信時まで丸めない。"""
     if not radius:
         return 0, 0, 0
     dx, dy = centered_coords(x, y, wide)
     scale = MODES[wide][0] // 320
-    return dx + 160, dy + 120, (radius + scale - 1) // scale
+    return dx, dy, radius / scale
 
 
 # --- 検出＆UDP送信スレッド ---
@@ -418,13 +416,13 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
             count = 0
             last_report = now
 
+        dx, dy, r = control_coords(x, y, radius, wide)
         if mcast_grp is not None:
-            dx, dy = centered_coords(x, y, wide) if radius else (0, 0)
-            msg = f"{x},{y},{area},{fps:.1f},{int(wide)},{dx},{dy}"
+            msg = f"{x:.3f},{y:.3f},{area},{fps:.1f},{int(wide)},{dx:.3f},{dy:.3f}"
             sock.sendto(msg.encode(), (mcast_grp, mcast_port))
         if local_cam_sock is not None:
             try:
-                local_cam_sock.sendto(pack_local_camera_packet(*control_coords(x, y, radius, wide), fps, wide), local_cam_addr)
+                local_cam_sock.sendto(pack_local_camera_packet(dx, dy, r, fps, wide), local_cam_addr)
             except OSError as exc:
                 print(f"failed to send local camera packet: {exc}")
                 local_cam_sock.close()
@@ -434,7 +432,7 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
 app = Flask(__name__)
 mask_encoder = ThreadPoolExecutor(max_workers=1, thread_name_prefix="png")
 
-def stream_pairs():
+def stream_pairs(precise=False):
     previous = None
     while True:
         # 次の検出を待つ。低速なクライアントには未送信の古い画像をためない。
@@ -453,12 +451,14 @@ def stream_pairs():
         )
         jpg = cv2.imencode(".jpg", raw, [cv2.IMWRITE_JPEG_QUALITY, 72])[1].tobytes()
         png = pending.result()[1].tobytes()
-        yield struct.pack("!IIHHI", len(jpg), len(png), x, y, area) + jpg + png
+        px, py = (round(x * 32), round(y * 32)) if precise else (int(x), int(y))
+        yield struct.pack("!IIHHI", len(jpg), len(png), px, py, area) + jpg + png
 
 
-@app.get("/stream/pairs")
-def get_pairs():
-    return Response(stream_pairs(), mimetype="application/octet-stream",
+@app.get("/stream/pairs", defaults={"precise": False})
+@app.get("/stream/pairs/v2", defaults={"precise": True})
+def get_pairs(precise):
+    return Response(stream_pairs(precise), mimetype="application/octet-stream",
                     headers={"Cache-Control": "no-store"})
 
 
@@ -604,7 +604,7 @@ class PiGUI:
 
         if frame is not None and m is not None:
             # 十字線
-            x,y = detected['x'], detected['y']
+            x, y = round(detected['x']), round(detected['y'])
             cv2.line(frame,(x,0),(x,frame.shape[0]),(0,0,255),1)
             cv2.line(frame,(0,y),(frame.shape[1],y),(0,0,255),1)
 
@@ -615,8 +615,8 @@ class PiGUI:
                 label.image = img_tk
 
             self.stats.set(
-                f"x={detected['x']:03d},y={detected['y']:03d},"
-                f"a={detected['area']:03d},r={detected['radius']:03d},fps={fps:.1f}"
+                f"x={detected['x']:.3f},y={detected['y']:.3f},"
+                f"a={detected['area']:03d},r={detected['radius']:.3f},fps={fps:.1f}"
             )
         self.root.after(30, self.update_gui)
 

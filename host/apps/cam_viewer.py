@@ -516,8 +516,8 @@ class CameraWindow(QWidget):
                 self.coords_label.setText(f"画像 ({x}, {y})   面積 {area}")
                 return
             scale = width // 320
-            dx = (x - width // 2) // scale
-            dy = (y - height // 2) // scale
+            dx = (x - width // 2) / scale
+            dy = (y - height // 2) / scale
             mode = "1" if self.current_mode == "wide" else "0"
             fps = fields[3] if len(fields) == 7 and fields[4] == mode else ""
         elif len(fields) == 7 and fields[4] in ("0", "1"):
@@ -526,7 +526,10 @@ class CameraWindow(QWidget):
             self.coords_label.setText("観測待ち" if not self.coords_received else f"画像 {self.coords_text}")
             return
         title = "高精細" if mode == "1" else "高速"
-        position = f"中心 ({dx}, {dy})" if self.common_coords.isChecked() else f"画像 ({x}, {y})"
+        if self.common_coords.isChecked():
+            position = f"中心 ({dx:.3f}, {dy:.3f})" if self.paired_coords is not None else f"中心 ({dx}, {dy})"
+        else:
+            position = f"画像 ({x:.3f}, {y:.3f})" if self.paired_coords is not None else f"画像 ({x}, {y})"
         if str(area) == "0":
             position = "未検出"
         rate = f"   {fps} fps" if fps else ""
@@ -555,19 +558,16 @@ class CameraWindow(QWidget):
                 self.paired_coords = paired
                 self.refresh_coords()
 
-            coords = list(map(str, paired)) if paired is not None else self.coords_text.split(",")
+            coords = paired if paired is not None else self.coords_text.split(",")
             if paired is None and len(coords) == 7 and coords[4] != str(int(wide)):
                 coords = []  # 異なる解像度の座標は使わない。
             if (
                 (paired is not None or self.coords_received)
                 and len(coords) >= 3
-                and coords[0].isdigit()
-                and coords[1].isdigit()
-                and coords[2].isdigit()
                 and int(coords[2]) > 0
             ):
-                x = int(int(coords[0]) * pixmap.width() / width)
-                y = int(int(coords[1]) * pixmap.height() / height)
+                x = int(float(coords[0]) * pixmap.width() / width)
+                y = int(float(coords[1]) * pixmap.height() / height)
                 if 0 <= x < pixmap.width() and 0 <= y < pixmap.height():
                     painter = QPainter(pixmap)
                     painter.setPen(QPen(Qt.red, 1))

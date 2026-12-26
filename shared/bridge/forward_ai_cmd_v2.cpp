@@ -152,16 +152,36 @@ void finishTimingTrace(TimingTrace * trace)
     (unsigned long long)trace->record_overflow);
 }
 
-typedef struct
-{
-  int16_t pos_xy[2], radius;
-  uint8_t fps, mode;
+struct camera_t {
+  double dx = 0, dy = 0, radius = 0;
+  uint8_t fps = 0, mode = 0;
 
-  // 受信座標は両モードとも320×240相当の左上原点。未検出時は変位を使わない。
   bool detected() const { return radius > 0; }
-  int dx() const { return detected() ? pos_xy[0] - 160 : 0; }
-  int dy() const { return detected() ? pos_xy[1] - 120 : 0; }
-} camera_t;
+};
+
+// 新形式は符号付き中心座標、旧形式は左上原点。いずれも共通座標で保持する。
+static camera_t decodeCamera(const char *data) {
+  const auto *p = reinterpret_cast<const uint8_t *>(data);
+  auto word = [p](int i) { return (p[i] << 8) | p[i + 1]; };
+  auto signedWord = [&](int i) {
+    int value = word(i);
+    return value >= 32768 ? value - 65536 : value;
+  };
+  camera_t result;
+  result.fps = p[6];
+  result.mode = p[7] & 1;
+  if (!word(4)) return result;
+  if (p[7] & 0x80) {
+    result.dx = signedWord(0) / 128.0;
+    result.dy = signedWord(2) / 128.0;
+    result.radius = word(4) / 128.0;
+  } else {
+    result.dx = word(0) - 160;
+    result.dy = word(2) - 120;
+    result.radius = word(4);
+  }
+  return result;
+}
 
 // wlan0 の最終オクテット - 100 をロボット ID とする。
 // 決定できないときは 0 ではなく -1 を返すこと。位置制御では ID が feedback の
@@ -811,7 +831,7 @@ int main(int argc, char * argv[])
     const int cam_n = recv(local_cam_sock, local_cam_buf, sizeof(local_cam_buf), 0);
     // 旧形式は高速固定。余分なバイトを持つ電文や未知のモードは捨てる。
     if (cam_n == 7) local_cam_buf[7] = 0;
-    if ((cam_n == 7 || cam_n == CAM_BUF_SIZE) && (uint8_t)local_cam_buf[7] <= 1) {
+    if ((cam_n == 7 || cam_n == CAM_BUF_SIZE) && ((uint8_t)local_cam_buf[7] & 0x7e) == 0) {
       memcpy(latest_local_cam_buf, local_cam_buf, CAM_BUF_SIZE);
       diff_time = now_ms - pre_time;
       pre_time = now_ms;
@@ -903,19 +923,7 @@ int main(int argc, char * argv[])
     }
 
     const bool has_recent_camera = last_cam_time > 0 && (now_ms - last_cam_time) <= LOCAL_CAMERA_TIMEOUT_MS;
-    if (has_recent_camera) {
-      camera.pos_xy[0] = ((uint8_t)latest_local_cam_buf[0] << 8) + (uint8_t)latest_local_cam_buf[1];
-      camera.pos_xy[1] = ((uint8_t)latest_local_cam_buf[2] << 8) + (uint8_t)latest_local_cam_buf[3];
-      camera.radius = ((uint8_t)latest_local_cam_buf[4] << 8) + (uint8_t)latest_local_cam_buf[5];
-      camera.fps = (uint8_t)latest_local_cam_buf[6];
-      camera.mode = (uint8_t)latest_local_cam_buf[7];
-    } else {
-      camera.pos_xy[0] = 0;
-      camera.pos_xy[1] = 0;
-      camera.radius = 0;
-      camera.fps = 0;
-      camera.mode = 0;
-    }
+    camera = has_recent_camera ? decodeCamera(latest_local_cam_buf) : camera_t{};
 
     // 機種不一致、Atlasでの位置制御、OrionでのAtlas専用要求は停止へ変換する。
     if (rx_control_mode != 5 || !(latest_cmd[FLAGS] & 0x20) || !has_command || now_ms-command_time_ms>=100 || machine_mismatch)
@@ -979,9 +987,10 @@ int main(int argc, char * argv[])
       const bool crane_updated = last_logged_check_cnt != (int)(uint8_t)latest_cmd[CHECK_COUNTER];
       if (!position_control_active || crane_updated || safety_changed) {
         last_logged_check_cnt = (int)(uint8_t)latest_cmd[CHECK_COUNTER];
-        printf("cam %+4d %+4d %2d fps(rx)%2d mode%u / %3lld / ", camera.pos_xy[0], camera.pos_xy[1], camera.radius, camera.fps, (unsigned)camera.mode, diff_time);
         if (!atlas) {
-          printf("center(%+d,%+d) detected=%d / ", camera.dx(), camera.dy(), camera.detected());
+          printf("cam center(%+.8g,%+.8g) detected=%d radius=%.8g fps(rx)%2d mode%u / %3lld / ",
+                 camera.dx, camera.dy, camera.detected(), camera.radius, camera.fps,
+                 (unsigned)camera.mode, diff_time);
         }
         printf("ck : %3d / ", (uint8_t)uart_tx_buf[UART_PACKET_SIZE - 1]);
         if (position_control_active) {
