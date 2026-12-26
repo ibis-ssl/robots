@@ -271,9 +271,14 @@ class ForwardAiCmdV2Test(unittest.TestCase):
         bridge = self.start(12530, debug=False)
         counter = 0
         for payload, expected in [
-            (struct.pack(">HHHB", 27, 180, 9, 119), "center(-133,+60) detected=1"),
-            (struct.pack(">HHHBB", 160, 120, 9, 60, 1), "center(+0,+0) detected=1"),
-            (struct.pack(">HHHBB", 0, 0, 0, 60, 1), "center(+0,+0) detected=0"),
+            (struct.pack(">HHHB", 27, 180, 9, 119), "center(+0,+0) detected=0"),
+            (struct.pack(">HHHBB", 160, 120, 9, 60, 1), "center(+0,+0) detected=0"),
+            (struct.pack(">hhHBB", 0, 0, 128, 60, 129), "center(+0,+0) detected=1"),
+            (struct.pack(">hhHBB", -6913, 9601, 1000, 119, 128),
+             "center(-54.007812,+75.007812) detected=1 radius=7.8125"),
+            (struct.pack(">hhHBB", 20479, -11520, 128, 60, 129),
+             "center(+159.99219,-90) detected=1 radius=1"),
+            (struct.pack(">hhHBB", 0, 0, 0, 60, 129), "center(+0,+0) detected=0"),
         ]:
             offset = len(bridge._read_log())
             for _ in range(10):
@@ -286,7 +291,7 @@ class ForwardAiCmdV2Test(unittest.TestCase):
             self.assertIn(expected, bridge._read_log()[offset:])
 
         debug = self.start(12540)
-        for mode in (0, 1):
+        for mode in (0, 1, 128, 129):
             payload = struct.pack(">HHHBB", 27, 180, 9, 60, mode)
             debug.tx.sendto(payload, ("127.0.0.1", debug.cam_port))
             cmd = build_command(mode + 1, POLAR_VELOCITY_TARGET_MODE)

@@ -18,12 +18,23 @@ AtlasはCubie A7ZとSPI2、OrionはRaspberry Pi CM4とUARTを使います。機�
 | [specs/](specs) | [ibis-ssl/specs](https://github.com/ibis-ssl/specs) の共通仕様を参照するサブモジュール |
 | [doc/](doc/) | [構成とビルド](doc/overview.md)、[SBCの処理分担](doc/sbc_layers.md)、[作業ログ](doc/work_log.md) |
 
-[開発ルール](AGENTS.md)に従い、機種ごとに実装を変える必要がない限り、OrionとAtlasで同じ実装を使います。電源・キッカーのFWと資料は各機種のフォルダで管理します。
+[機種間の共通化方針](AGENTS.md)に従い、機種ごとに実装を変える必要がない限り、OrionとAtlasで同じ実装を使います。電源・キッカーのFWと資料は各機種のフォルダで管理します。
 
-[Atlas](atlas/hardware/README.md)と[Orion](orion/hardware/README.md)の基板資料には回路図、表裏の配置図、端子の資料を置きます。[運用上の判断事項](doc/decisions.md)は作業ログと分けています。
+[Atlas](atlas/hardware/README.md)と[Orion](orion/hardware/README.md)の基板資料には回路図、表裏の配置図、端子の資料を置きます。
 
 クローン後に共通仕様を取得するには、リポジトリのルートで次のコマンドを実行します。
 
 ```sh
 git submodule update --init specs
 ```
+
+## 開発ルールと作業記録
+
+基板を変更する前に[基板別の開発・検証ルール](doc/board_rules.md)で対象の基板と試験条件を確認する。
+
+- [Atlas Mainの文書管理](atlas/main/doc/README.md)・[Atlas Mainの仕様管理](atlas/main/doc/specs_migration.md)
+- [Atlasステアの文書管理](atlas/steer/doc/README.md)・[Orion Mainの仕様管理](orion/main/doc/specs.md)
+- [共通の開発手順と文書管理](doc/development.md)・[作業ログの記録と整理](doc/work_log_rules.md)
+- [Atlas Mainの開発手順](atlas/main/doc/development.md)・[Atlasステアの開発と更新](atlas/steer/doc/guides/development.md)
+- [共通仕様の更新ルール](specs/README.md#文書の参照方向と更新ルール)・[craneへの反映手順](specs/pc/crane_integration.md#仕様変更を取り込むとき)
+- [作業ログ一覧](doc/work_log.md)・[保管一覧](doc/work_log/archive/README.md)・[運用上の判断事項](doc/decisions.md)

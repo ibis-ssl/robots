@@ -1,4 +1,7 @@
 # Orion_F303_BLDC
+
+[基板別の開発ルール](../../doc/board_rules.md)・[記録と整理](../../doc/work_log_rules.md)・[作業ログ](../../doc/work_log.md)・[保管一覧](../../doc/work_log/archive/README.md)
+
 やめちまえ電流ベクトル制御  
 
 電圧次元までしか制御しないことで低コストな基板で2モーター駆動を実現

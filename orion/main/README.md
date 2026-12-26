@@ -1,5 +1,7 @@
 # G474_Orion_main
 
+[基板別の開発ルール](../../doc/board_rules.md)・[記録と整理](../../doc/work_log_rules.md)・[作業ログ](../../doc/work_log.md)・[保管一覧](../../doc/work_log/archive/README.md)
+
 OrionのMain基板（STM32G474）のファームウェア。
 
 - [システム共通仕様](../../specs/README.md)：通信契約、機器の責務、停止条件、FW更新。
@@ -7,4 +9,4 @@ OrionのMain基板（STM32G474）のファームウェア。
 - [仕様の管理とsubmodule運用](doc/specs.md)：正本の所在と参照方向、取得・更新手順。
 - [VS Codeの設定](doc/vscode.md)：補完・定義ジャンプ・参照検索。
 
-共通仕様は`specs/`、Main内部の実装・操作は`doc/`で管理する。実機検証結果と変更経緯は`doc/history/`に分離する。
+共通仕様は`specs/`、Main内部の実装・操作は`doc/`で管理する。実機検証結果と変更経緯は個別の作業ログに残す。

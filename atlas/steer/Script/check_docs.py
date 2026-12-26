@@ -6,6 +6,7 @@ import sys
 from urllib.parse import unquote, urlsplit
 
 ROOT=Path(__file__).resolve().parent.parent
+REPO=ROOT.parents[1]
 
 
 class HtmlLinks(HTMLParser):
@@ -32,9 +33,10 @@ def check_links():
             parsed=urlsplit(target)
             if parsed.scheme or parsed.netloc or not parsed.path or parsed.path.startswith('/'):continue
             destination=(source.parent/unquote(parsed.path)).resolve()
-            try:relative=destination.relative_to(ROOT).as_posix()
+            try:relative=destination.relative_to(REPO).as_posix()
             except ValueError:errors.append(f'{source.relative_to(ROOT)}: outside repository: {target}');continue
-            if relative.startswith(('build/','Script/log/','Tool/log/','log/')):
+            if relative.startswith('specs/') and not (REPO/'specs/README.md').exists():continue
+            if destination.is_relative_to(ROOT) and destination.relative_to(ROOT).as_posix().startswith(('build/','Script/log/','Tool/log/','log/')):
                 artifacts+=1;continue
             if not destination.exists():errors.append(f'{source.relative_to(ROOT)}: missing: {target}')
             else:checked+=1

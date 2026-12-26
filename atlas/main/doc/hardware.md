@@ -142,7 +142,7 @@ PA0～PA3はアナログ設定ですが、regular conversionはADC1_IN3（PA2、
 
 ### FDCAN
 
-2026-10-08のVIO誤配線はユーザーが修正し、2026-10-09に両CANの実受信を確認した。試験時はCAN2でソフトウェア受信キュー満杯による破棄が継続した。測定条件・受信ID・未確認範囲は[検証記録](records/development_history.md#can-vio修正後の実機受信確認2026-10-09)を参照。
+2026-10-08のVIO誤配線はユーザーが修正し、2026-10-09に両CANの実受信を確認した。試験時はCAN2でソフトウェア受信キュー満杯による破棄が継続した。測定条件・受信ID・未確認範囲は[Atlas MainのCAN VIO修正と受信](../../../doc/work_log/archive/2026-10-09-atlas-main-vio.md)を参照。
 
 両FDCANはClassic CANで、170 MHz、prescaler 10、time segment 1/2が14/2、SJW=1で1 Mbit/sになります。data phase設定はClassicでは使用しません。トランシーバー、終端、配線、HSI起点の通信精度は実機で未確認です。
 

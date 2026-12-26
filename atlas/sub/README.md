@@ -1,5 +1,7 @@
 # AtlasSubBoard_V1
 
+[基板別の開発ルール](../../doc/board_rules.md)・[記録と整理](../../doc/work_log_rules.md)・[作業ログ](../../doc/work_log.md)・[保管一覧](../../doc/work_log/archive/README.md)
+
 STM32G431（Flash 32 KB 設定）、HSE 8 MHz、SYSCLK 160 MHz。AtlasSubBoard_V1 の基板に合わせたドリブラー制御と光学センサーのファームウェア。Orion_F303_sub の機能と G474_Orion_main のフレーム形式を参照した。通常運用にはCANブートローダーを使用する。
 
 ## [ESC設定用UART・Arduino 4way互換モード](doc/esc-uart.md)
@@ -41,4 +43,3 @@ PowerShell で `./Script/build.ps1 -Configuration Bench` を実行すると診�
 6. 実際の ESC が双方向で、停止点と両端のパルス幅を受け付けることを確認してから接続する。初回はドリブラーの負荷を外し、機体を固定して低い指令値で回転方向を確認する。
 
 [通信と入出力の仕様](doc/firmware.md) を参照。
-

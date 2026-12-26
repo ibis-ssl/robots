@@ -105,4 +105,4 @@ bootloader 領域の書込み保護（WRP）はまだ設定していない。
 
 ## 回路図の確認範囲
 
-PA15、PB2、PB10、PB14、PC0は用途未確認で、通常アプリの`MX_GPIO_Init()`と同じLowを暫定安全値としている。初回書込み前に回路図でactive levelを確認する。実機導入時の観測結果は[過去の導入記録](history/bootloader_before_2026-10-20.md)に保存する。
+PA15、PB2、PB10、PB14、PC0は用途未確認で、通常アプリの`MX_GPIO_Init()`と同じLowを暫定安全値としている。初回書込み前に回路図でactive levelを確認する。実機導入時の観測結果は[作業ログ](../../../doc/work_log.md)に残す。[過去の導入記録](history/bootloader_before_2026-10-20.md)は当時の条件で参照する。

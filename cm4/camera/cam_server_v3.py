@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # このファイルはCM4上で動作するカメラサーバー v3 を担当し、画像処理、HTTP API、座標配信を行う。
 import argparse
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 if __package__:
-    from . import camera_accel
+    from . import camera_accel, calibration as cal
 else:
-    import camera_accel
+    import camera_accel, calibration as cal
 import subprocess
 # このファイルは CM4 上のカメラサーバー v3 を担当する。
 # 画像取得、HSV ボール検出、HTTP API、multicast 座標配信、ローカルカメラ UDP 送信を行う。
@@ -32,7 +33,12 @@ LOCAL_CAMERA_UDP_PORT = 8890
 # HSV パラメータ初期値
 hsv_min = np.array([0, 100, 100])
 hsv_max = np.array([15, 255, 255])
-hsv_lock = threading.Lock()
+hsv_lock = threading.RLock()
+active = saved = cal.normalize(cal.DEFAULT)
+history = deque(maxlen=200)
+history_since = 0
+deadline = 0
+
 hsv_config_lock = threading.Lock()
 hsv_config_path = None
 
@@ -40,7 +46,7 @@ hsv_config_path = None
 frame_queue = queue.Queue(maxsize=1)
 results = queue.Queue(maxsize=2)
 MODES = {False: (640, 480, 120), True: (1280, 720, 60)}
-detected = {'x': 0, 'y': 0, 'area': 0, 'radius': 0}
+detected = {'dx': 0, 'dy': 0, 'x': 0, 'y': 0, 'area': 0, 'radius': 0}
 last_frame = None
 last_mask  = None
 frame_lock = threading.Lock()
@@ -48,7 +54,6 @@ frame_ready = threading.Condition(frame_lock)
 debug_pair = None
 requested_wide = threading.Event()
 switch_lock = threading.Lock()
-OPEN_KERNEL = np.ones((5, 5), np.uint8)
 
 # FPS 計測用
 fps = 0.0
@@ -67,30 +72,45 @@ def default_hsv_template_path():
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "default_hsv_config.json")
 
 
+def defaults():
+    d = cal.DEFAULT.copy()
+    if os.path.isfile(default_hsv_template_path()):
+        with open(default_hsv_template_path(), encoding="utf-8") as file:
+            d.update(json.load(file))
+    if os.getenv("ORION_CAMERA_EXPOSURE"):
+        d.update(exposure=int(os.environ["ORION_CAMERA_EXPOSURE"]),
+                 gain=int(os.environ["ORION_CAMERA_GAIN"]),
+                 frequency=int(os.environ["ORION_CAMERA_POWER_LINE"]))
+    return d
+
+
+def current(wide):
+    with hsv_lock:
+        return cal.effective(dict(active, hsv_min=hsv_min.tolist(), hsv_max=hsv_max.tolist()),
+                             "wide" if wide else "fast")
+
+
+def activate(config, persist=False):
+    global active, saved, history_since
+    active = config
+    hsv_min[:] = config["hsv_min"]
+    hsv_max[:] = config["hsv_max"]
+    if persist:
+        saved = config
+    with frame_lock:
+        history_since = time.monotonic_ns()
+        history.clear()
+
+
 def load_hsv_json(path):
-    with open(path, "r", encoding="utf-8") as file:
-        data = json.load(file)
-    apply_hsv_values(data["hsv_min"], data["hsv_max"])
-
-
-def validate_hsv_values(values, upper_limits):
-    if not isinstance(values, list) or len(values) != 3:
-        raise ValueError("HSV must be a list of 3 values")
-    result = []
-    for value, upper_limit in zip(values, upper_limits):
-        value = int(value)
-        if not 0 <= value <= upper_limit:
-            raise ValueError("HSV value is out of range")
-        result.append(value)
-    return result
+    with open(path, encoding="utf-8") as file:
+        activate(cal.normalize(json.load(file), defaults()), True)
 
 
 def apply_hsv_values(new_hsv_min, new_hsv_max):
-    new_hsv_min = validate_hsv_values(new_hsv_min, [180, 255, 255])
-    new_hsv_max = validate_hsv_values(new_hsv_max, [180, 255, 255])
     with hsv_lock:
-        hsv_min[:] = new_hsv_min
-        hsv_max[:] = new_hsv_max
+        data = dict(saved, hsv_min=new_hsv_min, hsv_max=new_hsv_max)
+        activate(cal.normalize(data))
 
 
 def load_hsv_config(config_path):
@@ -115,16 +135,12 @@ def load_hsv_config(config_path):
         print(f"failed to load HSV config {config_path}: {exc}")
 
 
-def save_hsv_config():
+def save_hsv_config(data=None):
+    global saved
     if hsv_config_path is None:
         return
-
-    with hsv_lock:
-        data = {
-            "hsv_min": hsv_min.tolist(),
-            "hsv_max": hsv_max.tolist(),
-        }
-
+    if data is None:
+        data = active
     config_dir = os.path.dirname(hsv_config_path)
     if config_dir:
         os.makedirs(config_dir, exist_ok=True)
@@ -135,30 +151,15 @@ def save_hsv_config():
             json.dump(data, file, ensure_ascii=False, indent=2)
             file.write("\n")
         os.replace(tmp_path, hsv_config_path)
+        saved = data
 
 
 def detect_ball(frame):
-    with hsv_lock:
-        low, high = hsv_min.copy(), hsv_max.copy()
-    mask = camera_accel.color_mask(frame, low, high)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, OPEN_KERNEL)
-
-    x, y, area, radius = select_ball(mask)
-    return x, y, area, radius, mask
+    return cal.detect(frame, current(frame.shape[1] == 1280), camera_accel.color_mask)
 
 
 def select_ball(mask):
-    """高速・広角とも最大の輪郭から1球だけを選ぶ。"""
-    cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    if cnts:
-        c = max(cnts, key=cv2.contourArea)
-        (x_f, y_f), radius_f = cv2.minEnclosingCircle(c)
-        area_f = cv2.contourArea(c)
-        x, y, area, radius = int(x_f), int(y_f), int(area_f), int(radius_f)
-    else:
-        x = y = area = radius = 0
-
-    return x, y, area, radius
+    return cal.select(mask)
 
 
 def clamp_uint16(value):
@@ -169,14 +170,12 @@ def clamp_uint8(value):
     return max(0, min(255, int(value)))
 
 
-def pack_local_camera_packet(x, y, radius, camera_fps, wide=False):
+def pack_local_camera_packet(dx, dy, radius, camera_fps, wide=False):
+    """共通座標の1/128単位。最終バイトのbit7は常に1。"""
     return struct.pack(
-        ">HHHBB",
-        clamp_uint16(x),
-        clamp_uint16(y),
-        clamp_uint16(radius),
-        clamp_uint8(round(camera_fps)),
-        int(wide),
+        ">hhHBB", round(dx * 128), round(dy * 128),
+        clamp_uint16(round(radius * 128)), clamp_uint8(round(camera_fps)),
+        0x80 | int(wide),
     )
 
 
@@ -203,19 +202,34 @@ def configure_multicast_interface(sock, interface_name, interface_ip):
     return interface_ip
 
 # --- キャプチャスレッド ---
-def configure_uvc(device, native=None):
-    """個体別に指定した場合だけ、ストリーム開始後にUVC設定を適用する。"""
-    if not os.getenv("ORION_CAMERA_EXPOSURE"):
-        return
-    exposure = int(os.environ["ORION_CAMERA_EXPOSURE"])
-    gain = int(os.environ["ORION_CAMERA_GAIN"])
-    frequency = int(os.environ["ORION_CAMERA_POWER_LINE"])
-    if not (1 <= exposure <= 5000 and 0 <= gain <= 100 and frequency in (0, 1, 2)):
-        raise ValueError("UVC設定が範囲外です")
+original_controls = None
+
+
+def configure_uvc(device, native=None, config=None):
+    global original_controls
+    p = current(requested_wide.is_set()) if config is None else config
+    if "exposure" not in p:
+        if config is not None:
+            if original_controls:
+                cmd = ["/usr/bin/v4l2-ctl", "-d", f"/dev/video{device}", "-c"]
+                for key in ("power_line_frequency", "exposure_time_absolute", "gain", "auto_exposure"):
+                    subprocess.run(cmd + [f"{key}={original_controls[key]}"], check=True, timeout=3)
+            return
+        p = defaults()
+        if "exposure" not in p:
+            return
+    exposure, gain, frequency = (p[k] for k in cal.UVC)
     if native is not None:
         native.configure(frequency, exposure, gain)
         return
     cmd = ["/usr/bin/v4l2-ctl", "-d", f"/dev/video{device}", "-c"]
+    if config is not None and "exposure" not in current(requested_wide.is_set()) and not original_controls:
+        raw = subprocess.check_output(cmd[:-1] + ["-C", "power_line_frequency,exposure_time_absolute,gain,auto_exposure"],
+                                      text=True, timeout=3)
+        snapshot = {k.strip(): v.split()[0] for k, v in (line.split(":", 1) for line in raw.splitlines() if ":" in line)}
+        if len(snapshot) != 4:
+            raise OSError("撮影条件を取得できません")
+        original_controls = snapshot
     for controls in (f"power_line_frequency={frequency},auto_exposure=1",
                      f"exposure_time_absolute={exposure}", f"gain={gain}"):
         subprocess.run(cmd + [controls], check=True, timeout=3)
@@ -259,7 +273,7 @@ def capture_native(device):
         while True:
             wide = requested_wide.is_set()
             camera.start(MODES[wide])
-            if os.getenv("ORION_CAMERA_EXPOSURE"):
+            if "exposure" in current(wide) or os.getenv("ORION_CAMERA_EXPOSURE"):
                 if first:
                     until = time.monotonic() + 1.2
                     while time.monotonic() < until:
@@ -300,7 +314,7 @@ def capture_loop(device=0):
 
 
 def capture_mode(cap, device, wide, switching=False):
-    if os.getenv("ORION_CAMERA_EXPOSURE"):
+    if "exposure" in current(wide) or os.getenv("ORION_CAMERA_EXPOSURE"):
         if switching:
             # STREAMON 後に露出を設定する。再オープン時だけ初期化を待つ。
             if not cap.grab():
@@ -350,7 +364,10 @@ def process_frames():
                 w, h, _ = MODES[wide]
                 frame = decoder.decode(packet, w, h)
                 if frame is not None:
-                    results.put((stamp, wide, frame, detect_ball(frame)))
+                    start = time.perf_counter_ns()
+                    detection = detect_ball(frame)
+                    results.put((stamp, wide, frame, detection,
+                                 (time.perf_counter_ns() - start) / 1e6))
             except cv2.error as exc:
                 print(f"カメラ処理エラー: {exc}", file=sys.stderr, flush=True)
     finally:
@@ -361,16 +378,16 @@ def centered_coords(x, y, wide):
     """高速画像を320×240に縮小したときの画素単位で、中心からの変位を返す。"""
     w, h, _ = MODES[wide]
     scale = w // 320
-    return (x - w // 2) // scale, (y - h // 2) // scale
+    return (x - w // 2) / scale, (y - h // 2) / scale
 
 
 def control_coords(x, y, radius, wide=False):
-    """未検出のゼロ値を保ち、従来の左上原点に戻す。"""
+    """中心からの変位と半径を共通座標に換算し、送信時まで丸めない。"""
     if not radius:
         return 0, 0, 0
     dx, dy = centered_coords(x, y, wide)
     scale = MODES[wide][0] // 320
-    return dx + 160, dy + 120, (radius + scale - 1) // scale
+    return dx, dy, radius / scale
 
 
 # --- 検出＆UDP送信スレッド ---
@@ -391,19 +408,27 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
     last_mode = None
     latest = -1
     while True:
-        stamp, wide, frame, detection = results.get()
+        stamp, wide, frame, detection, *timing = results.get()
         # 並列処理で後から完了した古い画像は、HTTPにも制御側にも渡さない。
         if stamp <= latest or wide != requested_wide.is_set():
             continue
         latest = stamp
         x, y, area, radius, mask = detection
+        dx, dy, r = control_coords(x, y, radius, wide)
 
         # 以降は画像を変更せず、HTTP側の圧縮中も検出を進める。
         with frame_ready:
             last_frame, last_mask = frame, mask
             debug_pair = (frame, mask, x, y, area)
+            if last_mode != wide:
+                history.clear()
+            if stamp >= history_since:
+                scale = 4 if wide else 2
+                edge = abs(dx) + r >= 160 or abs(dy) + r >= (90 if wide else 120)
+                history.append((dx, dy, r, area / scale**2, bool(area and edge),
+                                timing[0] if timing else 0))
             frame_ready.notify_all()
-        detected['x'], detected['y'], detected['area'], detected['radius'] = x, y, area, radius
+        detected.update(x=x, y=y, area=area, radius=r, dx=dx, dy=dy)
 
         # 切り替え前のfpsを新モードの観測に付けない。
         if last_mode != wide:
@@ -419,12 +444,11 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
             last_report = now
 
         if mcast_grp is not None:
-            dx, dy = centered_coords(x, y, wide) if radius else (0, 0)
-            msg = f"{x},{y},{area},{fps:.1f},{int(wide)},{dx},{dy}"
+            msg = f"{x:.3f},{y:.3f},{area},{fps:.1f},{int(wide)},{dx:.3f},{dy:.3f}"
             sock.sendto(msg.encode(), (mcast_grp, mcast_port))
         if local_cam_sock is not None:
             try:
-                local_cam_sock.sendto(pack_local_camera_packet(*control_coords(x, y, radius, wide), fps, wide), local_cam_addr)
+                local_cam_sock.sendto(pack_local_camera_packet(dx, dy, r, fps, wide), local_cam_addr)
             except OSError as exc:
                 print(f"failed to send local camera packet: {exc}")
                 local_cam_sock.close()
@@ -453,10 +477,11 @@ def stream_pairs():
         )
         jpg = cv2.imencode(".jpg", raw, [cv2.IMWRITE_JPEG_QUALITY, 72])[1].tobytes()
         png = pending.result()[1].tobytes()
-        yield struct.pack("!IIHHI", len(jpg), len(png), x, y, area) + jpg + png
+        px, py = round(x * 32), round(y * 32)
+        yield struct.pack("!IIHHI", len(jpg), len(png), px, py, area) + jpg + png
 
 
-@app.get("/stream/pairs")
+@app.get("/stream/pairs/v2")
 def get_pairs():
     return Response(stream_pairs(), mimetype="application/octet-stream",
                     headers={"Cache-Control": "no-store"})
@@ -486,8 +511,9 @@ def get_params():
         mode = None if debug_pair is None else ("wide" if debug_pair[0].shape[1] == 1280 else "fast")
     with hsv_lock:
         return jsonify({
-            "hsv_min": hsv_min.tolist(),
-            "hsv_max": hsv_max.tolist(),
+            "hsv_min": current(mode == "wide")["hsv_min"],
+            "hsv_max": current(mode == "wide")["hsv_max"],
+            "config": active, "defaults": defaults(), "trial": bool(deadline),
             "mode_switch": True,
             "mode": mode,
         })
@@ -516,19 +542,84 @@ def switch_mode():
         switch_lock.release()
 
 
-@app.route("/params", methods=["POST"])
-def set_params():
-    data = request.get_json(silent=True) or {}
-    mn = data.get("hsv_min", [])
-    mx = data.get("hsv_max", [])
+@app.get("/calibration/frame")
+def snapshot():
+    with frame_lock:
+        frame = last_frame
+    if frame is None:
+        return "no frame", 503
+    return Response(cv2.imencode(".png", frame, [cv2.IMWRITE_PNG_COMPRESSION, 1])[1].tobytes(),
+                    mimetype="image/png")
+
+
+@app.get("/calibration/stats")
+def statistics():
+    with frame_lock:
+        return jsonify(samples=list(history), fps=fps, mode="wide" if requested_wide.is_set() else "fast",
+                       remaining=max(0, round(deadline - time.monotonic())))
+
+
+def update_config(config, action):
+    global deadline
+    mode = "wide" if requested_wide.is_set() else "fast"
+    before, after = (cal.effective(c, mode) for c in (active, config))
+    changed = any(before.get(k) != after.get(k) for k in cal.UVC)
     try:
-        apply_hsv_values(mn, mx)
-        save_hsv_config()
-        return ("OK", 200)
-    except (TypeError, ValueError) as exc:
-        return (f"Bad Request: {exc}", 400)
-    except OSError as exc:
-        return (f"Failed to save HSV config: {exc}", 500)
+        if changed:
+            configure_uvc(0, config=after)
+        if action == "save":
+            save_hsv_config(config)
+    except (OSError, subprocess.SubprocessError):
+        if changed:
+            configure_uvc(0, config=before)
+        raise
+    activate(config, action == "save")
+    deadline = time.monotonic() + 90 if action == "trial" else 0
+
+
+def expire_trials():
+    while True:
+        time.sleep(1)
+        if deadline and time.monotonic() >= deadline:
+            with switch_lock, hsv_lock:
+                if deadline and time.monotonic() >= deadline:
+                    try:
+                        update_config(saved, "restore")
+                    except (OSError, subprocess.SubprocessError) as exc:
+                        print(f"設定の復元に失敗 {exc}", flush=True)
+
+
+@app.post("/params")
+def set_params():
+    global history_since
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return "JSON object required", 400
+    with switch_lock, hsv_lock:
+        try:
+            action = data.get("action")
+            if action == "measure":
+                with frame_lock:
+                    history.clear()
+                    history_since = time.monotonic_ns()
+                return jsonify(ok=True)
+            if action is None:
+                modes = {mode: {k: v for k, v in patch.items() if not k.startswith("hsv_")}
+                         for mode, patch in saved["modes"].items()}
+                config = cal.normalize(dict(saved, modes=modes, hsv_min=data.get("hsv_min"),
+                                            hsv_max=data.get("hsv_max")))
+                update_config(config, "save")
+                return "OK"
+            if action not in ("trial", "save", "restore"):
+                return "invalid action", 400
+            config = saved if action == "restore" else cal.normalize(data.get("config"), defaults())
+            update_config(config, action)
+            return jsonify(config=active)
+        except (TypeError, ValueError) as exc:
+            return str(exc), 400
+        except (OSError, subprocess.SubprocessError) as exc:
+            return str(exc), 500
+
 
 def start_api():
     app.run(host="0.0.0.0", port=API_PORT, threaded=True)
@@ -537,7 +628,7 @@ def start_api():
 def headless_report():
     while True:
         time.sleep(1)
-        x,y,area,radius = detected['x'], detected['y'], detected['area'], detected['radius']
+        x,y,area,radius = detected['dx'], detected['dy'], detected['area'], detected['radius']
         print(f"x={x}, y={y}, area={area}, radius={radius}, fps={fps:.1f}", flush=True)
 
 # --- GUI モード ---
@@ -604,7 +695,7 @@ class PiGUI:
 
         if frame is not None and m is not None:
             # 十字線
-            x,y = detected['x'], detected['y']
+            x, y = round(detected['x']), round(detected['y'])
             cv2.line(frame,(x,0),(x,frame.shape[0]),(0,0,255),1)
             cv2.line(frame,(0,y),(frame.shape[1],y),(0,0,255),1)
 
@@ -615,8 +706,8 @@ class PiGUI:
                 label.image = img_tk
 
             self.stats.set(
-                f"x={detected['x']:03d},y={detected['y']:03d},"
-                f"a={detected['area']:03d},r={detected['radius']:03d},fps={fps:.1f}"
+                f"x={detected['dx']:.3f},y={detected['dy']:.3f},"
+                f"a={detected['area']:03d},r={detected['radius']:.3f},fps={fps:.1f}"
             )
         self.root.after(30, self.update_gui)
 
@@ -666,6 +757,7 @@ if __name__ == "__main__":
         args=(mcast_grp, mcast_port, args.mcast_if, args.mcast_if_ip, local_cam_addr),
         daemon=True,
     ).start()
+    threading.Thread(target=expire_trials, daemon=True).start()
     threading.Thread(target=start_api, daemon=True).start()
 
     if args.gui:
