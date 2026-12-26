@@ -116,6 +116,7 @@ class ViewerSignals(QObject):
     connection_ready = Signal(str)
     message_ready = Signal(str)
     mode_done = Signal(object, str)
+    mode_access = Signal(object, bool)
     params_ready = Signal(object, object)
     roi_estimated = Signal(dict)
 
@@ -140,6 +141,7 @@ class CameraWindow(QWidget):
         self.signals.connection_ready.connect(self.update_connection_label)
         self.signals.message_ready.connect(self.set_message)
         self.signals.mode_done.connect(self.finish_mode_switch)
+        self.signals.mode_access.connect(self.update_mode_access)
         self.signals.params_ready.connect(self.apply_server_params)
         self.signals.roi_estimated.connect(self.apply_estimated_params)
 
@@ -298,6 +300,11 @@ class CameraWindow(QWidget):
         self.slider_map["v_min"].setValue(int(hsv_min[2]))
         self.slider_map["v_max"].setValue(int(hsv_max[2]))
 
+    def update_mode_access(self, cancel, enabled):
+        if not cancel.is_set():
+            self.mode_enabled = enabled
+            self.refresh_modes()
+
     def refresh_modes(self):
         for mode, button in self.mode_buttons.items():
             button.setEnabled(self.mode_enabled and not self.mode_busy and mode != self.current_mode)
@@ -309,7 +316,7 @@ class CameraWindow(QWidget):
         if self.mode_busy:
             text = "切り替え中…"
         elif not self.mode_enabled:
-            text += "（切り替え不可）"
+            text += "（切替にはカメラデバッグ起動が必要です）"
         self.mode_label.setText(text)
 
     def switch_mode(self, mode):
@@ -401,12 +408,21 @@ class CameraWindow(QWidget):
         threading.Thread(target=worker, daemon=True).start()
 
     def frame_loop(self):
+        previous = None
         while self.running:
             number = self.machine_no
+            cancel = self._params_cancel
+            reconnect = previous is cancel
+            previous = cancel
             try:
                 for raw, mask, coords in iter_frame_pairs(number, timeout=5):
-                    if not self.running or self.machine_no != number:
+                    if not self.running or self.machine_no != number or cancel.is_set():
                         break
+                    if reconnect:
+                        # 再接続時は編集途中のHSVを保ち、撮影モードの変更可否だけを更新する。
+                        enabled = fetch_hsv_params(number).get("mode_switch") is True
+                        self.signals.mode_access.emit(cancel, enabled)
+                        reconnect = False
                     self.queue_pair(number, raw, mask, coords)
             except Exception:
                 # 配信APIのない機体でも単画像を表示し、定期的に接続を再試行する。
