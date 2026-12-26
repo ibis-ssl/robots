@@ -44,7 +44,19 @@ ORION_CAMERA_EXPOSURE=78 ORION_CAMERA_GAIN=35 ORION_CAMERA_POWER_LINE=2 \
   --hsv-config "$HOME/robots/cm4/runtime/cam_server_v3_hsv.json"
 ```
 
-PCで `uv run cam-viewer --machine-no 7` を実行します。終了時はSSH側でCtrl+Cを押してから通常の制御を開始します。カメラの同時起動は避けてください。
+SSHを切っても配信を続けたい場合は、上のコマンドの代わりに、7番機で次を実行します。露出などは配備時の環境ファイルから読み込まれます。
+
+```bash
+sudo systemd-run --unit=orion-camera-debug --uid=ibis \
+  --property=EnvironmentFile=/home/ibis/.orion_deploy/env \
+  --working-directory=/home/ibis/robots \
+  /home/ibis/robots/cm4/camera/dist/cam_server_v3 -n 107 --fhd-debug \
+  --hsv-config /home/ibis/robots/cm4/runtime/cam_server_v3_hsv.json
+```
+
+PCで `uv run cam-viewer --machine-no 7` を実行します。ビューアーから機体のカメラサーバーは起動されません。初回のHSV設定取得に失敗した場合、2秒待ってから再試行されます。
+
+通常の制御を開始する前に、SSHで直接起動した場合はCtrl+Cで、systemdで起動した場合は `sudo systemctl stop orion-camera-debug` で配信を止めてください。
 
 `--fhd-debug` は1920×1080のMJPEGを31 fpsで要求し、JPEGの展開時に480×270へ縮小します。検出画像とPCへの配信は320×180です。画角と座標系が異なるため、制御用UDPと座標multicastは送信しません。ビューアーには画像と組になった座標が表示されます。通常の制御起動は320×240のままです。
 

@@ -114,7 +114,7 @@ class ViewerSignals(QObject):
     coords_ready = Signal(str)
     connection_ready = Signal(str)
     message_ready = Signal(str)
-    params_ready = Signal(dict)
+    params_ready = Signal(object, object)
     roi_estimated = Signal(dict)
 
 
@@ -125,6 +125,7 @@ class CameraWindow(QWidget):
         self.coords_text = "000,000,000,000"
         self.coords_received = False
         self.running = True
+        self._params_cancel = threading.Event()
         self.signals = ViewerSignals()
         self._pair_lock = threading.Lock()
         self._pending_pair = None
@@ -209,6 +210,7 @@ class CameraWindow(QWidget):
 
     def closeEvent(self, event):
         self.running = False
+        self._params_cancel.set()
         super().closeEvent(event)
 
     def on_apply_connection(self):
@@ -230,13 +232,22 @@ class CameraWindow(QWidget):
         )
         self.signals.coords_ready.emit(self.coords_text)
 
+        self._params_cancel.set()
+        cancel = self._params_cancel = threading.Event()
+        self.set_message(f"機体{machine_no} のカメラ設定を取得中です")
+
         def worker():
-            try:
-                params = fetch_hsv_params(machine_no)
-                self.signals.params_ready.emit(params)
-                self.signals.message_ready.emit(f"機体{machine_no} の現在パラメータを取得しました")
-            except Exception as exc:
-                self.signals.message_ready.emit(f"パラメータ取得失敗: {exc}")
+            while not cancel.is_set():
+                try:
+                    params = fetch_hsv_params(machine_no)
+                except Exception as exc:
+                    if not cancel.is_set():
+                        self.signals.params_ready.emit(cancel, type(exc).__name__)
+                    cancel.wait(2)
+                    continue
+                if not cancel.is_set():
+                    self.signals.params_ready.emit(cancel, params)
+                return
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -246,11 +257,21 @@ class CameraWindow(QWidget):
     def set_message(self, text):
         self.message_label.setText(text)
 
-    def apply_server_params(self, params):
+    def apply_server_params(self, cancel, params):
+        if cancel.is_set():
+            return
+        if isinstance(params, str):
+            self.set_message(
+                f"機体{self.machine_no} のカメラ設定を再取得します（{params}）。"
+                "機体側のカメラサーバーが起動しているか確認してください。"
+            )
+            return
         hsv_min = params.get("hsv_min", [])
         hsv_max = params.get("hsv_max", [])
         if len(hsv_min) != 3 or len(hsv_max) != 3:
+            self.set_message("カメラのHSV設定が不正です")
             return
+        self.set_message(f"機体{self.machine_no} の現在パラメータを取得しました")
 
         self.slider_map["h_min"].setValue(int(hsv_min[0]))
         self.slider_map["h_max"].setValue(int(hsv_max[0]))
