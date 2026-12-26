@@ -124,7 +124,9 @@ static void configure_adc(ADC_HandleTypeDef *h, ADC_TypeDef *instance, uint32_t 
 #endif
     .Overrun = ADC_OVR_DATA_OVERWRITTEN};
   CHECK(HAL_ADC_Init(h));
-  ADC_ChannelConfTypeDef cfg = {.Channel = channel, .Rank = ADC_REGULAR_RANK_1, .SamplingTime = ADC_SAMPLETIME_247CYCLES_5, .SingleDiff = ADC_SINGLE_ENDED, .OffsetNumber = ADC_OFFSET_NONE};
+  ADC_ChannelConfTypeDef cfg = {.Channel = channel, .Rank = ADC_REGULAR_RANK_1,
+    .SamplingTime = instance == ADC2 ? ADC_SAMPLETIME_92CYCLES_5 : ADC_SAMPLETIME_247CYCLES_5,
+    .SingleDiff = ADC_SINGLE_ENDED, .OffsetNumber = ADC_OFFSET_NONE};
   CHECK(HAL_ADC_ConfigChannel(h, &cfg));
 #ifdef ATLAS_IR_DARK
   cfg.Channel = ADC_CHANNEL_15;
