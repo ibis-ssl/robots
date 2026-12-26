@@ -3,9 +3,13 @@
 
 #include "board.h"
 
+#if !defined(ATLAS_IR_DARK) && !defined(ATLAS_BENCH) && !defined(ATLAS_MOTOR)
+#define ATLAS_BALL_SENSOR
+#endif
+
 typedef struct
 {
-  uint32_t ticks, missed;
+  uint32_t ticks, missed, decisions, positive;
   int delta0, delta1, mv, pulse;
   bool live, ball, manual;
   uint8_t blocked;
@@ -171,12 +175,75 @@ void USART2_IRQHandler(void)
 }
 #endif
 
+#ifdef ATLAS_IR_STEP
+// One 4.5 ms interruption per 10.525 ms. Shift by 25 us per trial
+// relative to TIM6, covering all 60 offsets before changing the mask.
+typedef struct { uint32_t seq, mask, offset, latency, wrong, dropout; } Trial;
+static volatile Trial trial, result;
+static volatile unsigned active, lit;
+static volatile uint32_t epoch, onset;
+static volatile bool ready;
+
+void TIM7_IRQHandler(void)
+{
+  static unsigned tick;
+  TIM7->SR = 0;
+  if (++tick == 421) {
+    tick = 0;
+    trial = (Trial){.seq = trial.seq + 1, .mask = 1 + (trial.seq / 60) % 3};
+    onset = DWT->CYCCNT;
+    trial.offset = ((onset - epoch) / 160U) % 1500;
+    active = trial.mask;
+    if (lit & active) emit(-1);
+  } else if (tick == 180 && active) {
+    active = 0;
+    result = trial;
+    ready = true;
+  }
+}
+
+static void step_emit(unsigned phase)
+{
+  lit = phase == 2 ? 0 : 1U << phase;
+  emit((lit & active) || !lit ? -1 : (int)phase);
+  if (phase == 0) epoch = DWT->CYCCNT;
+}
+
+static void step_result(const Ball *b)
+{
+  unsigned mask = b->blocked[0] | (b->blocked[1] << 1);
+  if (!active) return;
+  uint32_t elapsed = DWT->CYCCNT - onset;
+  if (mask & ~active) trial.wrong++;
+  if (mask && !trial.latency) trial.latency = elapsed;
+  if (elapsed > 320000 && mask != active) trial.dropout++;
+}
+
+static void step_log(void)
+{
+  if (!ready) return;
+  __disable_irq();
+  Trial t = result;
+  ready = false;
+  __enable_irq();
+  char line[96];
+  snprintf(line, sizeof line, "STEP,%lu,%lu,%lu,%lu,%lu,%lu\r\n",
+           t.seq, t.mask, t.offset, t.latency, t.wrong, t.dropout);
+  debug_log(line);
+}
+#endif
+
 void TIM6_DAC_IRQHandler(void)
 {
   static Drive drive;
+#ifdef ATLAS_BALL_SENSOR
   static Ball ball;
+  static int dark;
+#endif
   static unsigned phase;
-  static int dark, ir0;
+#ifdef ATLAS_IR_TRACE
+  static int ir0;
+#endif
   static float voltage;
   static bool armed;
   TIM6->SR = 0;
@@ -196,6 +263,8 @@ void TIM6_DAC_IRQHandler(void)
 #endif
 #ifdef ATLAS_IR_DARK
   emit(-1);
+#elif defined(ATLAS_IR_STEP)
+  step_emit(phase);
 #else
   /* 切替直後に直前の光路の変換済み値を読む。 */
   emit(phase == 0 ? 0 : (phase == 1 ? 1 : -1));
@@ -214,7 +283,7 @@ void TIM6_DAC_IRQHandler(void)
   if (sw5 || !armed || now-last_packet>=150) locked=1;
   drive.live=!locked && request!=0;
   state.pulse=NEUTRAL_US+(drive.live ? request : 0);
-#elif defined(ATLAS_IR_DARK)
+#elif defined(ATLAS_IR_DARK) || defined(ATLAS_IR_STEP)
   (void)bus;
   drive.live = false;
   state.manual = sw5;
@@ -229,28 +298,43 @@ void TIM6_DAC_IRQHandler(void)
   TIM1->CCR2 = state.pulse;
   state.live = drive.live;
 
+  uint8_t data[8] = {0};
   bool sent = true;
+#ifdef ATLAS_BALL_SENSOR
+  if (phase != 0) {
+    detect(&ball, phase - 1, dark, raw, data);
+#ifdef ATLAS_IR_STEP
+    step_result(&ball);
+    data[0] = data[1] = 0;
+#else
+    bool rising = !state.ball && data[0];
+    state.delta0 = ball.delta[0];
+    state.delta1 = ball.delta[1];
+    state.ball = data[0] != 0;
+    state.decisions++;
+    if (state.ball) state.positive++;
+    state.blocked = ball.blocked[0] | (ball.blocked[1] << 1);
+    GPIOB->BSRR = state.ball ? GPIO_PIN_6 : (GPIO_PIN_6 << 16);
+    // Keep periodic reports, but do not wait another 500 us for IR0.
+    if (phase == 1 && rising && !can_send(BALL_ID, data, 8)) state.missed++;
+#endif
+  }
+#endif
   if (phase == 0) {
+#ifdef ATLAS_BALL_SENSOR
     dark = raw;
+#endif
     float v = (valid_frames && now - last_speed < TLM_TIMEOUT_MS) ? (float)(int16_t)speed : 0.0f;
     sent = can_send(SPEED_ID, &v, sizeof v);
   } else if (phase == 1) {
+#ifdef ATLAS_IR_TRACE
     ir0 = raw;
+#endif
     float v = battery(bat);
     voltage = state.ticks < 3 ? v : voltage + 0.1f * (v - voltage);
     state.mv = (int)(1000 * voltage + 0.5f);
     sent = can_send(VOLT_ID, &voltage, sizeof voltage);
   } else {
-    uint8_t data[8];
-    detect(&ball, dark, ir0, raw, data);
-#ifdef ATLAS_IR_DARK
-    data[0] = data[1] = 0;
-#endif
-    state.delta0 = ball.delta[0];
-    state.delta1 = ball.delta[1];
-    state.ball = data[0] != 0;
-    state.blocked = ball.blocked[0] | (ball.blocked[1] << 1);
-    GPIOB->BSRR = state.ball ? GPIO_PIN_6 : (GPIO_PIN_6 << 16);
     sent = can_send(BALL_ID, data, 8);
 #ifdef ATLAS_IR_TRACE
     unsigned next = (ir_head + 1U) % 32U;
@@ -326,12 +410,16 @@ int main(void)
             esc_bias == 2 ? "TLM PA10 follows internal pulls\r\n" :
             esc_bias == 0 ? "TLM PA10 low with both pulls\r\n" : "TLM PA10 varying\r\n");
   started = HAL_GetTick();
-#ifdef ATLAS_IR_RECOVERY
+#if defined(ATLAS_IR_RECOVERY) || defined(ATLAS_IR_STEP)
   CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
   DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
   __HAL_RCC_TIM7_CLK_ENABLE();
   TIM7->PSC = 159;
+#ifdef ATLAS_IR_STEP
+  TIM7->ARR = 24;
+#else
   TIM7->ARR = 49;
+#endif
   TIM7->EGR = TIM_EGR_UG;
   TIM7->SR = 0;
   TIM7->DIER = TIM_DIER_UIE;
@@ -339,6 +427,9 @@ int main(void)
   HAL_NVIC_EnableIRQ(TIM7_IRQn);
 #endif
   start_control();
+#ifdef ATLAS_IR_STEP
+  TIM7->CR1 = TIM_CR1_CEN;
+#endif
 #ifdef ATLAS_MOTOR
   HAL_NVIC_SetPriority(USART2_IRQn, 2, 0);
   HAL_NVIC_EnableIRQ(USART2_IRQn);
@@ -363,6 +454,8 @@ int main(void)
 #endif
 #ifdef ATLAS_IR_TRACE
     trace_ir();
+#elif defined(ATLAS_IR_STEP)
+    step_log();
 #endif
     uint32_t now = HAL_GetTick();
 #ifdef ATLAS_IR_DARK
@@ -386,8 +479,8 @@ int main(void)
     __enable_irq();
     char line[224];
     snprintf(
-      line, sizeof line, "Atlas mV=%d ir=%d,%d ball=%d cmd=%d us=%d tlm=%lu ok=%lu err=%lu txdrop=%lu sw5=%d rgb=%d blocked=%u\r\n", s.mv, s.delta0, s.delta1, s.ball, s.live, s.pulse, (unsigned long)(fresh ? report.speed : 0),
-      (unsigned long)valid_frames, (unsigned long)errors, (unsigned long)s.missed, s.manual, rgb_ready, (unsigned)s.blocked);
+      line, sizeof line, "Atlas mV=%d ir=%d,%d ball=%d cmd=%d us=%d tlm=%lu ok=%lu err=%lu txdrop=%lu sw5=%d rgb=%d blocked=%u opt=%lu/%lu\r\n", s.mv, s.delta0, s.delta1, s.ball, s.live, s.pulse, (unsigned long)(fresh ? report.speed : 0),
+      (unsigned long)valid_frames, (unsigned long)errors, (unsigned long)s.missed, s.manual, rgb_ready, (unsigned)s.blocked, (unsigned long)s.positive, (unsigned long)s.decisions);
     debug_log(line);
     snprintf(line, sizeof line,
       "ESC fresh=%u rx=%lu crc=%lu edgeslots=%lu pin=%lu dt=%lu T=%u cV=%u cA=%u mAh=%u eRPM=%lu\r\n",

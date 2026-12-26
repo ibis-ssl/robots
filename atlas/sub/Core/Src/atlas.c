@@ -45,14 +45,13 @@ int run_output(Drive *d, RunButton *key, uint32_t now, bool enabled, bool presse
   return output(d, now, false);
 }
 
-void detect(Ball * b, int dark, int ir0, int ir1, uint8_t msg[8])
+// A clear path saturates the receiver near zero. Ambient light can pull
+// the shared dark reference down, so keep the difference for logs only.
+void detect(Ball * b, unsigned path, int dark, int on, uint8_t msg[8])
 {
-  b->delta[0] = dark - ir0;
-  b->delta[1] = dark - ir1;
-  for (int i = 0; i < 2; i++) {
-    int limit = BALL_THRESHOLD + (b->blocked[i] ? HYST : -HYST);
-    b->blocked[i] = b->delta[i] < limit;
-  }
+  b->delta[path] = dark - on;
+  if (on >= IR_BLOCK) b->blocked[path] = true;
+  if (on <= IR_CLEAR) b->blocked[path] = false;
   memset(msg, 0, 8);
   msg[0] = b->blocked[0] || b->blocked[1];
   msg[1] = b->blocked[0] && !b->blocked[1] ? 5 : 0;  // IR1 first

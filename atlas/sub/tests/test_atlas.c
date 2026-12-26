@@ -54,19 +54,26 @@ int main(void)
   assert(run_output(&d, &key, 3100, true, true) == 1500);
   Ball b = {0};
   uint8_t msg[8];
-  detect(&b, 3800, 200, 200, msg);
+  // A falling ambient reference alone must not produce a ball.
+  detect(&b, 0, 443, 31, msg);
+  detect(&b, 1, 443, 36, msg);
+  assert(!msg[0] && !msg[1] && b.delta[0] == 412 && b.delta[1] == 407);
+  detect(&b, 0, 3800, IR_BLOCK - 1, msg);
+  assert(!msg[0]);
+  detect(&b, 0, 3800, IR_BLOCK, msg);
+  assert(msg[0] == 1 && msg[1] == 5);
+  detect(&b, 0, 3800, IR_CLEAR + 1, msg);
+  assert(msg[0] == 1 && msg[1] == 5);
+  detect(&b, 1, 3800, 3700, msg);
+  assert(msg[0] == 1 && msg[1] == 0);
+  detect(&b, 0, 3800, IR_CLEAR, msg);
+  assert(msg[0] == 1 && msg[1] == 0);
+  detect(&b, 1, 3800, IR_CLEAR, msg);
   assert(msg[0] == 0 && msg[1] == 0);
-  detect(&b, 3800, 3700, 200, msg);
-  assert(msg[0] == 1 && msg[1] == 5);
-  detect(&b, 3800, 1800, 200, msg);
-  assert(msg[0] == 1 && msg[1] == 5);
-  detect(&b, 3800, 200, 3700, msg);
-  assert(msg[0] == 1 && msg[1] == 0);
-  detect(&b, 3800, 3700, 3700, msg);
-  assert(msg[0] == 1 && msg[1] == 0);
   for (int i = 2; i < 8; i++) assert(!msg[i]);
   for (unsigned mask = 0; mask < 4; mask++) {
-    detect(&b, 3800, mask & 1 ? 3700 : 200, mask & 2 ? 3700 : 200, msg);
+    detect(&b, 0, 3800, mask & 1 ? 3700 : 200, msg);
+    detect(&b, 1, 3800, mask & 2 ? 3700 : 200, msg);
     Rgb c = ball_color(b.blocked[0] | (b.blocked[1] << 1));
     assert(c.r == (msg[0] ? 64 : 0));
     assert(c.g == (mask < 2 ? 64 : 0));
