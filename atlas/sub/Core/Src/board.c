@@ -110,7 +110,13 @@ static void adc_init(void)
     .ScanConvMode = ADC_SCAN_ENABLE,
     .EOCSelection = ADC_EOC_SINGLE_CONV,
     .NbrOfConversion = 2,
+#ifdef ATLAS_IR_DARK
+    .ExternalTrigConv = ADC_EXTERNALTRIG_T2_TRGO,
+    .ExternalTrigConvEdge = ADC_EXTERNALTRIGCONVEDGE_RISING,
+    .DMAContinuousRequests = ENABLE,
+#else
     .ExternalTrigConv = ADC_SOFTWARE_START,
+#endif
     .Overrun = ADC_OVR_DATA_OVERWRITTEN};
   CHECK(HAL_ADC_Init(&adc));
   ADC_ChannelConfTypeDef cfg = {.Channel = ADC_CHANNEL_2, .Rank = ADC_REGULAR_RANK_1, .SamplingTime = ADC_SAMPLETIME_247CYCLES_5, .SingleDiff = ADC_SINGLE_ENDED, .OffsetNumber = ADC_OFFSET_NONE};
@@ -127,6 +133,81 @@ static void adc_init(void)
     if (HAL_GetTick() - start > 5) fault();
 }
 
+#ifdef ATLAS_IR_DARK
+#include <stdio.h>
+/* TIM2から20または16 µsごとにPA1、PB0を順次変換。DMAの完了したペアだけを読む。 */
+static volatile uint16_t ring[256][2];
+static uint16_t capture[4096][2];
+static unsigned cursor(void) { return (256U - (DMA1_Channel1->CNDTR + 1U) / 2U) & 255U; }
+
+static void start_dark_adc(void)
+{
+  __HAL_RCC_TIM2_CLK_ENABLE();
+  __HAL_RCC_DMA1_CLK_ENABLE();
+  __HAL_RCC_DMAMUX1_CLK_ENABLE();
+  TIM2->ARR = 160000000U / DARK_RATE - 1U;
+  TIM2->EGR = TIM_EGR_UG;
+  TIM2->CR2 = TIM_CR2_MMS_1;
+  DMAMUX1_Channel0->CCR = DMA_REQUEST_ADC1;
+  DMA1_Channel1->CPAR = (uint32_t)&ADC1->DR;
+  DMA1_Channel1->CMAR = (uint32_t)ring;
+  DMA1_Channel1->CNDTR = 512;
+  DMA1_Channel1->CCR = DMA_CCR_MINC | DMA_CCR_MSIZE_0 | DMA_CCR_PSIZE_0 | DMA_CCR_CIRC | DMA_CCR_EN;
+  ADC1->CFGR |= ADC_CFGR_DMAEN | ADC_CFGR_DMACFG;
+  ADC1->CR |= ADC_CR_ADSTART;
+  TIM2->CR1 = TIM_CR1_CEN;
+}
+
+void sample(uint16_t *ball, uint16_t *batt)
+{
+  unsigned i = (cursor() - 1U) & 255U;
+  *ball = ring[i][0];
+  *batt = ring[i][1];
+}
+
+void dark_capture(uint32_t now)
+{
+  static unsigned block, read, used, sent;
+  static uint32_t start, last;
+  static bool ready, recording;
+  bool green = (block % 4U) >= 2U;
+  if (!ready) {
+    if (!dark_rgb(green)) return;
+    ready = true;
+    start = now;
+    return;
+  }
+  if (now - start < 200U) return;
+  if (used < 4096U) {
+    unsigned end = cursor();
+    if (!recording || now - last >= 4U) {
+      recording = true;
+      read = end;
+      used = 0;
+    }
+    last = now;
+    while (read != end && used < 4096U) {
+      capture[used][0] = ring[read][0];
+      capture[used++][1] = ring[read][1];
+      read = (read + 1U) & 255U;
+    }
+    return;
+  }
+  char line[112];
+  int len = snprintf(line, sizeof line, "D,%u,%u,%u,%lu,", block, green, sent,
+                     (unsigned long)(ADC1->ISR & ADC_ISR_OVR));
+  for (unsigned i=0; i<8; ++i, ++sent)
+    len += snprintf(line+len, sizeof line-len, "%04x%04x", capture[sent][0], capture[sent][1]);
+  snprintf(line+len, sizeof line-len, "\r\n");
+  debug_log(line);
+  if (sent == 4096U) {
+    sent = used = 0;
+    ++block;
+    recording = false;
+    ready = false;
+  }
+}
+#else
 static uint16_t conversion(void)
 {
   for (int i = 0; i < 4000; i++)
@@ -142,6 +223,7 @@ void sample(uint16_t * ball, uint16_t * batt)
   *batt = conversion();
   if (ADC1->ISR & ADC_ISR_OVR) fault();
 }
+#endif
 
 static void can_init(void)
 {
@@ -292,6 +374,17 @@ void lights(uint8_t r, uint8_t g, uint8_t b)
   rgb_ready = write_rgb(0x18, r / 4) && write_rgb(0x19, g / 4) && write_rgb(0x1a, b / 4);
 }
 
+#ifdef ATLAS_IR_DARK
+bool dark_rgb(bool green)
+{
+  if (!green) {
+    rgb_ready = false;
+    return write_rgb(0, 0);
+  }
+  lights(0,64,0);
+  return rgb_ready;
+}
+#endif
 void board_init(void)
 {
   HAL_Init();
@@ -328,6 +421,9 @@ void start_control(void)
   HAL_NVIC_EnableIRQ(USART1_IRQn);
   USART1->CR1 |= USART_CR1_RXNEIE_RXFNEIE;
   __HAL_RCC_TIM6_CLK_ENABLE();
+#ifdef ATLAS_IR_DARK
+  start_dark_adc();
+#endif
   TIM6->PSC = 159;
   TIM6->ARR = 499;
   TIM6->EGR = TIM_EGR_UG;

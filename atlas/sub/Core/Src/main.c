@@ -197,7 +197,11 @@ void TIM6_DAC_IRQHandler(void)
   sample(&raw, &bat);
   adc_ball = raw;
   adc_batt = bat;
+#ifdef ATLAS_IR_DARK
+  emit(-1);
+#else
   emit(phase == 0 ? 0 : (phase == 1 ? 1 : -1));
+#endif
 #ifdef ATLAS_IR_RECOVERY
   uint32_t edge = DWT->CYCCNT;
 #endif
@@ -209,6 +213,11 @@ void TIM6_DAC_IRQHandler(void)
   if (sw5 || !armed || now-last_packet>=150) locked=1;
   drive.live=!locked && request!=0;
   state.pulse=NEUTRAL_US+(drive.live ? request : 0);
+#elif defined(ATLAS_IR_DARK)
+  (void)bus;
+  drive.live = false;
+  state.manual = sw5;
+  state.pulse = NEUTRAL_US;
 #elif defined(ATLAS_BENCH)
   state.pulse = output(&drive, now, !bus || !armed || sw5);
 #else
@@ -233,6 +242,9 @@ void TIM6_DAC_IRQHandler(void)
   } else {
     uint8_t data[8];
     detect(&ball, dark, ir0, raw, data);
+#ifdef ATLAS_IR_DARK
+    data[0] = data[1] = 0;
+#endif
     state.delta0 = ball.delta[0];
     state.delta1 = ball.delta[1];
     state.ball = data[0] != 0;
@@ -334,8 +346,12 @@ int main(void)
 #ifndef ATLAS_BENCH
   check_pwm();
 #endif
-  uint32_t prev = 0, log_tick = started, led_tick = started;
+  uint32_t prev = 0;
+#ifndef ATLAS_IR_DARK
+  uint32_t log_tick = started;
+  uint32_t led_tick = started;
   uint8_t shown = 255;
+#endif
   for (;;) {
     __WFI();
     if (prev == state.ticks) continue;
@@ -348,6 +364,9 @@ int main(void)
     trace_ir();
 #endif
     uint32_t now = HAL_GetTick();
+#ifdef ATLAS_IR_DARK
+    dark_capture(now);
+#else
     // Keep I2C outside the control interrupt. Refresh unchanged state at 10 Hz.
     uint8_t indicator = (GPIOB->IDR & GPIO_PIN_3) ? state.blocked : 4;
     if ((indicator != shown && now - led_tick >= 10) || now - led_tick >= 100) {
@@ -394,5 +413,6 @@ int main(void)
       (unsigned long)loop_pass, (unsigned long)loop_fail, (GPIOB->IDR >> 3) & 1UL, (GPIOB->IDR >> 5) & 1UL);
     debug_log(line);
 #endif
+#endif /* ATLAS_IR_DARK */
   }
 }

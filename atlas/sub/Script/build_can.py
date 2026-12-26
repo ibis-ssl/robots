@@ -9,8 +9,15 @@ parser = argparse.ArgumentParser()
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--ir-trace", action="store_true", help="ボールセンサー生値をUARTへ出力する診断版")
 mode.add_argument("--ir-recovery", action="store_true", help="消灯後の受光回路の回復波形を記録する診断版")
+mode.add_argument("--ir-dark", action="store_true", help="静止試験専用。両IRを消灯してADC波形を取得")
+parser.add_argument("--dark-rate", type=int, choices=(50000, 62500), default=None,
+                    help="消灯試験の1チャネルあたりのサンプル数/秒（既定50000）")
 args = parser.parse_args()
+if args.dark_rate and not args.ir_dark:
+    parser.error("--dark-rate requires --ir-dark")
 variant = "ir-recovery" if args.ir_recovery else "ir-trace" if args.ir_trace else "can"
+if args.ir_dark:
+    variant = "ir-dark"
 dest = root / "build" / variant / str(stamp)
 dest.mkdir(parents=True)
 print(dest, flush=True)
@@ -126,6 +133,8 @@ report = dict(
             "-DATLAS_RESIDENT",
             *(["-DATLAS_IR_TRACE"] if args.ir_trace or args.ir_recovery else []),
             *(["-DATLAS_IR_RECOVERY"] if args.ir_recovery else []),
+            *(["-DATLAS_IR_DARK"] if args.ir_dark else []),
+            *(["-DDARK_RATE=%dU" % (args.dark_rate or 50000)] if args.ir_dark else []),
             "-DATLAS_BUILD_ID=%dU" % stamp,
             "-DUSER_VECT_TAB_ADDRESS",
             "-DVECT_TAB_OFFSET=0x2000U",
