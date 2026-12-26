@@ -7,18 +7,15 @@
 1. 目的ごとにブランチを作り、変更範囲を把握しやすくする。
 2. 実装を変えたら、関係するテストまたはビルドを実行する。実機でしか確認できない内容は、その旨を記録する。
 3. 動作・設定・操作手順が変わったら、対応する文書を同じ変更で直す。
-4. 共有時には変更内容、確認結果、残る確認事項を短く伝える。レビュー方法は変更の影響に合わせて決める。
+4. [作業ログの記録と整理](work_log_rules.md)に従い、作業日とセットアップを個別ログに残す。仕様を変更したら関連ログを見直して保管先と一覧を更新する。
+5. 共有時には変更内容、確認結果、残る確認事項を短く伝える。レビュー方法は変更の影響に合わせて決める。
 
 ## 文書の役割
 
-- `README.md`: リポジトリの入口と主要な実行方法。
-- `SETUP.md`: 機種別SBCの初期セットアップと操作手順。
-- `doc/sbc_operations.md`: 現在の構成と詳細文書への入口。
-- `specs/`: AI・CM4・Main・PCなど複数モジュールにまたがる通信契約、単位、停止責務の基準。
-- `doc/bridge.md`、`position_control.md`、`camera.md`、`host_tools.md`等: このrepo内の実装・設定・操作の正本。
-- `doc/control_packet.md`、`feedback_packet.md`: specsへの参照ページ。パケット表を複製しない。
-- `doc/work_log.md`: 日付付きの調査結果、実機作業、変更理由。仕様の正本ではない。
-- `doc/history/`: 過去の計画資料の保存先。現在の操作手順として参照しない。
+- [README](../README.md)と[AGENTS.md](../AGENTS.md)から開発ルールを参照する。
+- [全体構成](overview.md)、[セットアップ](../SETUP.md)、[SBCの運用](sbc_operations.md)から各機種の実装・設定・操作手順を参照する。
+- [共通仕様](../specs/README.md#文書の参照方向と更新ルール)で複数の機器にまたがる通信契約、単位、停止責務を管理する。[制御](control_packet.md)と[帰還](feedback_packet.md)には仕様へのリンクを置き、パケット表を複製しない。
+- [作業ログ一覧](work_log.md)には現在も参照する記録を、[保管一覧](work_log/archive/README.md)には前提の変わった記録を載せる。過去の計画資料は `doc/history/` に分ける。
 
 仕様書と手順書には**現在の仕様だけ**を書く。過去の形式、旧構成との比較、変更の経緯を追加しない。変更理由や実験値を残す必要がある場合は作業ログに記録する。未実装の案は現在の仕様として書かない。
 
@@ -29,8 +26,17 @@
 1. システム共通の契約を変更するときは、`specs`内に作業ブランチを作り、対応する仕様を更新する。
 2. 機種ごとの実装方法や操作はrobotsに記載し、共通仕様へリンクする。crane側の確認項目は[連携手順](../specs/pc/crane_integration.md#仕様変更を取り込むとき)に従う。
 3. specsの作業ブランチからPRを作成してマージし、robotsのサブモジュール参照をマージ後のコミットへ更新する。specsのmainには直接pushしない。
-4. [全体構成](overview.md)と[SBCの運用](sbc_operations.md)から該当する仕様と実装を参照できるか確認する。
+4. [仕様変更時のログ整理](work_log_rules.md#仕様を変えたとき)を実施する。
+5. [全体構成](overview.md)と[SBCの運用](sbc_operations.md)から該当する仕様と実装を参照できるか確認する。
 
 specsから各repoへのリンクは実装詳細への入口とし、規範となる共通定義はspecsからコードやローカル文書へ委譲しない。外部リポジトリの変更・配備状況は、確認なしに適合済みと書かない。
 
-未実装の共通インターフェイス案は`specs/proposals/`、CM4内に閉じた計画と実験記録は`doc/history/`または`doc/work_log.md`へ分離する。
+未実装の共通インターフェイス案は`specs/proposals/`、機体内の計画資料は `doc/history/`、実験記録は個別の作業ログへ分離する。
+
+## 開発ルールへのリンクを維持する
+
+共通ルールは `doc/development.md` と `doc/*_rules.md`、基板別の開発手順は各機種の `doc/` 配下の `development.md` に置く。現在の基板別手順は[Atlas Main](../atlas/main/doc/development.md)と[Atlasステア](../atlas/steer/doc/guides/development.md)にある。
+
+追加・移動・改名・廃止では、ルートのREADME.mdとAGENTS.mdから該当する全ルールへ直接移動できるよう、両方のリンクを同じ変更で更新する。関連する一覧と本文中のリンクも更新する。別の命名や配置が必要なら、[検査スクリプト](../tools/check_development_docs.py)の対象も更新する。
+
+リポジトリのルートで `python tools/check_development_docs.py` を実行する。[build](../.github/workflows/build.yml)でも同じ検査が実行される。specs内の参照を確認するときは先に `git submodule update --init specs` を実行する。ログの内容が今も有効かどうかは変更者が判断する。

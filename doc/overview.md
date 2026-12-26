@@ -44,4 +44,4 @@ FWはWindowsで各フォルダに移動し、次のコマンドでビルドし�
 | `orion/main` | `pwsh -File Script/build.ps1` |
 | `orion/bldc`、`orion/sub`、`atlas/power`、`orion/power` | `pwsh -File Script/build_application.ps1` |
 
-[開発ルール](development.md)・[作業ログと移行元](work_log.md)・[判断事項](decisions.md)
+[開発ルール](development.md)・[作業ログの記録と整理](work_log_rules.md)・[作業ログ一覧](work_log.md)・[保管一覧と移行元の記録](work_log/archive/README.md)・[判断事項](decisions.md)
