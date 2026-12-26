@@ -166,7 +166,7 @@ class CameraWindow(QWidget):
         header_layout.addWidget(update_button)
         self.mode_label = QLabel()
         self.mode_buttons = {}
-        for mode, title in (("fast", "高速"), ("wide", "広角")):
+        for mode, title in (("fast", "高速"), ("wide", "高精細")):
             button = QPushButton(title)
             button.clicked.connect(lambda checked=False, m=mode: self.switch_mode(m))
             self.mode_buttons[mode] = button
@@ -304,7 +304,7 @@ class CameraWindow(QWidget):
         text = "映像待ち"
         if self.mode_size:
             width, height = self.mode_size
-            title = "広角" if self.current_mode == "wide" else "高速"
+            title = "高精細" if self.current_mode == "wide" else "高速"
             text = f"{title} {width}×{height}"
         if self.mode_busy:
             text = "切り替え中…"
@@ -478,7 +478,7 @@ class CameraWindow(QWidget):
             if image.isNull():
                 raise ValueError("画像のデコードに失敗しました")
             width, height = image.width(), image.height()
-            wide = (width, height) == (960, 540)
+            wide = (width, height) in ((1280, 720), (960, 540))
             size = (720, 405) if wide and image_name == "raw" else DISPLAY_FRAME_SIZE
             pixmap = QPixmap.fromImage(image).scaled(*size, Qt.KeepAspectRatio)
             label = self.raw_label if image_name == "raw" else self.mask_label
@@ -494,7 +494,7 @@ class CameraWindow(QWidget):
                     self.current_mode = mode
                     self.refresh_modes()
                 if paired is not None and (mode == "wide" or self.mode_enabled):
-                    self.coords_label.setText(("FHD  " if mode == "wide" else "高速  ")
+                    self.coords_label.setText(("高精細  " if mode == "wide" else "高速  ")
                                               + ", ".join(map(str, paired)))
 
             coords = list(map(str, paired)) if paired is not None else self.coords_text.split(",")

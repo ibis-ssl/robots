@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 # このファイルはCM4上で動作するカメラサーバー v3 を担当し、画像処理、HTTP API、座標配信を行う。
 import argparse
+if __package__:
+    from . import camera_accel
+else:
+    import camera_accel
 import subprocess
 # このファイルは CM4 上のカメラサーバー v3 を担当する。
 # 画像取得、HSV ボール検出、HTTP API、multicast 座標配信、ローカルカメラ UDP 送信を行う。
@@ -33,6 +37,8 @@ hsv_config_path = None
 
 # フレーム＆マスク共有
 frame_queue = queue.Queue(maxsize=1)
+results = queue.Queue(maxsize=2)
+MODES = {False: (640, 480, 120), True: (1280, 720, 60)}
 detected = {'x': 0, 'y': 0, 'area': 0, 'radius': 0}
 last_frame = None
 last_mask  = None
@@ -133,18 +139,9 @@ def save_hsv_config():
 
 
 def detect_ball(frame):
-    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
     with hsv_lock:
-        current_hsv_min = hsv_min.copy()
-        current_hsv_max = hsv_max.copy()
-    if current_hsv_min[0] > current_hsv_max[0]:
-        # OpenCV の H は赤で 179 から 0 に戻る。S と V の範囲は共通。
-        low, high = current_hsv_min.copy(), current_hsv_max.copy()
-        low[0], high[0] = 0, 179
-        mask = cv2.bitwise_or(cv2.inRange(hsv, low, current_hsv_max),
-                              cv2.inRange(hsv, current_hsv_min, high))
-    else:
-        mask = cv2.inRange(hsv, current_hsv_min, current_hsv_max)
+        low, high = hsv_min.copy(), hsv_max.copy()
+    mask = camera_accel.color_mask(frame, low, high)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, OPEN_KERNEL)
 
     x, y, area, radius = select_ball(mask)
@@ -221,38 +218,30 @@ def configure_uvc(device):
         subprocess.run(cmd + [controls], check=True, timeout=3)
 
 
-def decode_wide(packet):
-    """フルHDの全画角を保ち、JPEG展開の段階で960×540に縮小する。"""
-    frame = cv2.imdecode(packet, cv2.IMREAD_REDUCED_COLOR_2)
-    if frame is None or frame.shape[:2] != (540, 960):
-        return None
-    return frame
-
-
 def open_camera(device, wide):
     cap = cv2.VideoCapture(device, cv2.CAP_V4L2)
-    w, h, rate = (1920, 1080, 31) if wide else (320, 240, 120)
+    w, h, rate = MODES[wide]
     mjpg = cv2.VideoWriter_fourcc(*'MJPG')
     cap.set(cv2.CAP_PROP_FOURCC, mjpg)
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, w)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, h)
     cap.set(cv2.CAP_PROP_FPS, rate)
     cap.set(cv2.CAP_PROP_BUFFERSIZE, 3)
-    if wide and (not cap.set(cv2.CAP_PROP_CONVERT_RGB, 0)
+    if (not cap.set(cv2.CAP_PROP_CONVERT_RGB, 0)
                  or cap.get(cv2.CAP_PROP_FOURCC) != mjpg
                  or cap.get(cv2.CAP_PROP_FRAME_WIDTH) != w
                  or cap.get(cv2.CAP_PROP_FRAME_HEIGHT) != h):
         cap.release()
-        raise RuntimeError("1920×1080 MJPEGの圧縮データを取得できません")
+        raise RuntimeError("MJPEGの圧縮データを取得できません")
     return cap
 
 
 def switch_resolution(cap, wide):
     """7番機は各解像度のMJPEGに1種類のフレーム周期しかない。"""
-    w, h, rate = (1920, 1080, 31) if wide else (320, 240, 120)
+    w, h, rate = MODES[wide]
     if not (cap.set(cv2.CAP_PROP_FRAME_WIDTH, w)
             and cap.set(cv2.CAP_PROP_FRAME_HEIGHT, h)
-            and cap.set(cv2.CAP_PROP_CONVERT_RGB, 0 if wide else 1)
+            and cap.set(cv2.CAP_PROP_CONVERT_RGB, 0)
             and cap.get(cv2.CAP_PROP_FRAME_WIDTH) == w
             and cap.get(cv2.CAP_PROP_FRAME_HEIGHT) == h
             and cap.get(cv2.CAP_PROP_FOURCC) == cv2.VideoWriter_fourcc(*"MJPG")
@@ -306,14 +295,7 @@ def capture_mode(cap, device, wide, switching=False):
         if not ret:
             time.sleep(0.005); continue
 
-        if wide:
-            try:
-                frame = decode_wide(frame)
-            except cv2.error:
-                continue
-            if frame is None:
-                continue
-
+        frame = (time.monotonic_ns(), wide, frame)
         # 検出側が取り出した直後なら、キューはすでに空になっている。
         try:
             frame_queue.put_nowait(frame)
@@ -323,6 +305,27 @@ def capture_mode(cap, device, wide, switching=False):
             except queue.Empty:
                 pass
             frame_queue.put_nowait(frame)
+
+def process_frames():
+    decoder = camera_accel.Decoder()
+    try:
+        while True:
+            stamp, wide, packet = frame_queue.get()
+            try:
+                w, h, _ = MODES[wide]
+                frame = decoder.decode(packet, w, h)
+                if frame is not None:
+                    results.put((stamp, wide, frame, detect_ball(frame)))
+            except cv2.error as exc:
+                print(f"カメラ処理エラー: {exc}", file=sys.stderr, flush=True)
+    finally:
+        decoder.close()
+
+
+def control_coords(x, y, radius):
+    """640×480で検出した座標を従来のローカルUDPの画素単位に合わせる。"""
+    return x // 2, y // 2, (radius + 1) // 2
+
 
 # --- 検出＆UDP送信スレッド ---
 def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interface_ip=None, local_cam_addr=None):
@@ -339,11 +342,14 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
 
     last_report = time.monotonic()
     count = 0
-
+    latest = -1
     while True:
-        frame = frame_queue.get()  # 新フレーム来るまで待機
-
-        x, y, area, radius, mask = detect_ball(frame)
+        stamp, wide, frame, detection = results.get()
+        # 並列処理で後から完了した古い画像は、HTTPにも制御側にも渡さない。
+        if stamp <= latest or wide != requested_wide.is_set():
+            continue
+        latest = stamp
+        x, y, area, radius, mask = detection
 
         # 以降は画像を変更せず、HTTP側の圧縮中も検出を進める。
         with frame_ready:
@@ -366,7 +372,7 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
             sock.sendto(msg.encode(), (mcast_grp, mcast_port))
         if local_cam_sock is not None:
             try:
-                local_cam_sock.sendto(pack_local_camera_packet(x, y, radius, fps), local_cam_addr)
+                local_cam_sock.sendto(pack_local_camera_packet(*control_coords(x, y, radius), fps), local_cam_addr)
             except OSError as exc:
                 print(f"failed to send local camera packet: {exc}")
                 local_cam_sock.close()
@@ -388,7 +394,7 @@ def stream_pairs():
         raw, mask, x, y, area = previous
         # 圧縮と送信は検出スレッドのロック外で実行する。
         jpg = cv2.imencode(".jpg", raw, [cv2.IMWRITE_JPEG_QUALITY, 72])[1].tobytes()
-        png = cv2.imencode(".png", mask, [cv2.IMWRITE_PNG_COMPRESSION, 1])[1].tobytes()
+        png = cv2.imencode(".png", mask, [cv2.IMWRITE_PNG_COMPRESSION, 1, cv2.IMWRITE_PNG_BILEVEL, 1])[1].tobytes()
         yield struct.pack("!IIHHI", len(jpg), len(png), x, y, area) + jpg + png
 
 
@@ -436,7 +442,7 @@ def switch_mode():
         return jsonify(error="busy"), 409
     try:
         wide = data["mode"] == "wide"
-        shape = (540, 960) if wide else (240, 320)
+        shape = MODES[wide][1::-1]
         previous = requested_wide.is_set()
         with frame_ready:
             (requested_wide.set if wide else requested_wide.clear)()
@@ -576,8 +582,8 @@ if __name__ == "__main__":
                         help='local UDP port used by forward_ai_cmd_v2.cpp')
     parser.add_argument('--disable-local-cam-udp', action='store_true',
                         help='disable 7-byte local camera UDP packet output')
-    parser.add_argument("--fhd-debug", action="store_true",
-                        help="1920×1080 MJPEGを960×540で検出し、HTTPだけに配信")
+    parser.add_argument("--camera-debug", "--fhd-debug", dest="camera_debug", action="store_true",
+                        help="1280×720で開始し、HTTPだけに配信")
     args = parser.parse_args()
     load_hsv_config(args.hsv_config)
 
@@ -587,11 +593,15 @@ if __name__ == "__main__":
     local_cam_addr = None if args.disable_local_cam_udp else (args.local_cam_host, args.local_cam_port)
 
     # スレッド開始
-    if args.fhd_debug:
-        # 広角モードの座標は通常の320×240制御系へ渡さない。
+    if args.camera_debug:
+        # デバッグ中は両解像度とも制御系へ送信しない。
         mcast_grp = local_cam_addr = None
         debug_only = True
         requested_wide.set()
+    cv2.setNumThreads(1)
+    print(f"Camera: TurboJPEG={bool(camera_accel.TURBO)} NEON={bool(camera_accel.NEON)} workers=2", flush=True)
+    for _ in range(2):
+        threading.Thread(target=process_frames, daemon=True).start()
     threading.Thread(target=capture_loop, daemon=True).start()
     threading.Thread(
         target=detect_loop,

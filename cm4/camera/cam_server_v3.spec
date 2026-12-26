@@ -2,13 +2,23 @@
 
 # このファイルはCM4カメラサーバー v3 を単体実行ファイルへ変換する PyInstaller 設定を担当する。
 import os
-# このファイルは cm4/camera/cam_server_v3.py を単体実行ファイルへ変換する PyInstaller 設定を担当する。
+import platform
+import subprocess
 
+binaries = []
+if platform.machine() == "aarch64":
+    mask = os.path.join(workpath, "red_mask.so")
+    subprocess.run(["gcc", "-O3", "-fPIC", "-shared", "-o", mask,
+                    os.path.join(SPECPATH, "red_mask.c")], check=True)
+    binaries.append((mask, "."))
+    turbo = subprocess.check_output(["gcc", "-print-file-name=libturbojpeg.so.0"], text=True).strip()
+    if os.path.isfile(turbo):
+        binaries.append((turbo, "."))
 
 a = Analysis(
     [os.path.join(SPECPATH, 'cam_server_v3.py')],
     pathex=[],
-    binaries=[],
+    binaries=binaries,
     datas=[(os.path.join(SPECPATH, 'default_hsv_config.json'), '.')],
     hiddenimports=[],
     hookspath=[],

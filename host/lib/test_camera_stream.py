@@ -28,7 +28,7 @@ class CameraTests(unittest.TestCase):
         api = server.app.test_client()
         requested = threading.Event()
         with patch.object(server, "requested_wide", requested):
-            for mode, shape in (("wide", (540, 960)), ("fast", (240, 320))):
+            for mode, shape in (("wide", (720, 1280)), ("fast", (480, 640))):
                 with patch.object(server, "debug_pair", (np.zeros(shape),)):
                     self.assertEqual(api.post("/mode", json={"mode": mode}).status_code, 200)
                     self.assertEqual(requested.is_set(), mode == "wide")
@@ -48,38 +48,47 @@ class CameraTests(unittest.TestCase):
                 return values[prop]
 
         cap = FakeCamera()
-        for wide, w, h, rate in ((False, 320, 240, 120.1), (True, 1920, 1080, 31)):
+        for wide, w, h, rate in ((False, 640, 480, 120.1), (True, 1280, 720, 60)):
             values[cv2.CAP_PROP_FPS] = rate
             server.switch_resolution(cap, wide)
             self.assertEqual(values[cv2.CAP_PROP_FRAME_WIDTH], w)
             self.assertEqual(values[cv2.CAP_PROP_FRAME_HEIGHT], h)
-            self.assertEqual(values[cv2.CAP_PROP_CONVERT_RGB], int(not wide))
+            self.assertEqual(values[cv2.CAP_PROP_CONVERT_RGB], 0)
         values[cv2.CAP_PROP_FPS] = 30
         with self.assertRaises(RuntimeError):
             server.switch_resolution(cap, False)
 
-    def test_wide_decode(self):
-        image = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        image[:, :240, 2] = 255
-        image[:, -240:, 0] = 255
-        frame = server.decode_wide(cv2.imencode(".jpg", image)[1])
-        self.assertEqual(frame.shape, (540, 960, 3))
-        self.assertGreater(frame[90, 5, 2], 240)
-        self.assertGreater(frame[90, -5, 0], 240)
-        self.assertIsNone(server.decode_wide(cv2.imencode(".jpg", image[:240, :320])[1]))
+    def test_decode_and_ball(self):
+        decoder = server.camera_accel.Decoder()
+        self.addCleanup(decoder.close)
+        for w, h, _ in server.MODES.values():
+            for cx in (12, w // 2, w - 12):
+                with self.subTest(w=w, cx=cx):
+                    image = np.full((h, w, 3), (30, 130, 30), np.uint8)
+                    cv2.circle(image, (cx, 200), 9, (0, 60, 230), -1)
+                    packet = cv2.imencode(".jpg", image)[1]
+                    self.assertIsNone(decoder.decode(packet, w // 2, h))
+                    frame = decoder.decode(packet, w, h)
+                    self.assertEqual(frame.shape, (h, w, 3))
+                    x, y, area, radius, _ = server.detect_ball(frame)
+                    self.assertAlmostEqual(x, cx, delta=2)
+                    self.assertAlmostEqual(y, 200, delta=2)
+                    self.assertGreater(area, 100)
+                    self.assertAlmostEqual(radius, 9, delta=2)
 
-    def test_wide_small_ball(self):
-        # 1 mの実測に近い直径18 pxの球を、中央と左右の端に置く。
-        for cx in (24, 940, 1896):
-            with self.subTest(cx=cx):
-                image = np.full((1080, 1920, 3), (30, 130, 30), np.uint8)
-                cv2.circle(image, (cx, 868), 18, (0, 60, 230), -1)
-                frame = server.decode_wide(cv2.imencode(".jpg", image)[1])
-                x, y, area, radius, _ = server.detect_ball(frame)
-                self.assertAlmostEqual(x, cx / 2, delta=2)
-                self.assertAlmostEqual(y, 434, delta=2)
-                self.assertGreater(area, 100)
-                self.assertAlmostEqual(radius, 9, delta=2)
+    def test_control_coords(self):
+        self.assertEqual(server.control_coords(0, 0, 0), (0, 0, 0))
+        self.assertEqual(server.control_coords(639, 479, 17), (319, 239, 9))
+
+    def test_mask_matches_opencv(self):
+        img = np.random.default_rng(7).integers(0, 256, (240, 320, 3), dtype=np.uint8)
+        for lo, hi in [([175, 150, 80], [12, 255, 255]), ([0, 0, 0], [25, 200, 220]),
+                       ([35, 90, 10], [75, 255, 255])]:
+            low, high = np.array(lo), np.array(hi)
+            result = server.camera_accel.color_mask(img, low, high)
+            with patch.object(server.camera_accel, "NEON", None):
+                expected = server.camera_accel.color_mask(img, low, high)
+            np.testing.assert_array_equal(result, expected)
 
     def test_single_largest_ball(self):
         mask = np.zeros((540, 960), np.uint8)
@@ -130,6 +139,7 @@ class CameraTests(unittest.TestCase):
             response.close()
         get.return_value.__enter__.return_value.raw = io.BytesIO(data)
         jpg, png, coords = next(client.iter_frame_pairs(7))
+        self.assertEqual(png[24], 1)
         self.assertEqual(coords, (7, 10, 72))
         self.assertEqual(cv2.imdecode(np.frombuffer(jpg, np.uint8), 1).shape, raw.shape)
         np.testing.assert_array_equal(cv2.imdecode(np.frombuffer(png, np.uint8), 0), mask)

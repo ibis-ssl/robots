@@ -21,7 +21,7 @@
 
 ### Orion 7番機の撮影条件
 
-USBカメラ（0806:0806）をV4L2で開き、320×240のMJPEGを120 fpsで要求します。実際のfpsは露出と照明条件で変わります。7番機では `~/.orion_deploy/env` に以下を設定し、制御APIの起動時に読み込みます。手動設定には `v4l-utils` が必要です。
+USBカメラ（0806:0806）をV4L2で開き、640×480のMJPEGを120 fpsで要求します。実際のfpsは露出と照明条件で変わります。7番機では `~/.orion_deploy/env` に以下を設定し、制御APIの起動時に読み込みます。手動設定には `v4l-utils` が必要です。
 
 ```ini
 ORION_CAMERA_EXPOSURE=78
@@ -33,14 +33,14 @@ ORION_CAMERA_POWER_LINE=2
 
 7番機ではHSVの下限を `[175,150,80]`、上限を `[12,255,255]` に設定します。Hの下限が上限より大きい場合、下限から179と0から上限までの両方を検出します。照明が変わったら画像とマスクを見て調整してください。
 
-### フルHDの画角でデバッグする
+### 撮影モードを切り替えてデバッグする
 
 7番機では、制御APIの `/status` が `running: false` で、ほかにカメラを使用するプロセスがないことを確認します。SSHで次を実行します。
 
 ```bash
 cd ~/robots
 ORION_CAMERA_EXPOSURE=78 ORION_CAMERA_GAIN=35 ORION_CAMERA_POWER_LINE=2 \
-  cm4/camera/dist/cam_server_v3 -n 107 --fhd-debug \
+  cm4/camera/dist/cam_server_v3 -n 107 --camera-debug \
   --hsv-config "$HOME/robots/cm4/runtime/cam_server_v3_hsv.json"
 ```
 
@@ -50,23 +50,34 @@ SSHを切っても配信を続けたい場合は、上のコマンドの代わ�
 sudo systemd-run --unit=orion-camera-debug --uid=ibis \
   --property=EnvironmentFile=/home/ibis/.orion_deploy/env \
   --working-directory=/home/ibis/robots \
-  /home/ibis/robots/cm4/camera/dist/cam_server_v3 -n 107 --fhd-debug \
+  /home/ibis/robots/cm4/camera/dist/cam_server_v3 -n 107 --camera-debug \
   --hsv-config /home/ibis/robots/cm4/runtime/cam_server_v3_hsv.json
 ```
 
-PCで `uv run cam-viewer --machine-no 7` を実行します。上部の「高速」「広角」を押すとカメラを開いたまま解像度が変更されます。7番機では約0.8～0.9秒後に新しい画像と解像度が表示されます。切り替え中は画像と座標の更新が止まります。変更はこのプロセスの終了まで有効です。`--fhd-debug` で起動するたびに広角から始まり、高速に切り替えても制御用UDPと座標multicastは送信されません。通常の制御起動では切り替えボタンは無効です。
+PCで `uv run cam-viewer --machine-no 7` を実行します。上部の「高速」「高精細」を押すとカメラを開いたまま解像度が変更されます。7番機では約0.8～0.9秒後に新しい画像と解像度が表示されます。切り替え中は画像と座標の更新が止まります。変更はこのプロセスの終了まで有効です。`--camera-debug` で起動するたびに高精細から始まり、高速に切り替えても制御用UDPと座標multicastは送信されません。通常の制御起動では切り替えボタンは無効です。
 
 ビューアーから機体のカメラサーバーは起動されません。初回のHSV設定取得に失敗した場合、2秒待ってから再試行されます。
 
 通常の制御を開始する前に、SSHで直接起動した場合はCtrl+Cで、systemdで起動した場合は `sudo systemctl stop orion-camera-debug` で配信を止めてください。
 
-`--fhd-debug` は1920×1080のMJPEGを31 fpsで要求し、JPEGの展開時に960×540へ縮小します。全画角のまま960×540で検出し、同じ解像度でPCへ配信します。画角と座標系が異なるため、制御用UDPと座標multicastは送信しません。ビューアーには画像と組になった座標が表示されます。近距離・正面用の通常起動では320×240、120 fpsを要求します。どちらのモードでも最大の輪郭1つだけが選ばれます。
+| モード | MJPEG撮影・検出 | 要求fps | 用途 |
+|---|---|---:|---|
+| 高速 | 640×480 | 120 | 通常起動、近距離 |
+| 高精細 | 1280×720 | 60 | デバッグ、遠距離 |
+
+7番機の左右の撮影範囲は両モードでほぼ同じです。高精細では上下の撮影範囲が狭くなります。どちらも最大の輪郭1つを選びます。`--fhd-debug` も `--camera-debug` の別名として使えます。
+
+### 認識の並列処理
+
+撮影スレッドから最新のMJPEGを2つのワーカーに渡します。各ワーカーがTurboJPEGで原寸に展開し、色判定、ノイズ除去、輪郭選択まで処理します。検出結果の送信時に、直前の結果よりも前に撮影された画像とモード変更前の結果を除外します。
+
+64ビットArm用のPyInstallerビルドでは `red_mask.c` がコンパイルされます。`libturbojpeg0` をインストールしてからビルドしてください。起動ログの `TurboJPEG=True NEON=True workers=2` で読み込みを確認できます。TurboJPEGを読み込めない場合はOpenCVで展開します。NEONの共有ライブラリがない場合や色相範囲が赤・橙以外を含む場合もOpenCVで判定します。
 
 ### HTTP API
 
 - API ポート: `8001`
 - `GET /stream/pairs`
-  - 1接続で同じフレームのJPEG画像、PNGマスク、検出座標を配信します。検出のたびに送信側へ通知し、送信や画面の更新が追いつかないときは最新の組を優先します。検出側は圧縮や配信を待ちません。7番機での1接続の実測帯域は通常時に約11.5 Mbps、フルHDデバッグ時に約13 Mbpsです。画像内容や接続数で変わるため、不要なビューアーは閉じてください。
+  - 1接続で同じフレームのJPEG画像、1ビットPNGマスク、検出座標を配信します。検出のたびに送信側へ通知し、送信や画面の更新が追いつかないときは最新の組を優先します。検出側は圧縮や配信を待ちません。画像内容や接続数で変わるため、不要なビューアーは閉じてください。
   - 各組は16バイトのヘッダー（ネットワークバイト順 `!IIHHI` でJPEG長、PNG長、x、y、面積）、JPEG、PNGの順です。長さの単位はバイトです。
 - `GET /frame/raw`
   - raw 画像を JPEG で返します。
@@ -90,8 +101,8 @@ PCで `uv run cam-viewer --machine-no 7` を実行します。上部の「高速
 
 ### 座標計算
 
-1. BGR フレームを HSV に変換します。
-2. `hsv_min` / `hsv_max` で `cv2.inRange()` による 2 値マスクを作ります。
+1. `hsv_min` と `hsv_max` の範囲を読み取ります。
+2. 赤・橙ではNEONでRが最大の候補を抽出してHSVを判定します。OpenCV経路では画像全体をHSVに変換してから2値化します。
 3. `cv2.morphologyEx(..., MORPH_OPEN, 5x5)` で小さいノイズを落とします。
 4. `cv2.findContours()` で外部輪郭を抽出します。
 5. 最大面積の輪郭を選びます。
@@ -106,7 +117,7 @@ PCで `uv run cam-viewer --machine-no 7` を実行します。上部の「高速
 - `cm4/lancher.py` 経由では CM4 の IP 末尾を渡します。
   - 例: 機体番号 10、IP `192.168.20.110` の場合は `-n 110`
   - 配信先は `224.5.10.110:5110`
-- 送信ペイロードは文字列です。
+- 座標と面積は撮影画像の画素単位です。送信ペイロードは文字列です。
   - 形式: `x,y,area,fps`
 - multicast 送信は既定で `wlan0` の IP アドレスを `IP_MULTICAST_IF` に設定して行います。
 - `--mcast-if` で送信インターフェイス名を指定できます。
@@ -116,6 +127,7 @@ PCで `uv run cam-viewer --machine-no 7` を実行します。上部の「高速
 
 `cam_server_v3.py` はCM4内で使う検出結果をローカルUDPにも送ります。`shared/bridge/forward_ai_cmd_v2.cpp`が受信します。
 
+- 通常起動では640×480の検出結果を320×240相当に換算します。x、yは2で割って切り捨て、半径は2で割って切り上げます。
 - 既定の送信先: `127.0.0.1:8890`
 - 送信ペイロード: 7 バイト
   - `0..1`: x 座標、big-endian uint16

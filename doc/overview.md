@@ -21,6 +21,7 @@
 [全体構成図](sbc_layers.md)と[起動・運用](sbc_operations.md)を参照してください。
 
 - [共通パケット](../shared/protocol/)と[中継処理](../shared/bridge/)では、craneからの指令と機体からの帰還を扱います。
+- [Orionのカメラ設定とデバッグ](camera.md)と[Atlasのカメラ搭載時の推奨設定](atlas_camera.md)を参照してください。
 - [cm4/](../cm4/)にはビルド、起動、配備、Pythonの通信処理、カメラ、FW更新を置きます。[セットアップ](../SETUP.md)と[FW更新](firmware_update.md)を参照してください。
 - [PCツール](host_tools.md)、[機体管理](fleet.md)は `host/` に置きます。
 - 共通仕様はルートの [specs](../specs) から参照します。craneとDuckは別リポジトリで管理します。
