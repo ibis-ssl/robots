@@ -19,9 +19,26 @@
 
 `cm4/camera/cam_server_v3.py` は、カメラ画像を取得し、HSV マスクによるボール検出、HTTP API、multicast 座標配信を行います。
 
+### Orion 7番機の撮影条件
+
+USBカメラ（0806:0806）をV4L2で開き、320×240のMJPEGを120 fpsで要求します。実際のfpsは露出と照明条件で変わります。7番機では `~/.orion_deploy/env` に以下を設定し、制御APIの起動時に読み込みます。手動設定には `v4l-utils` が必要です。
+
+```ini
+ORION_CAMERA_EXPOSURE=78
+ORION_CAMERA_GAIN=35
+ORION_CAMERA_POWER_LINE=2
+```
+
+露出の単位は100 µsで、78は7.8 msです。補正は0が無効、1が50 Hz、2が60 Hzです。露出の環境変数を省略するとカメラの設定を変更しません。自動露出へ戻す場合は3行を削除し、カメラ停止中に `v4l2-ctl -d /dev/video0 -c auto_exposure=3,power_line_frequency=1,gain=0` を実行します。設定変更後は制御停止中に `sudo systemctl restart control_server` を実行してください。
+
+7番機ではHSVの下限を `[175,150,80]`、上限を `[12,255,255]` に設定します。Hの下限が上限より大きい場合、下限から179と0から上限までの両方を検出します。照明が変わったら画像とマスクを見て調整してください。
+
 ### HTTP API
 
 - API ポート: `8001`
+- `GET /stream/pairs`
+  - 1接続で同じフレームのJPEG画像、PNGマスク、検出座標を毎秒最大20組配信します。検出側は配信完了を待ちません。
+  - 各組は16バイトのヘッダー（ネットワークバイト順 `!IIHHI` でJPEG長、PNG長、x、y、面積）、JPEG、PNGの順です。長さの単位はバイトです。
 - `GET /frame/raw`
   - raw 画像を JPEG で返します。
 - `GET /frame/mask`
@@ -130,7 +147,7 @@
 ### 注意
 
 - `host/apps/cam_viewer.py` は座標計算を行いません。
-- 座標は CM4 側から受信した `x,y,area,fps` のみを使います。
+- 十字線は画像と一緒に届いた座標を使います。配信APIに接続できないときは単画像の取得に切り替え、十字線にはmulticast座標を使います。
 - mask 画像は表示だけに使います。
 
 ### 起動例

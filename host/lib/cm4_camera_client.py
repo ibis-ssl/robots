@@ -73,6 +73,26 @@ def build_debug_connection_config(machine_no):
     return config
 
 
+def iter_frame_pairs(machine_no, timeout=DEFAULT_TIMEOUT):
+    """同じ撮影時点の原画像、マスク、検出結果を順に受け取る。"""
+    url = build_connection_config(machine_no)["api_server"] + "/stream/pairs"
+    header = struct.Struct("!IIHHI")
+    with requests.get(url, stream=True, timeout=timeout) as response:
+        response.raise_for_status()
+
+        def read_exact(n):
+            data = response.raw.read(n)
+            if len(data) != n:
+                raise EOFError("カメラ配信が途中で終了しました")
+            return data
+
+        while True:
+            jpg, png, x, y, area = header.unpack(read_exact(header.size))
+            if not (0 < jpg <= 1024 * 1024 and 0 < png <= 1024 * 1024):
+                raise ValueError("カメラ画像のサイズが不正です")
+            yield read_exact(jpg), read_exact(png), (x, y, area)
+
+
 def fetch_frame(machine_no, image_name, timeout=DEFAULT_TIMEOUT):
     config = build_connection_config(machine_no)
     response = requests.get(f"{config['api_server']}/frame/{image_name}", timeout=timeout)
@@ -127,19 +147,24 @@ def estimate_hsv_params_from_frame_bytes(frame_bytes, roi, hue_margin=10, sat_ma
     sat_values = flat[:, 1].astype(np.int16)
     val_values = flat[:, 2].astype(np.int16)
 
-    hue_center = int(np.median(hue_values))
+    # 色相の境界をまたぐ赤・橙のROIは、集中している範囲を中央へ移して扱う。
+    shifted = (hue_values + 90) % 180
+    if np.ptp(shifted) < np.ptp(hue_values):
+        hue_center = (int(np.median(shifted)) + 90) % 180
+    else:
+        hue_center = int(np.median(hue_values))
     sat_low = int(np.percentile(sat_values, 10))
     sat_high = int(np.percentile(sat_values, 90))
     val_low = int(np.percentile(val_values, 10))
     val_high = int(np.percentile(val_values, 90))
 
     hsv_min = [
-        max(0, hue_center - hue_margin),
+        (hue_center - hue_margin) % 180 if hue_margin < 90 else 0,
         max(0, sat_low - sat_margin),
         max(0, val_low - val_margin),
     ]
     hsv_max = [
-        min(180, hue_center + hue_margin),
+        (hue_center + hue_margin) % 180 if hue_margin < 90 else 180,
         min(255, sat_high + sat_margin),
         min(255, val_high + val_margin),
     ]

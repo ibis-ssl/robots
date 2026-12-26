@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # このファイルはCM4上で動作するカメラサーバー v3 を担当し、画像処理、HTTP API、座標配信を行う。
 import argparse
+import subprocess
 # このファイルは CM4 上のカメラサーバー v3 を担当する。
 # 画像取得、HSV ボール検出、HTTP API、multicast 座標配信、ローカルカメラ UDP 送信を行う。
 import json
@@ -15,7 +16,7 @@ import cv2
 import numpy as np
 import tkinter as tk
 from tkinter import font
-from flask import Flask, jsonify, request, send_file
+from flask import Flask, Response, jsonify, request, send_file
 import io
 
 # --- 定数・設定 ---
@@ -36,7 +37,8 @@ detected = {'x': 0, 'y': 0, 'area': 0, 'radius': 0}
 last_frame = None
 last_mask  = None
 frame_lock = threading.Lock()
-mask_lock  = threading.Lock()
+debug_pair = None
+OPEN_KERNEL = np.ones((5, 5), np.uint8)
 
 # FPS 計測用
 fps = 0.0
@@ -130,8 +132,15 @@ def detect_ball(frame):
     with hsv_lock:
         current_hsv_min = hsv_min.copy()
         current_hsv_max = hsv_max.copy()
-    mask = cv2.inRange(hsv, current_hsv_min, current_hsv_max)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((5,5),np.uint8))
+    if current_hsv_min[0] > current_hsv_max[0]:
+        # OpenCV の H は赤で 179 から 0 に戻る。S と V の範囲は共通。
+        low, high = current_hsv_min.copy(), current_hsv_max.copy()
+        low[0], high[0] = 0, 179
+        mask = cv2.bitwise_or(cv2.inRange(hsv, low, current_hsv_max),
+                              cv2.inRange(hsv, current_hsv_min, high))
+    else:
+        mask = cv2.inRange(hsv, current_hsv_min, current_hsv_max)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, OPEN_KERNEL)
 
     cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if cnts:
@@ -186,14 +195,38 @@ def configure_multicast_interface(sock, interface_name, interface_ip):
     return interface_ip
 
 # --- キャプチャスレッド ---
+def configure_uvc(device):
+    """個体別に指定した場合だけ、ストリーム開始後にUVC設定を適用する。"""
+    if not os.getenv("ORION_CAMERA_EXPOSURE"):
+        return
+    exposure = int(os.environ["ORION_CAMERA_EXPOSURE"])
+    gain = int(os.environ["ORION_CAMERA_GAIN"])
+    frequency = int(os.environ["ORION_CAMERA_POWER_LINE"])
+    if not (1 <= exposure <= 5000 and 0 <= gain <= 100 and frequency in (0, 1, 2)):
+        raise ValueError("UVC設定が範囲外です")
+    cmd = ["/usr/bin/v4l2-ctl", "-d", f"/dev/video{device}", "-c"]
+    for controls in (f"power_line_frequency={frequency},auto_exposure=1",
+                     f"exposure_time_absolute={exposure}", f"gain={gain}"):
+        subprocess.run(cmd + [controls], check=True, timeout=3)
+
+
 def capture_loop(device=0):
-    global last_frame
     cap = cv2.VideoCapture(device, cv2.CAP_V4L2)
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 320)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 240)
     cap.set(cv2.CAP_PROP_FPS, 120)
     cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
-    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+    cap.set(cv2.CAP_PROP_BUFFERSIZE, 3)
+    if os.getenv("ORION_CAMERA_EXPOSURE"):
+        # ストリーム開始直後のUVC内部初期化が終わるまで古い露出の画像を捨てる。
+        until = time.monotonic() + 1.2
+        while time.monotonic() < until:
+            if not cap.grab():
+                time.sleep(0.01)
+        try:
+            configure_uvc(device)
+        except (KeyError, ValueError, OSError, subprocess.SubprocessError) as exc:
+            print(f"UVC設定エラー: {exc}", file=sys.stderr, flush=True)
     while True:
         if not cap.grab():
             time.sleep(0.005); continue
@@ -201,18 +234,19 @@ def capture_loop(device=0):
         if not ret:
             time.sleep(0.005); continue
 
-        # 最新フレームのみキュー＆キャッシュ
-        with frame_lock:
-            last_frame = frame.copy()
+        # 検出側が取り出した直後なら、キューはすでに空になっている。
         try:
-            frame_queue.put(frame, block=False)
+            frame_queue.put_nowait(frame)
         except queue.Full:
-            _ = frame_queue.get_nowait()
-            frame_queue.put(frame, block=False)
+            try:
+                frame_queue.get_nowait()
+            except queue.Empty:
+                pass
+            frame_queue.put_nowait(frame)
 
 # --- 検出＆UDP送信スレッド ---
 def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interface_ip=None, local_cam_addr=None):
-    global fps, last_mask
+    global fps, last_mask, last_frame, debug_pair
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
     sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, struct.pack('b',1))
     local_cam_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM) if local_cam_addr is not None else None
@@ -223,7 +257,7 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
     except OSError as exc:
         print(f"failed to configure multicast interface: {exc}")
 
-    last_report = time.time()
+    last_report = time.monotonic()
     count = 0
 
     while True:
@@ -231,15 +265,15 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
 
         x, y, area, radius, mask = detect_ball(frame)
 
-        # mask キャッシュ
-        with mask_lock:
-            last_mask = mask.copy()
-
+        # 以降は画像を変更せず、HTTP側の圧縮中も検出を進める。
+        with frame_lock:
+            last_frame, last_mask = frame, mask
+            debug_pair = (frame, mask, x, y, area)
         detected['x'], detected['y'], detected['area'], detected['radius'] = x, y, area, radius
 
         # FPS 更新
         count += 1
-        now = time.time()
+        now = time.monotonic()
         if now - last_report >= 1.0:
             fps = count / (now - last_report)
             count = 0
@@ -259,6 +293,28 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
 # --- HTTP API サーバー (Flask) ---
 app = Flask(__name__)
 
+def stream_pairs():
+    previous = None
+    while True:
+        start = time.monotonic()
+        with frame_lock:
+            pair = debug_pair
+        if pair is not None and pair is not previous:
+            previous = pair
+            raw, mask, x, y, area = pair
+            # デバッグ用の圧縮は購読中だけ実行する。
+            jpg = cv2.imencode(".jpg", raw, [cv2.IMWRITE_JPEG_QUALITY, 72])[1].tobytes()
+            png = cv2.imencode(".png", mask, [cv2.IMWRITE_PNG_COMPRESSION, 1])[1].tobytes()
+            yield (struct.pack("!IIHHI", len(jpg), len(png), x, y, area) + jpg + png)
+        time.sleep(max(0, 0.05 - (time.monotonic() - start)))
+
+
+@app.get("/stream/pairs")
+def get_pairs():
+    return Response(stream_pairs(), mimetype="application/octet-stream",
+                    headers={"Cache-Control": "no-store"})
+
+
 @app.route("/frame/raw")
 def get_raw_frame():
     with frame_lock:
@@ -270,7 +326,7 @@ def get_raw_frame():
 
 @app.route("/frame/mask")
 def get_mask_frame():
-    with mask_lock:
+    with frame_lock:
         m = last_mask.copy() if last_mask is not None else None
     if m is None:
         return ("No mask", 503)
@@ -368,7 +424,7 @@ class PiGUI:
     def update_gui(self):
         with frame_lock:
             frame = last_frame.copy() if last_frame is not None else None
-        with mask_lock:
+        with frame_lock:
             m = last_mask.copy() if last_mask is not None else None
 
         if frame is not None and m is not None:

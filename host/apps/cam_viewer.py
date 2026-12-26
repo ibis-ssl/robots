@@ -16,6 +16,7 @@ from host.lib.cm4_camera_client import (
     create_coord_socket,
     estimate_hsv_params_from_frame_bytes,
     fetch_frame,
+    iter_frame_pairs,
     fetch_hsv_params,
 )
 
@@ -111,7 +112,7 @@ class FrameLabel(QLabel):
 
 
 class ViewerSignals(QObject):
-    frame_ready = Signal(str, bytes)
+    frame_ready = Signal(int, bytes, bytes, object)
     coords_ready = Signal(str)
     connection_ready = Signal(str)
     message_ready = Signal(str)
@@ -131,7 +132,7 @@ class CameraWindow(QWidget):
         self.last_raw_frame_bytes = None
 
         self._setup_ui()
-        self.signals.frame_ready.connect(self.update_frame)
+        self.signals.frame_ready.connect(self.update_pair)
         self.signals.coords_ready.connect(self.update_coords)
         self.signals.connection_ready.connect(self.update_connection_label)
         self.signals.message_ready.connect(self.set_message)
@@ -139,8 +140,7 @@ class CameraWindow(QWidget):
         self.signals.roi_estimated.connect(self.apply_estimated_params)
 
         self.apply_connection(self.machine_no)
-        threading.Thread(target=self.frame_loop, args=("raw",), daemon=True).start()
-        threading.Thread(target=self.frame_loop, args=("mask",), daemon=True).start()
+        threading.Thread(target=self.frame_loop, daemon=True).start()
         threading.Thread(target=self.coord_loop, daemon=True).start()
 
     def _setup_ui(self):
@@ -322,16 +322,32 @@ class CameraWindow(QWidget):
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def frame_loop(self, image_name):
+    def frame_loop(self):
         while self.running:
-            machine_no = self.machine_no
+            number = self.machine_no
             try:
-                frame_bytes = fetch_frame(machine_no, image_name)
-                if machine_no == self.machine_no:
-                    self.signals.frame_ready.emit(image_name, frame_bytes)
+                for raw, mask, coords in iter_frame_pairs(number):
+                    if not self.running or self.machine_no != number:
+                        break
+                    self.signals.frame_ready.emit(number, raw, mask, coords)
             except Exception:
-                pass
-            time.sleep(FRAME_FETCH_INTERVAL)
+                # 配信APIのない機体でも単画像を表示し、定期的に接続を再試行する。
+                for _ in range(30):
+                    if not self.running or self.machine_no != number:
+                        break
+                    try:
+                        raw = fetch_frame(number, "raw")
+                        mask = fetch_frame(number, "mask")
+                        self.signals.frame_ready.emit(number, raw, mask, None)
+                    except Exception:
+                        time.sleep(0.5)
+                        break
+                    time.sleep(FRAME_FETCH_INTERVAL)
+
+    def update_pair(self, number, raw, mask, coords):
+        if number == self.machine_no:
+            self.update_frame("raw", raw, coords)
+            self.update_frame("mask", mask, coords)
 
     def coord_loop(self):
         sock = None
@@ -364,7 +380,7 @@ class CameraWindow(QWidget):
         self.coords_received = True
         self.coords_label.setText(f"Coords: {coords_text}")
 
-    def update_frame(self, image_name, image_bytes):
+    def update_frame(self, image_name, image_bytes, paired=None):
         try:
             image = Image.open(io.BytesIO(image_bytes)).convert("RGB").resize(DISPLAY_FRAME_SIZE)
             image_data = image.tobytes("raw", "RGB")
@@ -377,9 +393,9 @@ class CameraWindow(QWidget):
             ).copy()
             pixmap = QPixmap.fromImage(qimage)
 
-            coords = self.coords_text.split(",")
+            coords = list(map(str, paired)) if paired is not None else self.coords_text.split(",")
             if (
-                self.coords_received
+                (paired is not None or self.coords_received)
                 and len(coords) >= 3
                 and coords[0].isdigit()
                 and coords[1].isdigit()
