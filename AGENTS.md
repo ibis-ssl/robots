@@ -2,6 +2,8 @@
 
 同じ機能は、機種ごとに実装を変える必要がない限り、OrionとAtlasで同じ実装にする。
 
+ハードウェアの詳細は [AtlasHardware](https://github.com/ibis-ssl/AtlasHardware) と [OrionHardware](https://github.com/ibis-ssl/OrionHardware) を参照する。両リポジトリは参照専用とし、基板の設計・修正は [KiCAD_Projects](https://github.com/ChikuwaRobo/KiCAD_Projects) で行う。
+
 - 電源・キッカーのFWは `orion/power/` と `atlas/power/` に置く。両機種に当てはまる修正は両方に反映し、両方の動作を確認する。
 - 基板の仕様や接続方法などにより実装を分ける場合は、異なる箇所と理由を [作業ログ](doc/work_log.md) に残す。
 - 機体とcraneの通信仕様はルートの `specs/` を参照する。仕様を変更するときはspecsの作業ブランチからPRを作り、マージ後のコミットに参照を更新する。mainへ直接pushしない。下記のcraneへの反映手順に沿って影響と試験結果を記録する。
