@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-27 | [Atlas 0番機の全5枚を日付・連番対応FWに更新し版を照合](work_log/active/2026-12-27-atlas-00-fw49.md) |
 | 2026-12-27 | [Orion・AtlasのアプリFWにビルド日と基板別の連番を導入](work_log/active/2026-12-27-fw-version.md) |
 | 2026-12-27 | [Atlas Mainのマウス表示をPowerへ移し分類7をCommandに変更](work_log/active/2026-12-27-atlas-main-oled-groups.md) |
 | 2026-12-27 | [Atlas MainのOLEDにマウスオドメトリ、SPI異常累計、Subの版とCRCを追加](work_log/active/2026-12-27-atlas-main-oled.md) |
