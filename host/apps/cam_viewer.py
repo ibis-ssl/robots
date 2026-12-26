@@ -23,6 +23,7 @@ try:
     from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
     from PySide6.QtWidgets import (
         QApplication,
+        QCheckBox,
         QFormLayout,
         QGroupBox,
         QHBoxLayout,
@@ -127,6 +128,7 @@ class CameraWindow(QWidget):
         self.machine_no = machine_no
         self.coords_text = "000,000,000,000"
         self.coords_received = False
+        self.paired_coords = None
         self.running = True
         self._params_cancel = threading.Event()
         self.signals = ViewerSignals()
@@ -186,17 +188,31 @@ class CameraWindow(QWidget):
         image_layout = QHBoxLayout()
         self.raw_label = FrameLabel()
         self.raw_label.roi_selected.connect(self.on_roi_selected)
-        image_layout.addWidget(self.raw_label)
 
         self.mask_label = QLabel()
         self.mask_label.setFixedSize(*DISPLAY_FRAME_SIZE)
         self.mask_label.setAlignment(Qt.AlignCenter)
-        image_layout.addWidget(self.mask_label)
+        # 共通座標1単位を1.5表示画素に固定し、撮影範囲外は余白にする。
+        # ROIのマウス座標には画像部分だけが含まれる。
+        for label in (self.raw_label, self.mask_label):
+            panel = QWidget()
+            panel.setFixedSize(*DISPLAY_FRAME_SIZE)
+            panel.setStyleSheet("background-color: #202020;")
+            layout = QVBoxLayout(panel)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.addWidget(label, 0, Qt.AlignCenter)
+            image_layout.addWidget(panel)
         root_layout.addLayout(image_layout)
 
         root_layout.addWidget(QLabel("raw 画像をドラッグすると ROI から HSV を推定します。"))
-        self.coords_label = QLabel(f"Coords: {self.coords_text}")
-        root_layout.addWidget(self.coords_label)
+        coords_layout = QHBoxLayout()
+        self.common_coords = QCheckBox("共通座標（中心原点）")
+        self.common_coords.setChecked(True)
+        self.common_coords.toggled.connect(self.refresh_coords)
+        coords_layout.addWidget(self.common_coords)
+        self.coords_label = QLabel("観測待ち")
+        coords_layout.addWidget(self.coords_label, 1)
+        root_layout.addLayout(coords_layout)
 
         hsv_group = QGroupBox("HSV")
         hsv_layout = QFormLayout(hsv_group)
@@ -239,6 +255,7 @@ class CameraWindow(QWidget):
         config = build_debug_connection_config(machine_no)
         self.coords_text = "000,000,000,000"
         self.coords_received = False
+        self.paired_coords = None
         self.last_raw_frame_bytes = None
         self.last_estimated_params = None
         self.raw_label.clear_selection()
@@ -248,7 +265,7 @@ class CameraWindow(QWidget):
             f"機体{machine_no}: {config['api_server']} / {config['mcast_group']}:{config['mcast_port']} / "
             f"host {host_ip} ({host_interface})"
         )
-        self.signals.coords_ready.emit(self.coords_text)
+        self.refresh_coords()
 
         self._params_cancel.set()
         cancel = self._params_cancel = threading.Event()
@@ -486,14 +503,34 @@ class CameraWindow(QWidget):
     def update_coords(self, coords_text):
         self.coords_text = coords_text
         self.coords_received = True
-        fields = coords_text.split(",")
-        if len(fields) == 7 and fields[4] in ("0", "1"):
+        if self.paired_coords is None:
+            self.refresh_coords()
+
+    def refresh_coords(self):
+        fields = self.coords_text.split(",")
+        if self.paired_coords is not None:
+            # 表示中の画像と同じフレームを使う。別経路のUDPとは到着順が異なる。
+            x, y, area = self.paired_coords
+            width, height = self.mode_size
+            if (width, height) not in ((640, 480), (1280, 720)):
+                self.coords_label.setText(f"画像 ({x}, {y})   面積 {area}")
+                return
+            scale = width // 320
+            dx = (x - width // 2) // scale
+            dy = (y - height // 2) // scale
+            mode = "1" if self.current_mode == "wide" else "0"
+            fps = fields[3] if len(fields) == 7 and fields[4] == mode else ""
+        elif len(fields) == 7 and fields[4] in ("0", "1"):
             x, y, area, fps, mode, dx, dy = fields
-            title = "高精細" if mode == "1" else "高速"
-            center = f"中心差 ({dx}, {dy})" if area != "0" else "未検出"
-            self.coords_label.setText(f"{title}   画像 ({x}, {y})   {center}   面積 {area}   {fps} fps")
         else:
-            self.coords_label.setText(f"Coords: {coords_text}")
+            self.coords_label.setText("観測待ち" if not self.coords_received else f"画像 {self.coords_text}")
+            return
+        title = "高精細" if mode == "1" else "高速"
+        position = f"中心 ({dx}, {dy})" if self.common_coords.isChecked() else f"画像 ({x}, {y})"
+        if str(area) == "0":
+            position = "未検出"
+        rate = f"   {fps} fps" if fps else ""
+        self.coords_label.setText(f"{title}   {position}   面積 {area}{rate}")
 
     def update_frame(self, image_name, image_bytes, paired=None):
         try:
@@ -502,8 +539,7 @@ class CameraWindow(QWidget):
                 raise ValueError("画像のデコードに失敗しました")
             width, height = image.width(), image.height()
             wide = (width, height) in ((1280, 720), (960, 540))
-            size = (720, 405) if wide and image_name == "raw" else DISPLAY_FRAME_SIZE
-            pixmap = QPixmap.fromImage(image).scaled(*size, Qt.KeepAspectRatio)
+            pixmap = QPixmap.fromImage(image).scaled(*DISPLAY_FRAME_SIZE, Qt.KeepAspectRatio)
             label = self.raw_label if image_name == "raw" else self.mask_label
             if label.size() != pixmap.size():
                 label.setFixedSize(pixmap.size())
@@ -516,9 +552,8 @@ class CameraWindow(QWidget):
                     self.mode_size = (width, height)
                     self.current_mode = mode
                     self.refresh_modes()
-                if paired is not None and self.coords_text.count(",") != 6 and (mode == "wide" or self.mode_enabled):
-                    self.coords_label.setText(("高精細  " if mode == "wide" else "高速  ")
-                                              + ", ".join(map(str, paired)))
+                self.paired_coords = paired
+                self.refresh_coords()
 
             coords = list(map(str, paired)) if paired is not None else self.coords_text.split(",")
             if paired is None and len(coords) == 7 and coords[4] != str(int(wide)):
