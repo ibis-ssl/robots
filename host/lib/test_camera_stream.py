@@ -76,6 +76,24 @@ class CameraTests(unittest.TestCase):
                     self.assertGreater(area, 100)
                     self.assertAlmostEqual(radius, 9, delta=2)
 
+    @patch.object(server.socket, "socket")
+    @patch.object(server, "results")
+    def test_out_of_order_results(self, results, sock):
+        # 先に完了した新しい結果、遅れて届いた古い結果、旧モードの順。
+        results.get.side_effect = [
+            (2, False, None, (275, 391, 490, 17, None)),
+            (1, False, None, (180, 300, 320, 14, None)),
+            (3, True, None, (550, 660, 2300, 35, None)),
+        ]
+        with patch.object(server, "debug_pair", None), patch.object(server, "last_frame", None), \
+                patch.object(server, "last_mask", None), patch.object(server, "detected", {}), \
+                patch.object(server, "requested_wide", threading.Event()), self.assertRaises(StopIteration):
+            server.detect_loop(None, 0, local_cam_addr=("127.0.0.1", 8890))
+        sock.return_value.sendto.assert_called_once()
+        packet, address = sock.return_value.sendto.call_args.args
+        self.assertEqual(address, ("127.0.0.1", 8890))
+        self.assertEqual(struct.unpack(">HHHB", packet)[:3], (137, 195, 9))
+
     def test_control_coords(self):
         self.assertEqual(server.control_coords(0, 0, 0), (0, 0, 0))
         self.assertEqual(server.control_coords(639, 479, 17), (319, 239, 9))

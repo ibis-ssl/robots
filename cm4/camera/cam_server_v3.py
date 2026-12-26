@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # このファイルはCM4上で動作するカメラサーバー v3 を担当し、画像処理、HTTP API、座標配信を行う。
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 if __package__:
     from . import camera_accel
 else:
@@ -380,6 +381,7 @@ def detect_loop(mcast_grp, mcast_port, mcast_interface_name=None, mcast_interfac
 
 # --- HTTP API サーバー (Flask) ---
 app = Flask(__name__)
+mask_encoder = ThreadPoolExecutor(max_workers=1, thread_name_prefix="png")
 
 def stream_pairs():
     previous = None
@@ -393,8 +395,13 @@ def stream_pairs():
             previous = debug_pair
         raw, mask, x, y, area = previous
         # 圧縮と送信は検出スレッドのロック外で実行する。
+        # 同じ組の圧縮を並列化し、PNGの完了を待ってから次の組を取得する。
+        pending = mask_encoder.submit(
+            cv2.imencode, ".png", mask,
+            [cv2.IMWRITE_PNG_COMPRESSION, 1, cv2.IMWRITE_PNG_BILEVEL, 1],
+        )
         jpg = cv2.imencode(".jpg", raw, [cv2.IMWRITE_JPEG_QUALITY, 72])[1].tobytes()
-        png = cv2.imencode(".png", mask, [cv2.IMWRITE_PNG_COMPRESSION, 1, cv2.IMWRITE_PNG_BILEVEL, 1])[1].tobytes()
+        png = pending.result()[1].tobytes()
         yield struct.pack("!IIHHI", len(jpg), len(png), x, y, area) + jpg + png
 
 
@@ -479,7 +486,7 @@ def headless_report():
     while True:
         time.sleep(1)
         x,y,area,radius = detected['x'], detected['y'], detected['area'], detected['radius']
-        print(f"x={x}, y={y}, area={area}, radius={radius}, fps={fps:.1f}")
+        print(f"x={x}, y={y}, area={area}, radius={radius}, fps={fps:.1f}", flush=True)
 
 # --- GUI モード ---
 class PiGUI:
