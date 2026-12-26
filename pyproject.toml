@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "orion-cm4"
 version = "0.1.0"
-description = "Host and CM4 control utilities for Orion_CM4"
+description = "Host and SBC control utilities for Orion and Atlas"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

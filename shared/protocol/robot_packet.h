@@ -6,24 +6,11 @@
 
 #ifndef CRANE_SENDER__ROBOT_PACKET_H_
 // このファイルは AI 制御コマンドの 64 バイトパケット形式を定義する。
-// CM4 の forward_ai_cmd_v2.cpp / cm4_sim.cpp が、crane から受けたパケットの
-// デシリアライズと、STM32(G474) へ送るパケットのシリアライズに使う。
-//
-// 【SSOT】このレイアウトの正本は crane 側の
-//   crane/crane_sender/include/crane_sender/robot_packet.h
-// である。crane / G474_Orion_main / framework(ibis_protocol.h) / 本ファイルの
-// 4 者が一致していなければならない。過去に 2 度ドリフトしているため、
-// cm4/bridge/robot_packet_layout_test.cpp が byte 0..37 の全オフセットと
-// 量子化挙動を static_assert + ゴールデンベクタで固定している。
-// このファイルを編集したら必ずそのテストも通すこと。
-//
-// crane 版との意図的な差分は次の 2 点のみ (他はすべて整形の違い):
-//   1. 範囲外クランプ時に crane は std::cout へ警告を出すが、CM4 は制御ループ内で
-//      毎周期呼ぶため出力が溢れる。クランプ自体は残し、回数を数えるだけにした
-//      (robotPacketClampCount)。
-//   2. deserialize が switch の前に mode_args をゼロ初期化する。crane 版は未知の
-//      control_mode のとき mode_args が未初期化のまま返るが、CM4 は crane から来た
-//      パケットを解釈して制御するので、ゴミを速度指令として使う危険を潰しておく。
+// 仕様は specs/common/control_packet.md を参照する。
+// 変更時は shared/bridge/robot_packet_layout_test.cpp でオフセットと量子化を検査し、
+// crane の送信処理と各機種の受信処理も照合する。
+// 制御周期ごとの警告出力を避けるため、範囲外の値は補正回数を記録する。
+// 未知のモードで未初期化の値を使わないように mode_args をゼロ初期化する。
 #define CRANE_SENDER__ROBOT_PACKET_H_
 
 #include <math.h>

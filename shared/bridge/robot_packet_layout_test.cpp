@@ -1,9 +1,5 @@
-// このファイルは robot_packet.h のバイトレイアウトが crane 側の正本から
-// ドリフトしていないことを検査する責務を持つ。
-//
-// 正本: crane/crane_sender/include/crane_sender/robot_packet.h
-// crane は本リポジトリの submodule ではないので CI から正本を直接読めない。
-// 代わりにここへ「正本から算出した固定値」を埋め込み、機械検査する。
+// このファイルでは specs/common/control_packet.md の制御指令について、
+// robot_packet.h のレイアウトと量子化結果を固定した期待値と照合する。
 //
 // 検査するもの:
 //   1. byte 0..37 の全オフセット (static_assert)

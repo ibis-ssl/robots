@@ -84,3 +84,13 @@ robotsの `c64808ef9411ff7e59ca8100d2d06b42b57d941d` で [build](https://github.
 SHAタグとlatestのダイジェストはともに `sha256:3c28f293cef6a1ec91a13dba13769390cbfd31d42a8a2592d5501530c509a683` だった。匿名取得したイメージから実行ファイルを取り出し、WSLで `test_cm4_sim.py` の22件が通った。crane本体とsimulator-cliは起動していない。
 
 craneの `8c3f7e61d` とspecsの `148511c` を参照した。単独版robot-managerにOrionの状態応答を模擬入力し、停止時も稼働表示になることを確認した。[判断事項](decisions.md)に対応範囲を記載した。管理画面と実機の設定は変更していない。
+
+## 2026-12-26 機体統合後の通信仕様とcraneの参照確認
+
+[specs #39](https://github.com/ibis-ssl/specs/pull/39)をマージし、参照を `e488e3e` に更新した。AtlasのMain接続はCubie A7ZとMainのJ15をSPI2で結ぶ構成に統一した。通信識別子 `ATLASJ13` は維持した。Orionの位置目標はCM4で、Atlasの位置目標はcraneで速度指令へ変換する。設定パケットのv2とv3の説明も実装に合わせた。
+
+[crane #1694](https://github.com/ibis-ssl/crane/pull/1694)では同じspecsを参照し、仕様差分の確認手順を追加した。craneとSBCとOrion Mainで指令の先頭25項目の列挙定義が一致し、craneとSBCでは続く位置目標など6項目も一致した。拡張フラグの定義範囲は異なるため、ヘッダー全体の一致は前提にしない。
+
+WSLで `cm4/build.sh` と配備・更新関連のテスト、Windowsで帰還・機体設定の19件、craneのレイアウト生成の3件が通った。実機とROS 2を組み合わせた試験は実施していない。craneのシミュレータの固定タグは変更していない。
+
+単独版robot-managerと専用のComposeファイルを削除した。crane内蔵版の動作は変更していない。

@@ -22,8 +22,10 @@
 
 - [共通パケット](../shared/protocol/)と[中継処理](../shared/bridge/)では、craneからの指令と機体からの帰還を扱います。
 - [cm4/](../cm4/)にはビルド、起動、配備、Pythonの通信処理、カメラ、FW更新を置きます。[セットアップ](../SETUP.md)と[FW更新](firmware_update.md)を参照してください。
-- [PCツール](host_tools.md)、[機体管理](fleet.md)、[管理画面](../host/robot-manager/)は `host/` に置きます。
+- [PCツール](host_tools.md)、[機体管理](fleet.md)は `host/` に置きます。
 - 共通仕様はルートの [specs](../specs) から参照します。craneとDuckは別リポジトリで管理します。
+
+指令と帰還の変更では、[定義と実装の参照先](../specs/common/control_packet.md#定義と実装の参照先)と[craneへの反映手順](../specs/pc/crane_integration.md#仕様変更を取り込むとき)を確認します。
 
 ## ビルド
 

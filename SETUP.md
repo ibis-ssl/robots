@@ -80,7 +80,7 @@ journalctl -u atlas-spi.service -b
 |---|---|
 | `ai_cmd_v2.out` | AI 制御 UDP を受けて UART で STM32 へ送るブリッジ |
 | `robot_feedback.out` | STM32 からの 128B feedback を、購読した相手へ unicast で再配信 |
-| `robot_packet_layout_test.out` | `robot_packet.h` が crane 側正本からドリフトしていないか検査 |
+| `robot_packet_layout_test.out` | `robot_packet.h` のオフセットと量子化結果を固定値と照合 |
 | `test_position_controller.out` | 位置制御則の単体テスト |
 | `cm4_sim.out` | シミュレータ用の CM4 相当プロセス（**ホスト PC 専用**。実機では使わない） |
 
