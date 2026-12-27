@@ -103,6 +103,9 @@ struct Options
   double rx_delay_ms = 0.0;
   double rx_jitter_ms = 0.0;
   double rx_loss_rate = 0.0;
+  double rx_burst_interval_s = 0.0;   // 途切れの区間の平均間隔。0 で無効
+  double rx_burst_duration_ms = 3500.0;
+  double rx_burst_gap_ms = 130.0;
   uint32_t seed = 0;
 
   bool vision_echo_feedback = true;  // --vision-echo crane で false
@@ -139,6 +142,9 @@ void printUsage(const char * argv0)
     "  --rx-delay-ms 0           crane -> CM4 経路への固定遅延\n"
     "  --rx-jitter-ms 0          同 ジッタ (一様分布 +-)\n"
     "  --rx-loss-rate 0.0        同 パケットロス率 0.0..1.0\n"
+    "  --rx-burst-interval-s 0   指令がまとまって届く区間の平均間隔。機体ごとに独立 (0 で無効)\n"
+    "  --rx-burst-duration-ms 3500  その区間の長さ\n"
+    "  --rx-burst-gap-ms 130     区間の中で指令が止まる時間の最大。止まった分は後でまとめて届く\n"
     "  --seed 0                  劣化注入の乱数シード (再現性のため)\n"
     "  --config-port %d          crane からの位置制御設定パケット (28B) を受けるポート\n"
     "  --vision-echo feedback|crane\n"
@@ -240,6 +246,15 @@ bool parseOptions(int argc, char * argv[], Options * o)
     } else if (a == "--rx-loss-rate") {
       if (!next(&v)) return false;
       o->rx_loss_rate = atof(v);
+    } else if (a == "--rx-burst-interval-s") {
+      if (!next(&v)) return false;
+      o->rx_burst_interval_s = atof(v);
+    } else if (a == "--rx-burst-duration-ms") {
+      if (!next(&v)) return false;
+      o->rx_burst_duration_ms = atof(v);
+    } else if (a == "--rx-burst-gap-ms") {
+      if (!next(&v)) return false;
+      o->rx_burst_gap_ms = atof(v);
     } else if (a == "--seed") {
       if (!next(&v)) return false;
       o->seed = static_cast<uint32_t>(strtoul(v, nullptr, 10));
@@ -293,6 +308,11 @@ bool parseOptions(int argc, char * argv[], Options * o)
   // 「再配信が来ない」という誤診を招く。既定のまま据え置く。
   if (o->rx_loss_rate < 0.0) o->rx_loss_rate = 0.0;
   if (o->rx_loss_rate > 1.0) o->rx_loss_rate = 1.0;
+  // 否定形にして NaN も弾く
+  if (o->rx_burst_interval_s != 0.0 && !(o->rx_burst_interval_s > 0.0 && o->rx_burst_duration_ms > 0.0 && o->rx_burst_gap_ms > 0.0)) {
+    fprintf(stderr, "--rx-burst-* は正の値で指定してください (--rx-burst-interval-s 0 で無効)\n");
+    return false;
+  }
   return true;
 }
 
@@ -330,12 +350,64 @@ private:
 // 取り出す。ロスは受信時に確率で捨てる。--seed で完全に再現する。
 // ---------------------------------------------------------------------------
 
+// 1 機ぶんの、指令がまとまって届く区間。
+// 実機の Wi-Fi では、1〜4 分おきに 3〜4 秒間、指令が 100〜200 ms ずつ止まっては
+// まとめて届く。パケットは失われないので、ロスではなく遅延として加える。
+class BurstSchedule
+{
+public:
+  BurstSchedule(uint32_t seed, double interval_s, double duration_ms, double gap_ms)
+  : rng_(seed), interval_ms_(interval_s * 1000.0), duration_ms_(duration_ms), gap_ms_(gap_ms)
+  {
+  }
+
+  // now_ms に届いたパケットを渡してよい時刻。now_ms は減らないこと。
+  // 区間の終わりに止めていた指令を、その後に届いた指令が追い越さないよう、戻り値も減らさない。
+  uint64_t releaseTime(uint64_t now_ms)
+  {
+    last_release_ms_ = std::max(last_release_ms_, scheduled(now_ms));
+    return last_release_ms_;
+  }
+
+private:
+  uint64_t scheduled(uint64_t now_ms)
+  {
+    if (interval_ms_ <= 0.0 || gap_ms_ <= 0.0) return now_ms;
+    const double now = static_cast<double>(now_ms);
+    if (!started_) {
+      started_ = true;
+      start_ms_ = now + nextInterval();
+    }
+    while (now >= start_ms_ + duration_ms_) {
+      start_ms_ += duration_ms_ + nextInterval();
+      gap_end_ms_ = 0.0;
+    }
+    if (now < start_ms_) return now_ms;
+    if (gap_end_ms_ < start_ms_) gap_end_ms_ = start_ms_;
+    while (gap_end_ms_ <= now) gap_end_ms_ += std::uniform_real_distribution<double>(0.3, 1.0)(rng_) * gap_ms_;
+    return static_cast<uint64_t>(gap_end_ms_ + 0.5);
+  }
+
+  double nextInterval() { return std::exponential_distribution<double>(1.0 / interval_ms_)(rng_); }
+
+  std::mt19937 rng_;
+  double interval_ms_, duration_ms_, gap_ms_;
+  bool started_ = false;
+  double start_ms_ = 0.0;
+  double gap_end_ms_ = 0.0;
+  uint64_t last_release_ms_ = 0;
+};
+
 class RxDegrader
 {
 public:
-  RxDegrader(const Options & o) : rng_(o.seed), delay_ms_(o.rx_delay_ms), jitter_ms_(o.rx_jitter_ms), loss_rate_(o.rx_loss_rate) {}
+  RxDegrader(const Options & o) : rng_(o.seed), delay_ms_(o.rx_delay_ms), jitter_ms_(o.rx_jitter_ms), loss_rate_(o.rx_loss_rate), burst_enabled_(o.rx_burst_interval_s > 0.0)
+  {
+    // 機体ごとに別の乱数列を持たせ、台数が変わってもほかの機体の途切れ方を変えない
+    for (int id = 0; id < kRobotSlots; ++id) bursts_.emplace_back(o.seed + 1000003u * (id + 1), o.rx_burst_interval_s, o.rx_burst_duration_ms, o.rx_burst_gap_ms);
+  }
 
-  bool enabled() const { return delay_ms_ > 0.0 || jitter_ms_ > 0.0 || loss_rate_ > 0.0; }
+  bool enabled() const { return delay_ms_ > 0.0 || jitter_ms_ > 0.0 || loss_rate_ > 0.0 || burst_enabled_; }
 
   // 受信したパケットを取り込む。捨てた場合は false。
   bool push(uint8_t robot_id, const uint8_t * data, uint64_t now_ms)
@@ -359,6 +431,7 @@ public:
     mixHash(static_cast<uint64_t>(delay * 1000.0 + 0.5));
     Entry e;
     e.deliver_ms = now_ms + static_cast<uint64_t>(delay + 0.5);
+    if (robot_id < bursts_.size()) e.deliver_ms = std::max(e.deliver_ms, bursts_[robot_id].releaseTime(now_ms));
     e.robot_id = robot_id;
     memcpy(e.data, data, kInputPacketSize);
     queue_.push_back(e);
@@ -374,11 +447,13 @@ public:
     *out_robot_id = queue_.front().robot_id;
     memcpy(out, queue_.front().data, kInputPacketSize);
     queue_.pop_front();
+    delivered_++;
     return true;
   }
 
   uint64_t dropped() const { return dropped_; }
   uint64_t pushed() const { return pushed_; }
+  uint64_t delivered() const { return delivered_; }
   // 割り当てた遅延の列のローリングハッシュ。
   // 同じ seed と同じパケット数なら必ず同じ値になるので、--seed の再現性を
   // 実時間のサンプリングに依存せず決定論的に検証できる。
@@ -398,9 +473,12 @@ private:
   };
   std::mt19937 rng_;
   double delay_ms_, jitter_ms_, loss_rate_;
+  bool burst_enabled_;
+  std::vector<BurstSchedule> bursts_;
   std::deque<Entry> queue_;
   uint64_t dropped_ = 0;
   uint64_t pushed_ = 0;
+  uint64_t delivered_ = 0;
   uint64_t hash_ = 1469598103934665603ULL;
 };
 
@@ -664,6 +742,8 @@ int main(int argc, char * argv[])
   printf("  ペーシング      : 自走 %d Hz (feedback 待ちでブロックしない。実機と同じ構造)\n", opt.rate_hz);
   if (degrader.enabled()) {
     printf("  劣化注入 (入力) : delay %.1fms jitter %.1fms loss %.3f seed %u\n", opt.rx_delay_ms, opt.rx_jitter_ms, opt.rx_loss_rate, opt.seed);
+    if (opt.rx_burst_interval_s > 0.0)
+      printf("  途切れの注入     : 平均 %.0fs おきに %.0fms 間、最大 %.0fms ずつ\n", opt.rx_burst_interval_s, opt.rx_burst_duration_ms, opt.rx_burst_gap_ms);
   }
   printf("  制御            : kp %.2f decel %.2f tol %.3f cmd_timeout %ums fb_timeout %ums\n", static_cast<double>(opt.control.position_gain),
     static_cast<double>(opt.control.deceleration), static_cast<double>(opt.control.position_tolerance), opt.control.command_timeout_ms,
@@ -1022,6 +1102,8 @@ int main(int argc, char * argv[])
     printf("rx-degrader: seed=%u pushed=%llu dropped=%llu decision-hash=0x%016llx\n", opt.seed,
       static_cast<unsigned long long>(degrader.pushed()), static_cast<unsigned long long>(degrader.dropped()),
       static_cast<unsigned long long>(degrader.decisionHash()));
+    // 終了した時刻で変わるので、seed だけで決まる上の行とは分ける
+    printf("rx-delivered: %llu\n", static_cast<unsigned long long>(degrader.delivered()));
   }
   fflush(stdout);
 

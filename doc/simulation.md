@@ -23,6 +23,7 @@ simulator-cli、cm4_sim、craneの順で起動し、各ツールの宛先をspec
 ## 診断と劣化注入
 
 - `--rx-delay-ms`、`--rx-jitter-ms`、`--rx-loss-rate`、`--seed`は、craneからCM4相当への入力側に適用する。mode 3・4の両経路に同じ注入処理がかかる。
+- `--rx-burst-interval-s`（既定0=無効）を指定すると、指令がまとまって届く区間を平均その間隔で入れる。区間の長さは`--rx-burst-duration-ms`（既定3500）、区間の中で指令が止まる時間の最大は`--rx-burst-gap-ms`（既定130）。止まった分の指令は捨てず、後でまとめて届く。機体ごとに独立で、`--seed`で再現できる。
 - `--vision-echo feedback`は既定で有効。無効にする場合はsimulator-cliの位置照合条件を満たすか確認する。
 - `--multicast-if`の既定は`127.0.0.1`であり、診断パケットのmulticastをloopbackに閉じる。実ネットワークへ出す場合だけ送信元IPを指定する。
 - feedbackの再配信先は購読パケットの送信元ip:portで決まる。`--subscribe-port-base`は購読を受けるポートで、`--feedback-port-base`（simulator-cliからの入力）とは独立している。
