@@ -844,6 +844,66 @@ class Cm4SimSmokeTest(unittest.TestCase):
                          f"受信パケット数が送信数と一致しない（他プロセスの混入か取りこぼし）: {summary}")
         return summary, targets
 
+    def _run_burst(self, duration_ms, interval_s, seconds=2.0):
+        """途切れを注入しながら、増え続ける目標を 10 ms ごとに送る。
+
+        出力の目標が変わらなかった最長時間 [s]、目標が古い値へ戻った回数、送った数、配送された数を返す。
+        """
+        extra_args = ["--rx-burst-interval-s", str(interval_s), "--rx-burst-duration-ms", str(duration_ms),
+                      "--rx-burst-gap-ms", "130", "--seed", "1"]
+        sim = Cm4Sim(robot_ids="0", extra_args=extra_args)
+        longest, last_target, last_change, backward = 0.0, None, None, 0
+        try:
+            sim.out_rx.settimeout(0.001)
+            begin = time.monotonic()
+            next_send, i = begin, 0
+            while time.monotonic() - begin < seconds:
+                now = time.monotonic()
+                if now >= next_send and now - begin < seconds - 0.3:  # 最後は止めた指令が届くのを待つ
+                    i += 1
+                    next_send += 0.01
+                    sim.send_command(build_packet(0, build_command(i % 200 + 1, target=(0.01 * i, 0.0))))
+                    sim.send_feedback(0, i % 200 + 1, 0.0, 0.0)
+                try:
+                    out = sim.out_rx.recv(2048)
+                except socket.timeout:
+                    continue
+                if len(out) != PACKET_SIZE:
+                    continue
+                _, cmd = slot_of(out, 0)
+                if cmd == bytes(CMD_SIZE):
+                    continue
+                target = round(decode_two_byte(cmd, TARGET_GLOBAL_POS_X_HIGH, 32.767), 3)
+                if target != last_target:
+                    if last_change is not None:
+                        longest = max(longest, time.monotonic() - last_change)
+                        backward += target < last_target
+                    last_target, last_change = target, time.monotonic()
+        finally:
+            sim.close()
+        delivered = next((int(line.split()[1]) for line in sim.output.splitlines() if line.startswith("rx-delivered:")), None)
+        return longest, backward, i, delivered
+
+    def test_burst_holds_commands_and_delivers_them_later(self):
+        """途切れの注入で指令が止まり、上限を超えずに後から届くこと。"""
+        longest, backward, sent, delivered = self._run_burst(duration_ms=60000, interval_s=0.01)
+        self.assertGreater(longest, 0.07, "指令が止まっていない")
+        self.assertLess(longest, 0.17, "指定した長さを超えて止まっている")
+        self.assertEqual(backward, 0)
+        self.assertEqual(delivered, sent, "止めた指令が失われている")
+
+    def test_burst_end_does_not_reorder_commands(self):
+        """途切れの区間が終わった直後の指令が、止めていた古い指令を追い越さないこと。"""
+        _, backward, sent, delivered = self._run_burst(duration_ms=50, interval_s=0.05)
+        self.assertEqual(backward, 0, "目標が古い値へ戻っている")
+        self.assertEqual(delivered, sent, "止めた指令が失われている")
+
+    def test_burst_rejects_non_positive_duration(self):
+        """区間の長さが 0 以下なら、止まらずに起動を拒否すること。"""
+        result = subprocess.run([str(BINARY), "--rx-burst-interval-s", "1", "--rx-burst-duration-ms", "-1"],
+                                capture_output=True, timeout=5)
+        self.assertNotEqual(result.returncode, 0)
+
     def test_degradation_is_reproducible_with_seed(self):
         """--seed 固定で遅延・ジッタ・ロスが再現すること（検収条件 5）。"""
         summary_a, targets_a = self._run_degraded(42)
