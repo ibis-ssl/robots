@@ -5,8 +5,8 @@
 #include <stdbool.h>
 
 
-bool is_connect_ADNS3080(void);     // check spi comm, 3ms
-void init_ADNS3080(bool ips_1600);  // reset, wait, set to 1600ips
+bool init_ADNS3080(void);
+extern volatile uint32_t mouse_overflows, mouse_read_errors;
 bool update_ADNS3080(void);
 int8_t get_DeltaX_ADNS3080(void);
 int8_t get_DeltaY_ADNS3080(void);

@@ -30,7 +30,7 @@ SW7のコード `0～2` はOrionと同じ上位制御の枠として維持し、
 | 2 CAN | CAN1 AGE MS、CAN1 STATS、CAN2 AGE MS、CAN2 STATS、AUX AGE MS、RX DETAIL | 帰還の経過時間と期限、バス別の毎秒受信数・累計・喪失・破棄・エラー・bus-off、補機の受信、ID別の最新値・DLC・Hz・16進データ |
 | 3 走行 | C610 RX、C610 CTRL、C610 TIME | G0～G3のローターrpm・角度・電流生値、目標と実測のrpm・電流指令とFF（mA）、受信間隔と経過時間 |
 | 4 操舵 | STEER RX、STEER REF、STEER CAL、LIMIT MRAD | 実角mrad・電流絶対値mA・温度℃、目標と偏差、初期角・キャリブレーション済み・状態・追加構成、Main側の指令下限・上限と実角 |
-| 5 Power | POWER RX、POWER FLAGS、BUS VOLTAGE、MOUSE、MOUSE ODOM | 電源とS0・S1の電圧、ステア受信後の時間と電圧差、 電圧・電流・温度と警告、Mainの給電要求と0x244の5フラグ、マウス相対値・品質・積算カウント・暫定400 cpi換算の変位、方位補正後の累積位置と直近の移動量 |
+| 5 Power | POWER RX、POWER FLAGS、BUS VOLTAGE、MOUSE、MOUSE ODOM | 電源とS0・S1の電圧、ステア受信後の時間と電圧差、 電圧・電流・温度と警告、Mainの給電要求と0x244の5フラグ、マウス相対値・品質・積算カウント・暫定1600 cpi換算の変位、方位補正後の累積位置と直近の移動量 |
 | 6 Sub | ATLAS SUB | [CAN1のESC速度生値・ESC温度と入力電圧・Sub電圧・検出と位置](../received_data.md)、Duty、CAN2のボール2値、上位要求と最終検出結果 |
 | 7 Command | COMMAND LINK、COMMAND、VISION | SPIとRTT、SPIチェックサム異常累計、形式別指令、Visionと推定方位。A1は速度mm/s・方向mrad、機動性・方位優先度、方式・先読み・反転しきい値・巻き戻しと4軸基準角を表示する |
 | 8 Main | SYSTEM、IMU、INPUTS | 起動、TIM6の超過・最大実行サイクル・最大遅れ、エラー件数、IMU生値とキャリブレーション、物理入力 |
@@ -44,7 +44,7 @@ SW7のコード `0～2` はOrionと同じ上位制御の枠として維持し、
 
 未受信は `--`、期限切れは `STALE`、無効値は `N/A`、未キャリブレーションは `UNCAL` と表示する。数値が表示幅を超える場合は `RANGE` と表示する。期限超過や警告は該当行の白黒反転でも示す。経過時間の画面では期限超過後も時間を表示する。疎通表示は駆動許可を示さない。
 
-5.5 MOUSE ODOM はPC帰還と同じ方位補正済みオドメトリをmからmmに換算する。POSITION の X・Y は累積位置、LAST STEP の DX・DY は直近のCAN2 0x241受信1件分の変位。速度ではない。品質Qと受信経過時間も表示する。未受信は `NO RX`、200 ms以上は `STALE`、受信時に方位が無効なら `YAW N/A` と表示し数値を隠す。5.4 MOUSEはセンサー座標のカウントを暫定400 cpiで換算するため、座標と距離係数が異なる。
+5.5 MOUSE ODOM はPC帰還と同じ方位補正済みオドメトリをmからmmに換算する。POSITION の X・Y は累積位置、LAST STEP の DX・DY は直近のCAN2 0x241受信1件分の変位。速度ではない。品質Qと受信経過時間も表示する。未受信は `NO RX`、200 ms以上は `STALE`、受信時に方位が無効なら `YAW N/A` と表示し数値を隠す。5.4 MOUSEはセンサー座標のカウントを暫定1600 cpiで換算するため、座標と距離係数が異なる。
 
 7.1 COMMAND LINK の `SPI SUMERR` はJ15 SPI2指令のチェックサム不一致の累計。受信処理の初期化で0になる。上位入力の受理・拒否を表すOK・BADとは別に集計する。
 

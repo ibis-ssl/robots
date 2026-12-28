@@ -69,7 +69,7 @@ bool app_power_features_accept(board_can_bus_t bus, const board_can_frame_t *fra
         mouse.odom_valid = isfinite(yaw);
         if (mouse.odom_valid) {
             float c = cosf(yaw), s = sinf(yaw);
-            float x = -mouse.dx / 20.0f, y = -mouse.dy / 20.0f;
+            float x = -mouse.dx / 80.0f, y = -mouse.dy / 80.0f; // 1600 CPI
             mouse.floor[0] += c*x - s*y;
             mouse.floor[1] += s*x + c*y;
             const float k = (0.066f / 1.56f) / 3;
@@ -90,7 +90,7 @@ bool app_power_features_accept(board_can_bus_t bus, const board_can_frame_t *fra
 bool app_power_features_mouse(uint32_t now, app_mouse_status_t *out)
 {
     /* 電源基板で分解能を読戻すまでは、ADNS-3080のリセット値で暫定換算する。 */
-    const float mm_per_count = 25.4f / 400.0f;
+    const float mm_per_count = 25.4f / 1600.0f;
     *out = mouse;
     out->x_mm = (float)mouse.x_counts * mm_per_count;
     out->y_mm = (float)mouse.y_counts * mm_per_count;

@@ -523,10 +523,10 @@ static void test_app_periodic(void)
     rx_position[1] = 0; rx_count[1] = 1;
     mock_tick=3504; HAL_FDCAN_RxFifo0Callback(&hfdcan2,0); app_process();
     assert(uart_contains("CAN V=1 X=  -120 Y=   +50 Q=   20"));
-    assert(uart_contains("PX[mm]=   +7.6 PY[mm]=   -3.2") && assert_uart_lines() == 1U);
+    assert(uart_contains("PX[mm]=   +1.9 PY[mm]=   -0.8") && assert_uart_lines() == 1U);
     HAL_UART_TxCpltCallback(&huart4);
     mock_tick=3704; app_process(); assert(uart_contains("CAN V=0 X= stale") && assert_uart_lines() == 1U);
-    assert(uart_contains("PX[mm]=   +7.6 PY[mm]=   -3.2"));
+    assert(uart_contains("PX[mm]=   +1.9 PY[mm]=   -0.8"));
 }
 
 extern uint32_t mock_gpio_low;
@@ -1358,7 +1358,7 @@ static void test_oled_groups(void)
                 assert_oled_row(1,"ESC TIMEOUT");
             }
             if (g==4 && p==4) {
-                board_can_frame_t f = {.id=0x241, .length=6, .data={0xec,0xff,10,0,42,0}};
+                board_can_frame_t f = {.id=0x241, .length=6, .data={0xb0,0xff,40,0,42,0}};
                 app_yaw_init();
                 f.received_ms=mock_tick;
                 assert(app_power_features_accept(BOARD_CAN_2,&f));
@@ -3038,7 +3038,7 @@ static void test_sbc_spi(void)
     imu_status_t imu = {.valid = true, .gyro_z_calibrated = true, .sampled_ms = 32,
                         .gyro_z_corrected_dps = 500.0f};
     app_yaw_sample(&imu, 32);
-    board_can_frame_t mouse = {.id=0x241, .length=6, .data={20,0,0,0,30,0}, .received_ms=31};
+    board_can_frame_t mouse = {.id=0x241, .length=6, .data={80,0,0,0,30,0}, .received_ms=31};
     assert(isnan(app_yaw_mouse_rad(29)) && isnan(app_yaw_mouse_rad(133)));
     assert(app_power_features_accept(BOARD_CAN_2, &mouse));
     app_sbc_spi_feedback(32, false);

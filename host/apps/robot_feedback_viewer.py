@@ -55,8 +55,8 @@ PLOT_COLORS = (
     QColor("#8c6a00"),
 )
 PLOT_LEGEND_NAMES = {
-    "mouse_global_vel_x100": "mouse x ×100",
-    "mouse_global_vel_y100": "mouse y ×100",
+    "mouse_global_vel_x500": "mouse x ×500",
+    "mouse_global_vel_y500": "mouse y ×500",
     "local_odom_speed_mvf_x": "odom x",
     "local_odom_speed_mvf_y": "odom y",
 }
@@ -310,8 +310,8 @@ class FeedbackWindow(QWidget):
             PlotWidget("Angle", ("yaw", "diff_angle"), self.history_size, y_range=(-180.0, 180.0)),
             PlotWidget("Position", ("position_x", "position_y"), self.history_size),
             PlotWidget("Motor Current", ("motor_0", "motor_1", "motor_2", "motor_3"), self.history_size, y_range=(0.0, 3.0)),
-            PlotWidget("Velocity X", ("mouse_global_vel_x100", "local_odom_speed_mvf_x"), self.history_size, y_range=(-3.0, 3.0)),
-            PlotWidget("Velocity Y", ("mouse_global_vel_y100", "local_odom_speed_mvf_y"), self.history_size, y_range=(-3.0, 3.0)),
+            PlotWidget("Velocity X", ("mouse_global_vel_x500", "local_odom_speed_mvf_x"), self.history_size, y_range=(-3.0, 3.0)),
+            PlotWidget("Velocity Y", ("mouse_global_vel_y500", "local_odom_speed_mvf_y"), self.history_size, y_range=(-3.0, 3.0)),
             PlotWidget("Receive (left: packets/s, right: ms)", ("packets/s", "interval ms"),
                        self.history_size, y_range=(0.0, 150.0), secondary_labels=("interval ms",)),
             PlotWidget("Motor Speed [rps]", ("speed_0", "speed_1", "speed_2", "speed_3"), self.history_size),
@@ -430,7 +430,7 @@ class FeedbackWindow(QWidget):
         )
         self.value_labels["mouse_quality"].setText(f"{packet.mouse_quality:+9.1f}")
         self.value_labels["mouse_global_vel"].setText(
-            f"x={packet.mouse_global_vel_x * 100.0:+9.3f} y={packet.mouse_global_vel_y * 100.0:+9.3f}"
+            f"x={packet.mouse_global_vel_x * 500.0:+9.3f} y={packet.mouse_global_vel_y * 500.0:+9.3f}"
         )
         self.value_labels["local_odom_speed_mvf"].setText(
             f"x={packet.local_odom_speed_mvf_x:+9.3f} y={packet.local_odom_speed_mvf_y:+9.3f}"
@@ -463,13 +463,13 @@ class FeedbackWindow(QWidget):
         self.plots[7].append({f"speed_{index}": value for index, value in enumerate(speeds)})
         self.plots[4].append(
             {
-                "mouse_global_vel_x100": packet.mouse_global_vel_x * 100.0,
+                "mouse_global_vel_x500": packet.mouse_global_vel_x * 500.0,
                 "local_odom_speed_mvf_x": packet.local_odom_speed_mvf_x,
             }
         )
         self.plots[5].append(
             {
-                "mouse_global_vel_y100": packet.mouse_global_vel_y * 100.0,
+                "mouse_global_vel_y500": packet.mouse_global_vel_y * 500.0,
                 "local_odom_speed_mvf_y": packet.local_odom_speed_mvf_y,
             }
         )

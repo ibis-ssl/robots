@@ -16,7 +16,7 @@ from .measurement_log import measurement_csv
 
 MOUSE_PORT = 19032
 MOUSE_FRAME = struct.Struct("<4sIqqIHH")
-DEFAULT_MM_PER_COUNT = 25.4 / 400
+DEFAULT_MM_PER_COUNT = 25.4 / 1600
 FILTER_HZ = 10
 
 

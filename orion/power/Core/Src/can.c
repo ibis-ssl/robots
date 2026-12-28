@@ -254,13 +254,13 @@ void sendCanTemp(uint8_t temp_fet, uint8_t temp_coil_1, uint8_t temp_coil_2)
   (void)can_tx_enqueue(0x224U, 8U, data);
 }
 
-void sendCanMouse(int16_t delta_x, int16_t delta_y, uint16_t quality)
+bool sendCanMouse(int16_t delta_x, int16_t delta_y, uint16_t quality)
 {
   can_msg_buf_t tx = {0};
   tx.mouse.delta_x = delta_x;
   tx.mouse.delta_y = delta_y;
   tx.mouse.quality = quality;
-  (void)can_tx_enqueue(0x241U, 6U, tx.data);
+  return can_tx_enqueue(0x241U, 6U, tx.data);
 }
 
 void sendCanError(uint16_t info, float value)

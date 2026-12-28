@@ -1,3 +1,4 @@
+// ADNS3080の1600 CPI設定と相対移動量の取得。
 #include "adns3080.h"
 #include "main.h"
 #include <stdio.h>
@@ -15,7 +16,7 @@
 #define ADNS3080_MOTION_BURST 0x50
 
 #define ADNS3080_BIT_MOTION 0x80
-#define ADNS3080_BIT_1600IPS 0x10
+#define ADNS3080_BIT_1600CPI 0x10
 
 // ADNS3080 hardware config
 #define ADNS3080_PIXELS_X 30
@@ -59,70 +60,57 @@ static void reset(void)
     HAL_Delay(550); // waiting for self-test
 }
 
-bool is_connect_ADNS3080(void){
-    //HAL_GPIO_WritePin(LED_CURRENT_GPIO_Port, LED_CURRENT_Pin, GPIO_PIN_SET);
-
-    reset();
-
-
+// 72 MHzのサイクルカウンタを使用。割り込みは止めず、NSSを保持してtSRADを満たす。
+static bool read_register(uint8_t address, uint8_t *data, uint16_t len)
+{
+    uint8_t dummy[7] = {0};
+    uint8_t ignored;
     start_transmit();
-
-    sbuf[0] = ADNS3080_PRODUCT_ID;
-    HAL_SPI_TransmitReceive(&hspi1, sbuf, rbuf, 2, 1000);
-    
+    bool ok = HAL_SPI_TransmitReceive(&hspi1, &address, &ignored, 1, 1) == HAL_OK;
+    uint32_t start = DWT->CYCCNT;
+    while ((uint32_t)(DWT->CYCCNT - start) < 76U * (SystemCoreClock / 1000000U)) {}
+    if (ok) ok = HAL_SPI_TransmitReceive(&hspi1, dummy, data, len, 1) == HAL_OK;
     end_transmit();
+    return ok;
+}
 
-    p("SPI ID : %d\n", rbuf[1]);
+bool init_ADNS3080(void)
+{
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+    reset();
+    uint8_t id, config;
+    if (!read_register(ADNS3080_PRODUCT_ID, &id, 1) || id != ADNS3080_PRODUCT_ID_VALUE) return false;
+    HAL_Delay(1);
+    if (!read_register(ADNS3080_CONFIGURATION_BITS, &config, 1)) return false;
+    HAL_Delay(1);
+    uint8_t command[] = {ADNS3080_REG_WRITE | ADNS3080_CONFIGURATION_BITS, config | ADNS3080_BIT_1600CPI};
+    start_transmit();
+    bool ok = HAL_SPI_TransmitReceive(&hspi1, command, rbuf, 2, 1) == HAL_OK;
+    end_transmit();
+    HAL_Delay(1);
+    if (!ok || !read_register(ADNS3080_CONFIGURATION_BITS, &config, 1) ||
+        !(config & ADNS3080_BIT_1600CPI)) return false;
+    HAL_Delay(1);
+    return true;
+}
 
-    if (rbuf[1] == ADNS3080_PRODUCT_ID_VALUE)
-    {
-        return true;
-    }
-    else
-    {
+volatile uint32_t mouse_overflows, mouse_read_errors;
+
+bool update_ADNS3080(void)
+{
+    delta_x = delta_y = 0;
+    quality = 0;
+    if (!read_register(ADNS3080_MOTION_BURST, &rbuf[1], 7)) {
+        ++mouse_read_errors;
         return false;
     }
-}
-
-void init_ADNS3080(bool ips_1600)
-{
-    delta_x = 0;
-    delta_y = 0;
-    quality = 0;
-    integral_x = 0;
-    integral_y = 0;
-    integral_xx = 0;
-    integral_yy = 0;
-    reset();
-
-    start_transmit();
-
-    sbuf[0] = ADNS3080_REG_WRITE & ADNS3080_CONFIGURATION_BITS; // config write
-    HAL_SPI_TransmitReceive(&hspi1, sbuf, rbuf, 1, 1000);
-
-    //delay >75us
-    for (int i = 0; i < 1000; i++)
-    {
+    if (!(rbuf[1] & 0x01U)) { // Motion.RESが400 CPIなら距離換算に使用しない
+        ++mouse_read_errors;
+        return false;
     }
-
-    uint8_t mouse_config = rbuf[1];
-    sbuf[0] = mouse_config | ADNS3080_BIT_1600IPS; // set 1600 ips
-    HAL_SPI_TransmitReceive(&hspi1, sbuf, rbuf, 1, 1000);
-    
-    end_transmit();
-}
-
-
-bool update_ADNS3080(void){
-    
-    start_transmit();
-
-    sbuf[0] = ADNS3080_MOTION_BURST;
-    HAL_SPI_TransmitReceive(&hspi1, sbuf, rbuf, 8, 1000);
-    
-    end_transmit();
+    if (rbuf[1] & 0x10U) ++mouse_overflows; // Motion.OVF
     quality = rbuf[4];
-    
     if (rbuf[1] & ADNS3080_BIT_MOTION)
     {
         delta_x = (int8_t)rbuf[2];
@@ -132,12 +120,8 @@ bool update_ADNS3080(void){
         shutter_speed = (rbuf[5] << 8) | rbuf[6];
         integral_xx += (float)delta_x * shutter_speed / 500;
         integral_yy += (float)delta_y * shutter_speed/ 500;
-        return true;
-    }else{
-    	delta_x = 0;
-    	delta_y = 0;
-    	return false;
     }
+    return true; // 静止時もゼロ差分と品質を通知する
 }
 
 

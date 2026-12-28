@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-28 | [Orion・AtlasのPowerとMainを1600 CPI・2 ms周期に変更しOrion SubのCAN通知を整理](work_log/active/2026-12-28-mouse-fw.md) |
 | 2026-12-28 | [Orion・AtlasのマウスCAN周期と走行時の帯域余裕を試算](work_log/active/2026-12-28-mouse-can.md) |
 | 2026-12-28 | [Orion Mainのマウス・車輪オドメトリと高速時の追跡限界を調査](work_log/active/2026-12-28-orion-mouse-odom.md) |
 | 2026-12-28 | [Atlas・OrionのADNS-3080の分解能と距離比例性を調査](work_log/active/2026-12-28-adns3080.md) |

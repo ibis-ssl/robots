@@ -872,7 +872,7 @@ static void upper_pages(uint32_t now, const imu_status_t *imu, const power_board
             }
             numeric_row(5, "X", m.x_mm, "MM");
             numeric_row(6, "Y", m.y_mm, "MM");
-            row(7, "N%lu 400CPI", (unsigned long)m.samples);
+            row(7, "N%lu 1600CPI", (unsigned long)m.samples);
         }
         break;
     }

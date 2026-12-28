@@ -76,6 +76,13 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+static int16_t mouse_chunk(int32_t count)
+{
+  if (count > INT16_MAX) return INT16_MAX;
+  if (count < INT16_MIN) return INT16_MIN;
+  return (int16_t)count;
+}
+
 volatile struct
 {
   bool charge_enabled;
@@ -940,16 +947,15 @@ int main(void)
   HAL_ADC_Start(&hadc3);
   HAL_ADC_Start(&hadc4);
 
-  if (is_connect_ADNS3080()) {
-    p("ADNS3080 OK!\n");
+  if (init_ADNS3080()) {
+    p("ADNS3080 1600 CPI OK!\n");
   } else {
-    p("ADNS3080 not found...\n");
+    p("ADNS3080 ID/config error\n");
     while (1) {
       /* code */
     }
   }
 
-  init_ADNS3080(true);
 
   if (isPushedUserSw1()) {
     mouseLedEnable();
@@ -984,7 +990,9 @@ int main(void)
 
   HAL_UART_Receive_IT(&huart1, &uart1_rx_it_buffer, 1);
 
-  uint8_t mouse_read_cnt = 0;
+  const uint32_t mouse_period = SystemCoreClock / 500U;
+  uint32_t mouse_due = DWT->CYCCNT + mouse_period;
+  int32_t pending_x = 0, pending_y = 0;
 
   // 32kHz,psr4, -> 8kHz,cnt=100, 12ms
 
@@ -1003,17 +1011,22 @@ int main(void)
     HAL_IWDG_Refresh(&hiwdg);
     service_can_recovery();
 
-    mouse_read_cnt++;
-    if (mouse_read_cnt > 10) {
-      mouse_read_cnt = 0;
-
-      update_ADNS3080();
-      sendCanMouse(get_DeltaX_ADNS3080(), get_DeltaY_ADNS3080(), get_Qualty_ADNS3080());
-    }
-
-    // wait 2ms cycle
+    // TIM1の保護周期は変えず、待機時間内に独立した2 ms周期で読み出す。
     stat.system_loop_cnt = htim1.Instance->CNT;
     while (htim1.Instance->CNT < 2000) {
+      uint32_t now = DWT->CYCCNT;
+      if ((int32_t)(now - mouse_due) < 0 || htim1.Instance->CNT >= 1750U) continue;
+      mouse_due += mouse_period;
+      if ((int32_t)(now - mouse_due) >= 0) mouse_due = now + mouse_period;
+      if (!update_ADNS3080()) continue;
+      pending_x += get_DeltaX_ADNS3080();
+      pending_y += get_DeltaY_ADNS3080();
+      // FIFO満杯時は次回へ繰り越し、長い滞留でも符号を反転させない。
+      int16_t x = mouse_chunk(pending_x), y = mouse_chunk(pending_y);
+      if (sendCanMouse(x, y, get_Qualty_ADNS3080())) {
+        pending_x -= x;
+        pending_y -= y;
+      }
     }
     htim1.Instance->CNT = htim1.Instance->CNT - 1000;
 

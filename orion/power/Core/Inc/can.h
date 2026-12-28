@@ -89,7 +89,7 @@ bool can_suspended(void);
 bool can_resume_locked(void);
 
 void sendCanTemp(uint8_t temp_fet, uint8_t temp_coil_1, uint8_t temp_coil_2);
-void sendCanMouse(int16_t delta_x, int16_t delta_y, uint16_t quality);
+bool sendCanMouse(int16_t delta_x, int16_t delta_y, uint16_t quality);
 void sendCanError(uint16_t info, float value);
 void sendCanBatteryVoltage(float voltage);
 void sendCanKickerVoltage(float voltage);

@@ -1,5 +1,7 @@
 # Orion Mainのマウス・車輪オドメトリと高速時の追跡限界を調査
 
+[1600 CPI化とOrion Sub周期変更](2026-12-28-mouse-fw.md)前の記録。変更前の比較条件・試算・試験方法を参照する。
+
 - 作業日　2026-12-28
 - セットアップ　Windows開発PC、WSL Ubuntu 24.04、GCC。robots acedeb9。OrionのPower・Main・PC表示を静的調査し、現行C関数に模擬入力を与えた。実機なし。FW・通信仕様変更なし。
 

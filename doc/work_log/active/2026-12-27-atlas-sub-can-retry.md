@@ -1,5 +1,7 @@
 # Atlas SubのCAN送信周期変更とボール・速度の再送確認
 
+[1600 CPI化とOrion Sub周期変更](2026-12-28-mouse-fw.md)前の記録。変更前の比較条件・試算・試験方法を参照する。
+
 - 作業日　2026-12-27
 - セットアップ　Windows開発PC、robots 0b8c2ceから変更。Atlas 0番機、A7Z、Main A世代45、J15 SPI2とCAN1経由。通常給電、静止、操作停止、ST-Link VCP COM167（2 Mbps、8N1）、機体0のUDP帰還購読。Sub V1アプリだけを1798302977（182F9A44）から1798303769（157F6ACC）へ更新。
 

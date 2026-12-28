@@ -52,7 +52,8 @@ void MX_CAN_Init(void);
 /* USER CODE BEGIN Prototypes */
 void CAN_Filter_Init();
 
-void can_send(uint32_t id, can_msg_buf_t msg);
+void can_version_reply(can_msg_buf_t msg);
+void can_reports(uint32_t now, uint16_t ball, const int16_t *speed, float voltage);
 
 /* USER CODE END Prototypes */
 

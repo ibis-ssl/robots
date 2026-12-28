@@ -340,6 +340,7 @@ inline void parseCanCmd(uint16_t rx_can_id, uint8_t rx_data[], can_raw_t * can_r
 
     // can_raw->ball_detection
     case 0x240:
+      can_raw->rx_stat.timeout_cnt[BOARD_ID_SUB] = 0;  // 15 ms周期の生存確認
       can_raw->ball_detection[0] = rx_data[0];
       can_raw->ball_detection[1] = rx_data[1];
       break;

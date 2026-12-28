@@ -20,7 +20,7 @@ void mouseOdometryUpdate(mouse_t * mouse, imu_t * imu)
   mouse->pre_odom[0] = mouse->odom[0];
   mouse->pre_odom[1] = mouse->odom[1];
 
-  const int MOUSE_ODOM_CYCLE = 20;
+  const int MOUSE_ODOM_CYCLE = 80;  // 1600 CPI、旧400 CPIの4倍
   mouse->raw_diff[0] = -(float)mouse->raw[0] / MOUSE_ODOM_CYCLE;
   mouse->raw_diff[1] = -(float)mouse->raw[1] / MOUSE_ODOM_CYCLE;
 
