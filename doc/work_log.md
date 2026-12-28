@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-28 | [Atlasの低位置L180とA7ZのUSB配線を仮配置](work_log/active/2026-12-28-atlas-usb.md) |
 | 2026-12-28 | [Atlasの魚眼レンズ選定と電池クリアランスの再判定](work_log/active/2026-12-28-atlas-wide.md) |
 | 2026-12-28 | [Atlasのステレオカメラ4候補をSTEP化して仮配置](work_log/active/2026-12-28-atlas-camera-models.md) |
 | 2026-12-28 | [Atlasの前方カメラ搭載位置をOrionのFusionモデルと比較](work_log/active/2026-12-28-atlas-camera-fit.md) |
