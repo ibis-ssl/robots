@@ -6,6 +6,8 @@
 
 ## 現行A7Z固定・俯角18°案
 
+[視野と購入候補](../../../doc/work_log/active/2026-12-28-atlas-fov.md)・[3 mの視野](fov_far.png)・[足元の視野](fov_near.png)
+
 [逃げ加工と開閉検証](../../../doc/work_log/active/2026-12-28-atlas-relief.md)・[加工済みSTEP](Atlas_L180_relief.step)
 
 ![加工後の天板を45°開いた状態](relief_half.png)
