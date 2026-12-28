@@ -1,5 +1,7 @@
 # Atlas 2026A ステレオカメラの仮配置
 
+[カメラ固定とT3Uの比較](fixed_camera.md)
+
 [カメラ側折り返しと電池交換の検証](exchange.md)
 
 [前向きUSB・A7Z前寄せ案](usb_front.md) ｜ [初回のUSB配線案](usb.md)
