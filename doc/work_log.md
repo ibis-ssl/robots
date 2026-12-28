@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-28 | [Atlasのカメラ側USB折り返しと電池交換経路の検証](work_log/active/2026-12-28-atlas-exchange.md) |
 | 2026-12-28 | [L180のUSBを前向きにし電池交換用の空間を拡大](work_log/active/2026-12-28-atlas-usb-front.md) |
 | 2026-12-28 | [Atlasの低位置L180とA7ZのUSB配線を仮配置](work_log/active/2026-12-28-atlas-usb.md) |
 | 2026-12-28 | [Atlasの魚眼レンズ選定と電池クリアランスの再判定](work_log/active/2026-12-28-atlas-wide.md) |
