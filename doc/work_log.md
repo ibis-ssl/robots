@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-28 | [Orion SubのCAN占有率削減とMainの通信監視を現作業ブランチに反映](work_log/active/2026-12-28-orion-sub-can.md) |
 | 2026-12-28 | [Atlas L180の上部フレーム・回路台・天板の逃げ加工と開閉検証](work_log/active/2026-12-28-atlas-relief.md) |
 | 2026-12-28 | [AtlasのA7Zを現行位置に固定したL180搭載案](work_log/active/2026-12-28-atlas-stack.md) |
 | 2026-12-28 | [Atlas現行機でGNB 1700 mAhの出力側形状と交換軌跡を検討](work_log/active/2026-12-28-atlas-gnb.md) |

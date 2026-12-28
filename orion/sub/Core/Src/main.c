@@ -79,9 +79,17 @@ struct
 } tlm_msg;
 volatile int16_t tmp = 0;
 volatile uint32_t tlm_rx_idx = 0;
+static volatile bool speed_ready;
+static volatile int16_t received_speed;
+static uint16_t ball_state;
+static bool ball_sampled;
 
 void parseTelemetryCmt(uint8_t rx_data)
 {
+  static uint32_t last_byte;
+  uint32_t now = HAL_GetTick();
+  if (now - last_byte > 2U) tlm_rx_idx = 0;
+  last_byte = now;
   switch (tlm_rx_idx) {
     case 0:
       if (rx_data == 0x2c || rx_data == 0x2d) {
@@ -130,6 +138,8 @@ void parseTelemetryCmt(uint8_t rx_data)
 
     case 9:
       tlm_msg.sum = rx_data;
+      received_speed = tlm_msg.speed;
+      speed_ready = true;
       tlm_rx_idx = 0;
       break;
 
@@ -149,9 +159,8 @@ int _write(int file, char * ptr, int len)
   return len;
 }
 
-#define ESC_TLM_BUF_SIZE (100)
 uint8_t uart_rx_buf[10] = {0};
-uint8_t uart3_rx_buf[10] = {0}, esc_tlm_buf[ESC_TLM_BUF_SIZE];
+uint8_t uart3_rx_buf[10] = {0};
 volatile bool uart_rx_flag = false, uart3_rx_flag = false;
 volatile uint32_t uart_rx_cnt = 0, uart3_rx_cnt = 0;
 
@@ -163,7 +172,6 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef * huart)
     HAL_UART_Receive_IT(&huart1, uart_rx_buf, 1);
   } else if (huart->Instance == USART3) {
     uart3_rx_flag = true;
-    esc_tlm_buf[uart3_rx_cnt] = uart3_rx_buf[0];
     uart3_rx_cnt++;
     parseTelemetryCmt(uart3_rx_buf[0]);
     HAL_UART_Receive_IT(&huart3, uart3_rx_buf, 1);
@@ -191,7 +199,7 @@ void HAL_CAN_RxFifo0MsgPendingCallback(CAN_HandleTypeDef * hcan)
     const uint32_t build_id = fw_version_build_id();
     memcpy(&reply.data[0], &build_id, sizeof(uint32_t));
     memcpy(&reply.data[4], &image_crc, sizeof(uint32_t));
-    can_send(0x664U, reply);
+    can_version_reply(reply);
     return;
   }
   if (can_rx_header.StdId == 0x600U && can_rx_header.DLC == 8U &&
@@ -244,7 +252,6 @@ static void enter_firmware_update(void)
 
 void ball_sensor(void)
 {
-  static can_msg_buf_t ball_msg, voltage_msg, speed_msg;
 
   static int32_t ball_detect_process = 0;
   static int32_t adc_raw[3];
@@ -258,8 +265,6 @@ void ball_sensor(void)
       adc_raw[0] = HAL_ADC_GetValue(&hadc2);
       ball_detect_process++;
 
-      speed_msg.speed = tlm_msg.speed;
-      can_send(0x204, speed_msg);
       break;
 
     case 1:
@@ -270,8 +275,6 @@ void ball_sensor(void)
 
       ball_detect_process++;
       battery_voltage = battery_voltage * 0.9 + (HAL_ADC_GetValue(&hadc1) * 36.3 / 4096) * 0.1;
-      voltage_msg.voltage = battery_voltage;
-      can_send(0x214, voltage_msg);
       break;
 
     case 2:
@@ -305,18 +308,9 @@ void ball_sensor(void)
         HAL_GPIO_WritePin(LED_4_GPIO_Port, LED_4_Pin, GPIO_PIN_RESET);
       }
 
-      if (ball_detected[0]) {
-        ball_msg.data[0] = 1;
-        ball_msg.data[1] = 0;
-      } else if (ball_detected[1]) {
-        ball_msg.data[0] = 1;
-        ball_msg.data[1] = 5;
-      } else {
-        ball_msg.data[0] = 0;
-        ball_msg.data[1] = 0;
-      }
-
-      can_send(0x240, ball_msg);
+      // 下位バイトは検出有無、上位バイトは従来の位置コード。
+      ball_sampled = true;
+      ball_state = ball_detected[0] ? 1U : (ball_detected[1] ? 0x0501U : 0U);
 
       ball_detect_process = 0;
       break;
@@ -332,6 +326,13 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef * htim)
 {
   static uint32_t print_interval = 0;
   ball_sensor();
+  // USART3と同じ優先度。10バイト受信完了後の速度だけを通知する。
+  if (ball_sampled) {
+    int16_t speed = received_speed;
+    bool fresh = speed_ready;
+    speed_ready = false;
+    can_reports(HAL_GetTick(), ball_state, fresh ? &speed : NULL, battery_voltage);
+  }
 
   print_interval++;
   if (print_interval >= 200) {
