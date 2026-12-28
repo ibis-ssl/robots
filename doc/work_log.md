@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-28 | [Orion Mainのマウス・車輪オドメトリと高速時の追跡限界を調査](work_log/active/2026-12-28-orion-mouse-odom.md) |
 | 2026-12-28 | [Atlas・OrionのADNS-3080の分解能と距離比例性を調査](work_log/active/2026-12-28-adns3080.md) |
 | 2026-12-27 | [Atlas 0番機の全5枚を日付・連番対応FWに更新し版を照合](work_log/active/2026-12-27-atlas-00-fw49.md) |
 | 2026-12-27 | [Orion・AtlasのアプリFWにビルド日と基板別の連番を導入](work_log/active/2026-12-27-fw-version.md) |
