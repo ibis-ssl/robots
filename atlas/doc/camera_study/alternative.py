@@ -5,7 +5,7 @@ import json
 import sys
 
 def alternative(code):
-    args = {'A': (25,87,-72), 'B': (0,95,-79.5), 'C': (25,87,-72), 'D': (0,95,-72)}[code]
+    args = {'A': (25,87,-72), 'B': (0,95,-79.5), 'C': (25,87,-72), 'D': (0,95,-72), 'E': (25,87,-72), 'F': (0,95,-79.5)}[code]
     r = run(code,*args,save=False)
     model, _, _ = pose(code,*args)
     cq.Assembly(name='Alternate_'+code).add(model).export(code+'_alt.step')
