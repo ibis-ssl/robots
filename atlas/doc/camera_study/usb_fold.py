@@ -3,7 +3,8 @@ from fit import cq,ref,pose
 
 from math import sin,cos,pi,sqrt,radians
 
-shift=5
+# Optional mount tuple supplied by a study via runpy.run_path.
+tilt,ceiling,nose,shift=globals().get("mount",(5,87,-72.8,5))
 X=11.809726
 Z=-21.494922+shift
 Y=85.62
@@ -11,8 +12,8 @@ W=7
 T=.18
 R=.95
 H=93.85
-front=-64.65
-camera,cam,origin=pose('E',5,87,-72.8)
+front=globals().get("fold_front",-64.65)
+camera,cam,origin=pose('E',tilt,ceiling,nose)
 board=ref('board2').translate((0,0,shift))
 lead=cq.Assembly(name='T2B_T1C')
 parts=[]
@@ -20,7 +21,7 @@ def box(center,size):
     return cq.Workplane('XY').box(*size).translate(center)
 def add(name,w,color,local=False):
     s=w.val() if isinstance(w,cq.Workplane) else w
-    if local:s=s.rotate((0,0,0),(1,0,0),-5).translate(origin)
+    if local:s=s.rotate((0,0,0),(1,0,0),-tilt).translate(origin)
     lead.add(s,name=name,color=cq.Color(color))
     parts.append(s)
 metal='#BBC6D4'
@@ -41,7 +42,7 @@ for i in range(8):
 
 # Rectangular cross sections on the neutral surface. Two oblique half turns
 # preserve strip width and shift the return path without an in-plane curve.
-a=radians(5)
+a=radians(tilt)
 y0=origin[1]+12.4*cos(a)-8.8*sin(a)
 z0=origin[2]-8.8*cos(a)-12.4*sin(a)
 d=pi*R/sqrt(2)

@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-28 | [AtlasのA7Zを現行位置に固定したL180搭載案](work_log/active/2026-12-28-atlas-stack.md) |
 | 2026-12-28 | [Atlas現行機でGNB 1700 mAhの出力側形状と交換軌跡を検討](work_log/active/2026-12-28-atlas-gnb.md) |
 | 2026-12-28 | [Atlasのカメラ搭載前の電池交換と後退量の影響](work_log/active/2026-12-28-atlas-baseline.md) |
 | 2026-12-28 | [Atlasのカメラを本体に固定しT3U Nano/Aで電池交換を再検証](work_log/active/2026-12-28-atlas-camera-fixed.md) |
