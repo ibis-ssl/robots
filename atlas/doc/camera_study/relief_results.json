@@ -1,0 +1,77 @@
+{
+  "top-camera": 2.0,
+  "top-usb": 1.05,
+  "tray-camera": 0.64708,
+  "tray-usb": 1.02486,
+  "lid-camera": {
+    "min_mm_cap10": 9.3211,
+    "deg": 0.0,
+    "mesh_hits": []
+  },
+  "lid-usb": {
+    "min_mm_cap10": 0.56,
+    "deg": 0.0,
+    "mesh_hits": []
+  },
+  "lid-top": {
+    "min_mm_cap10": 0.0,
+    "deg": 0.0,
+    "mesh_hits": [
+      0.0,
+      0.1,
+      0.2,
+      0.3
+    ],
+    "intersection_mm3": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "lid-tray": {
+    "min_mm_cap10": 5.0,
+    "deg": 0.0,
+    "mesh_hits": []
+  },
+  "lid-A7Z": {
+    "min_mm_cap10": 2.2,
+    "deg": 0.0,
+    "mesh_hits": []
+  },
+  "lid-Main": {
+    "min_mm_cap10": 4.105,
+    "deg": 0.0,
+    "mesh_hits": []
+  },
+  "marker-camera": {
+    "min_mm_cap10": 10.0,
+    "deg": 0.0,
+    "mesh_hits": []
+  },
+  "marker-usb": {
+    "min_mm_cap10": 2.06,
+    "deg": 0.0,
+    "mesh_hits": []
+  },
+  "marker-top": {
+    "min_mm_cap10": 3.5,
+    "deg": 0.0,
+    "mesh_hits": []
+  },
+  "marker-tray": {
+    "min_mm_cap10": 10.0,
+    "deg": 0.0,
+    "mesh_hits": []
+  },
+  "marker-A7Z": {
+    "min_mm_cap10": 3.775,
+    "deg": 0.0,
+    "mesh_hits": []
+  },
+  "marker-Main": {
+    "min_mm_cap10": 3.365,
+    "deg": 0.0,
+    "mesh_hits": []
+  }
+}

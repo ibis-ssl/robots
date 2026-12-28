@@ -6,6 +6,12 @@
 
 ## 現行A7Z固定・俯角18°案
 
+[逃げ加工と開閉検証](../../../doc/work_log/active/2026-12-28-atlas-relief.md)・[加工済みSTEP](Atlas_L180_relief.step)
+
+![加工後の天板を45°開いた状態](relief_half.png)
+
+### 加工前
+
 [検討記録と仮配置STEP](../../../doc/work_log/active/2026-12-28-atlas-stack.md)・[USB経路](stack_usb.png)・[A7Zとの最小隙間](stack_gap.png)・[天板との干渉](stack_lid.png)
 
 ![現行位置のA7Z、青のL180、橙のUSB配線。赤は現行天板とUSBが重なる部分](stack_front.png)
