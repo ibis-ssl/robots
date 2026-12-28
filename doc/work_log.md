@@ -8,6 +8,19 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-28 | [両機種のマウスとAtlas配置検討をmainに統合しOrion SubのESC設定経路を調査](work_log/active/2026-12-28-main-merge-esc.md) |
+| 2026-12-28 | [Orion SubのCAN占有率削減とMainの通信監視を現作業ブランチに反映](work_log/active/2026-12-28-orion-sub-can.md) |
+| 2026-12-28 | [Atlas L180の上部フレーム・回路台・天板の逃げ加工と開閉検証](work_log/active/2026-12-28-atlas-relief.md) |
+| 2026-12-28 | [AtlasのA7Zを現行位置に固定したL180搭載案](work_log/active/2026-12-28-atlas-stack.md) |
+| 2026-12-28 | [Atlas現行機でGNB 1700 mAhの出力側形状と交換軌跡を検討](work_log/active/2026-12-28-atlas-gnb.md) |
+| 2026-12-28 | [Atlasのカメラ搭載前の電池交換と後退量の影響](work_log/active/2026-12-28-atlas-baseline.md) |
+| 2026-12-28 | [Atlasのカメラを本体に固定しT3U Nano/Aで電池交換を再検証](work_log/active/2026-12-28-atlas-camera-fixed.md) |
+| 2026-12-28 | [Atlasのカメラ側USB折り返しと電池交換経路の検証](work_log/active/2026-12-28-atlas-exchange.md) |
+| 2026-12-28 | [L180のUSBを前向きにし電池交換用の空間を拡大](work_log/active/2026-12-28-atlas-usb-front.md) |
+| 2026-12-28 | [Atlasの低位置L180とA7ZのUSB配線を仮配置](work_log/active/2026-12-28-atlas-usb.md) |
+| 2026-12-28 | [Atlasの魚眼レンズ選定と電池クリアランスの再判定](work_log/active/2026-12-28-atlas-wide.md) |
+| 2026-12-28 | [Atlasのステレオカメラ4候補をSTEP化して仮配置](work_log/active/2026-12-28-atlas-camera-models.md) |
+| 2026-12-28 | [Atlasの前方カメラ搭載位置をOrionのFusionモデルと比較](work_log/active/2026-12-28-atlas-camera-fit.md) |
 | 2026-12-28 | [Orion・AtlasのPowerとMainを1600 CPI・2 ms周期に変更しOrion SubのCAN通知を整理](work_log/active/2026-12-28-mouse-fw.md) |
 | 2026-12-28 | [Orion・AtlasのマウスCAN周期と走行時の帯域余裕を試算](work_log/active/2026-12-28-mouse-can.md) |
 | 2026-12-28 | [Orion Mainのマウス・車輪オドメトリと高速時の追跡限界を調査](work_log/active/2026-12-28-orion-mouse-odom.md) |

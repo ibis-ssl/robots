@@ -17,7 +17,7 @@
 
 起動時にGPIO、ADC、CAN、SPI、PWM、UARTを初期化し、ADNS3080の接続確認と電源系の事前検査を行います。事前検査完了後にIWDGを開始します。
 
-Power v2はADNS3080のConfiguration_bitsのbit4をセットして1600 CPIに設定し、IDと設定の読み戻しが失敗した場合は起動を停止します。読出しはNSSを保持してコマンド後76 µs以上待ちます。Motion.RES不一致やSPI転送失敗の回は送信せず mouse_read_errors を増やし、OVFは mouse_overflows に数えます。Orion Main v2、Atlas Main v50以降の距離換算と組み合わせてください。
+Power v2はADNS3080のConfiguration_bitsのbit4をセットして1600 CPIに設定し、IDと設定の読み戻しが失敗した場合は起動を停止します。読出しはNSSを保持してコマンド後76 µs以上待ちます。Motion.RES不一致やSPI転送失敗の回は送信せず mouse_read_errors を増やし、OVFは mouse_overflows に数えます。統合版Orion Main v4、Atlas Main v50の距離換算と組み合わせてください。
 
 メインループは概ね1 ms周期で、次の順に処理します。
 

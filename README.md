@@ -32,6 +32,8 @@ git submodule update --init specs
 
 ## 開発ルールと作業記録
 
+配置を検討したら、必ず[配置検討の表示ルール](atlas/doc/camera_study/README.md#配置検討の表示ルール)に従い、結果を簡易ビューワで示す。
+
 開発マスターでの変更は、他の環境からも参照できるように、[共有手順](doc/development.md#変更の進め方)に沿って作業の区切りごとにGitHubへpushします。
 
 アプリFWの変更を確定するときは[FWバージョンの更新](doc/firmware_update.md#fwバージョンの更新)に従い、対象基板の `VERSION` を1増やして変更と一緒にコミットする。
