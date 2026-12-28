@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-28 | [Atlasのステレオカメラ4候補をSTEP化して仮配置](work_log/active/2026-12-28-atlas-camera-models.md) |
 | 2026-12-28 | [Atlasの前方カメラ搭載位置をOrionのFusionモデルと比較](work_log/active/2026-12-28-atlas-camera-fit.md) |
 | 2026-12-27 | [Atlas 0番機の全5枚を日付・連番対応FWに更新し版を照合](work_log/active/2026-12-27-atlas-00-fw49.md) |
 | 2026-12-27 | [Orion・AtlasのアプリFWにビルド日と基板別の連番を導入](work_log/active/2026-12-27-fw-version.md) |
