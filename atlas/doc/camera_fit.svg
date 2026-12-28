@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 990">
+<rect width="1100" height="990" fill="#fafcfe"/>
+<g font-family="Yu Gothic, sans-serif" fill="#173047" font-size="18">
+<text x="42" y="44" font-size="26" font-weight="bold">Atlas　中央配置案の側面投影　｜　左が前方 −Z</text>
+<text x="42" y="76">レンズと基板はOrionの寸法。破線の矩形は各部品の投影範囲で、実断面ではありません。</text>
+<path d="M70 890H1050" stroke="#dbe3ea"/><text x="27" y="896" font-size="14">0</text><path d="M70 810H1050" stroke="#dbe3ea"/><text x="27" y="816" font-size="14">10</text><path d="M70 730H1050" stroke="#dbe3ea"/><text x="27" y="736" font-size="14">20</text><path d="M70 650H1050" stroke="#dbe3ea"/><text x="27" y="656" font-size="14">30</text><path d="M70 570H1050" stroke="#dbe3ea"/><text x="27" y="576" font-size="14">40</text><path d="M70 490H1050" stroke="#dbe3ea"/><text x="27" y="496" font-size="14">50</text><path d="M70 410H1050" stroke="#dbe3ea"/><text x="27" y="416" font-size="14">60</text><path d="M70 330H1050" stroke="#dbe3ea"/><text x="27" y="336" font-size="14">70</text><path d="M70 250H1050" stroke="#dbe3ea"/><text x="27" y="256" font-size="14">80</text><path d="M70 170H1050" stroke="#dbe3ea"/><text x="27" y="176" font-size="14">90</text><path d="M70 90H1050" stroke="#dbe3ea"/><text x="27" y="96" font-size="14">100</text><rect x="516.0" y="230.0" width="472" height="40.0" fill="#c74231" fill-opacity=".14" stroke="#c74231" stroke-dasharray="6 4"/><rect x="559.2" y="151.6" width="400.48" height="92.07999999999993" fill="#43649c" fill-opacity=".14" stroke="#43649c" stroke-dasharray="6 4"/><rect x="429.5" y="365.9" width="120.0" height="141.44000000000005" fill="#986221" fill-opacity=".14" stroke="#986221" stroke-dasharray="6 4"/><polygon fill="#148575" stroke="#064e44" points="527.3,190.6 520.0,194.0 570.7,302.8 578.0,299.4"/><polygon fill="#148575" stroke="#064e44" points="521.7,197.6 492.7,211.1 540.0,312.7 569.0,299.1"/><polygon fill="#148575" stroke="#064e44" points="492.7,211.1 412.2,248.7 459.5,350.2 540.0,312.7"/><line x1="404.0" y1="130.0" x2="404.0" y2="506.0" stroke="#b5392a" stroke-width="2" stroke-dasharray="8 4"/><line x1="435.8" y1="291.4" x2="92.0" y2="451.8" stroke="#148575" stroke-width="2" stroke-dasharray="8 4"/><line x1="435.8" y1="291.4" x2="282.5" y2="752.8" stroke="#954593" stroke-width="2" stroke-dasharray="8 4"/>
+<circle cx="282.53" cy="752.8" r="172" fill="#ffad3f" fill-opacity=".20" stroke="#c77a17" stroke-width="2"/>
+<circle cx="449.2" cy="609.2" r="48" fill="#b8c7d3" stroke="#506880"/>
+<circle cx="435.84" cy="291.44" r="5" fill="#ffffff" stroke="#148575"/>
+<circle cx="282.53" cy="752.8" r="5" fill="#954593"/>
+<text x="100" y="149" fill="#b5392a">前端基準 Z = −73</text>
+<text x="100" y="185" fill="#148575">カメラ基板と鏡筒</text>
+<path d="M280 180 L396 180 L504 250" fill="none" stroke="#148575"/>
+<text x="637" y="173">Cubie A7Z 参照版 v1</text>
+<text x="637" y="257" fill="#b5392a">回路台　Y = 77.5～82.5</text>
+<text x="110" y="373" fill="#148575">光軸　下向き25°</text>
+<text x="627" y="421">ドリブラーモーター　0°位置</text>
+<text x="540" y="617">ローラー φ12</text>
+<text x="106" y="519" fill="#954593">球中心方向　約71.6°</text>
+<text x="194" y="800" fill="#834c0e">仮定した保持球 φ43</text>
+<text x="552" y="731">TOPの壁は省略。現状では光路を遮ります。</text>
+<text x="552" y="768">鏡筒前端の中心を仮の視点として計算。</text>
+<text x="552" y="805">実際の入射瞳と画角は未確認です。</text>
+<path d="M70 924.8H1050" stroke="#173047" stroke-width="2"/>
+<text x="572" y="958">床面 Y = −4.35 mm　｜　縦軸 Y [mm]</text>
+</g></svg>
