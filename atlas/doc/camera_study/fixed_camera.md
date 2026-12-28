@@ -4,6 +4,8 @@
 
 カメラを本体に固定。通常時はA7Zを原位置から後方5 mm、方位は維持。Wi-Fi子機を挿したまま上方から交換する。カメラ側で左右位置を調整する前案のUSB配線を引き継ぐ。
 
+> [現行機との再比較](../../../doc/work_log/active/2026-12-28-atlas-baseline.md)で実機の電池が異なることを確認。以下のSUNPADOWによる検討だけでは、A7Z可動化の要否を判断できない。
+
 ## A7Zを固定した場合
 
 [TP-Link Archer T3U Nano](https://www.tp-link.com/us/home-networking/usb-adapter/archer-t3u-nano/v2/) の公称19.85×15.7×7.39 mmを使用。/Aの実寸は未確認。現行の金属部12 mmを共用し、後ろの樹脂部分を7.85 mmとした。機体座標の後端は現行のTX20U Nano/AでZ=+1.46、T3Uで−5.49。短縮量は6.95 mm。通信速度、Linuxドライバやアンテナ感度は比較していない。

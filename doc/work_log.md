@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2026-12-28 | [Atlasのカメラ搭載前の電池交換と後退量の影響](work_log/active/2026-12-28-atlas-baseline.md) |
 | 2026-12-28 | [Atlasのカメラを本体に固定しT3U Nano/Aで電池交換を再検証](work_log/active/2026-12-28-atlas-camera-fixed.md) |
 | 2026-12-28 | [Atlasのカメラ側USB折り返しと電池交換経路の検証](work_log/active/2026-12-28-atlas-exchange.md) |
 | 2026-12-28 | [L180のUSBを前向きにし電池交換用の空間を拡大](work_log/active/2026-12-28-atlas-usb-front.md) |
