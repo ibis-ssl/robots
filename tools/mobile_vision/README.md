@@ -4,7 +4,7 @@ Android端末1台を真上に固定し、黄色チームのマーカーを認識
 
 ## 初回の準備
 
-対象は Windows、Android 9 の Huawei P20 Pro（HW-01K）、背面カメラです。高速モードは端末固有の解像度・向き・画角を前提とします。他機種の互換性は未確認です。
+PC は Windows、撮影は Google Pixel 8 Pro（Android 17）または Huawei P20 Pro（HW-01K、Android 9）の背面カメラを想定しています。Pixel 8 Pro ではまず USB の 120 モードを使ってください。高速モードは端末固有の解像度・向き・画角を前提とします。他機種の互換性は未確認です。
 
 1. PC に uv、Tk が使える Python 3.13、JDK（javac と keytool）、Android SDK Platform 28、Build Tools 36.0.0、Platform Tools を用意します。adb を PATH に追加します。SDK の既定位置は ANDROID_HOME または %LOCALAPPDATA%\Android\Sdk です。
 2. 端末で USB デバッグを有効にし、PC を承認します。adb devices に対象端末だけが表示される状態で、ロックを解除します。
@@ -23,7 +23,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Install
 |---|---|---|
 | [HomeSSL.cmd](HomeSSL.cmd) | USB / ADB | 120 |
 | [HomeSSL-WiFi.cmd](HomeSSL-WiFi.cmd) | Wi-Fi | 120 |
-| [HomeSSL-Fast.cmd](HomeSSL-Fast.cmd) | Wi-Fi | 240 crop |
+| [HomeSSL-Fast.cmd](HomeSSL-Fast.cmd) | Wi-Fi | 240 |
 
 USB では PC の起動ファイルが端末アプリを起動します。映像が出ない場合はカメラ権限とロック状態を確認してください。ビューアーは一つだけ起動します。
 
@@ -41,8 +41,8 @@ USB を外して Wi-Fi 用の起動ファイルを開きます。次回からは
 
 - 既定は Home SSL です。SSL のマーカー配置を使う独自実装です。中央が黄色の ID 0〜15 に対応し、青チーム、ボール、フィールド線は検出しません。
 - Camera で映像を確認し、Overlay で ID と向きを重ねます。計測時は Camera をオフにすると認識結果だけが届きます。ID の選択は表示、CSV、UDP に反映し、runtime/selected.json に保存します。
-- 30、120、240 crop は撮影要求値です。240 crop は画角の幅・高さが通常の約69%になります。LIVE は PC の受信頻度です。モード変更時は一時的に出力が止まります。
-- X は画像右、Y は上、原点は画像中心。位置は mm、角度は右向きを 0 とする反時計回りの rad です。画面の角度表示は度です。表示範囲は 2000 × 1100 mm。端末のレンズ高 1540 mm、マーカー高は 0 番 100 mm、7 番 90 mm、ほか 30 mm を仮定しています。自動校正はありません。設置ごとに既知の位置・距離・向きで確認してください。
+- 30、120、240 は撮影要求値です。240 では P20 Pro の画角の幅・高さが通常の約69%になります。Pixel 8 Pro の 240 は 120 とほぼ同じ画角で、120 より受信頻度が低く、照明によっては検出が途切れます。LIVE は PC の受信頻度です。モード変更時は一時的に出力が止まります。
+- X は画像右、Y は上、原点は画像中心。位置は mm、角度は右向きを 0 とする反時計回りの rad です。画面の角度表示は度です。表示範囲は 2000 × 1100 mm。端末のレンズ高 1540 mm、マーカー高は 0 番 100 mm、7 番 90 mm、ほか 30 mm を仮定しています。pixel_x と pixel_y は表示中の画角を 1280 × 720 に換算した座標です。自動校正はありません。設置ごとに既知の位置・距離・向きで確認してください。
 - CSV で runtime/tracks/ に記録します。phone_capture は端末の画像取得処理開始時刻です。端末と PC の時計は同期していません。受信間隔には pc_monotonic を使用します。
 - PC は選択した検出を [SSL_WrapperPacket](https://github.com/RoboCup-SSL/ssl-protocol-defs/tree/fdd7988ac689d894479b4ec80ce054ba2e686836/proto/vision) の detection として UDP 127.0.0.1:10006 に転送します。TrackerWrapperPacket、Geometry は送信しません。Wi-Fi では到着間隔が空いた後にデータがまとまって届くことがあります。制御に使う場合は欠測や古いフレームを扱う処理が必要です。
 

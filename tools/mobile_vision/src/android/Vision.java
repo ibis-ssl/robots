@@ -38,7 +38,8 @@ class Vision {
   static final int[] CODES = {4, 5, 7, 6, 8, 9, 11, 10, 15, 0, 12, 3, 13, 1, 14, 2};
   double[] score = new double[16];
   int bits;
-  void detect(byte[] d) {
+  void detect(byte[] d, boolean pixel8Pro) {
+    int minPinkU = pixel8Pro ? 130 : 136, minGreenY = pixel8Pro ? 125 : 150;
     bits = 0;
     blobs.clear();
     for (int j = 0, k = 0, i = 1280 * 720; j < H; j++) {
@@ -46,8 +47,8 @@ class Vision {
         int v = d[i] & 255, u = d[i + 1] & 255;
         int a = d[j * 2560 + 2 * l] & 255;
         mask[k] = (byte) (a < 105                           ? 0
-                : v > 155 && u > 136                        ? 1
-                : v < 110 && u < 105 && a > 150             ? 2
+                : v > 155 && u > minPinkU                   ? 1
+                : v < 110 && u < 105 && a > minGreenY       ? 2
                 : v >= 119 && v < 155 && u < 109 && a > 160 ? 3
                                                             : 0);
       }
@@ -207,8 +208,9 @@ class Vision {
         fl(3, (x[i] - 640) * scale);
         fl(4, (360 - y[i]) * scale);
         fl(5, angle[i]);
-        fl(6, x[i]);
-        fl(7, y[i]);
+        // Pixel fields refer to the visible frame on a 1280 x 720 grid.
+        fl(6, 640 + (x[i] - 640) * zoom);
+        fl(7, 360 + (y[i] - 360) * zoom);
         fl(8, height);
       }
     int len = buf.position() - 3;

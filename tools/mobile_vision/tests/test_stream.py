@@ -50,7 +50,7 @@ class MobileVision(unittest.TestCase):
             cls.raw = packet.read_bytes()
 
     def setUp(self):
-        stream.wifi_mode = 120
+        stream.capture_mode = 120
         stream.set_engine(False)
         stream.configure(0xFFFF, False)
 
@@ -72,6 +72,13 @@ class MobileVision(unittest.TestCase):
         robots = packet.detection.robots_yellow
         self.assertEqual([r.robot_id for r in robots], list(range(16)))
         self.assertEqual([robots[i].height for i in (0, 7, 2)], [100, 90, 30])
+
+    def test_crop_only_affects_pixel_coordinates(self):
+        robot = Packet.FromString(self.raw).detection.robots_yellow[0]
+        self.assertAlmostEqual(robot.pixel_x, 784.5)
+        self.assertAlmostEqual(robot.pixel_y, 215.5)
+        self.assertAlmostEqual(robot.x, 100 * 1440 / 950, places=4)
+        self.assertAlmostEqual(robot.y, 100 * 1440 / 950, places=4)
 
     def test_fragmented_and_coalesced(self):
         stream.configure(129, False)

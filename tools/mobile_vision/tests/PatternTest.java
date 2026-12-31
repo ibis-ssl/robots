@@ -29,6 +29,10 @@ public class PatternTest {
     System.out.println("1152 rotations with noise + clutter. failures " + fails);
     if (fails != 0)
       throw new AssertionError("pattern detection failed");
+    // The same field position projects to a different pixel only on cropped cameras.
+    v.zoom = 1.445;
+    v.x[0] = 740;
+    v.y[0] = 260;
     v.bits = 65535;
     int len = v.packet(40, 1.2);
     java.nio.file.Files.write(java.nio.file.Paths.get(args[0]), Arrays.copyOf(v.buf.array(), len));

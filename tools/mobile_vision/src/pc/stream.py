@@ -44,7 +44,7 @@ def set_engine(enabled):
     configure(selected, preview)
 
 
-wifi_mode = 0
+capture_mode = 0
 selected = 65535
 preview = False
 active = None
@@ -57,15 +57,16 @@ def configure(mask, video):
     preview = video
     if not video:
         image_frame = None
-    if active:
+    conn = active
+    if conn:
         try:
-            active.sendall(
+            conn.sendall(
                 struct.pack(
                     ">I",
                     mask
                     | (131072 if use_vp else 0)
                     | (65536 if video else 0)
-                    | (wifi_mode << 20),
+                    | (capture_mode << 20),
                 )
             )
         except OSError:

@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-01 | [Mobile Vision の Pixel 8 Pro 対応と実機試験](work_log/active/2027-01-01-pixel8-vision.md) |
 | 2026-12-31 | [スマートフォン単眼の位置計測ツールを追加](work_log/active/2026-12-31-mobile-vision.md) |
 | 2026-12-28 | [両機種のマウスとAtlas配置検討をmainに統合しOrion SubのESC設定経路を調査](work_log/active/2026-12-28-main-merge-esc.md) |
 | 2026-12-28 | [Orion SubのCAN占有率削減とMainの通信監視を現作業ブランチに反映](work_log/active/2026-12-28-orion-sub-can.md) |

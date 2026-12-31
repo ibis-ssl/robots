@@ -21,6 +21,7 @@ public class Fast extends Activity {
   Link link = new Link();
   Vision v = new Vision();
   CameraDevice camera;
+  CameraCaptureSession session;
   SurfaceTexture st;
   Surface surface;
   volatile boolean closed;
@@ -78,6 +79,8 @@ public class Fast extends Activity {
     text.setTextSize(20);
     setContentView(text);
     fps = getIntent().getIntExtra("fps", 120);
+    // Pixel 8 Pro keeps the same field of view at 120 and 240 fps.
+    v.zoom = fps == 240 && !"husky".equals(Build.DEVICE) ? 1.445 : 1;
     w = fps == 120 ? 1920 : 1280;
     for (int i = 0; i < 3; i++) pool.add(new Slot());
     recognizer.start();
@@ -94,31 +97,51 @@ public class Fast extends Activity {
       }
     });
   }
-  protected void onPause() {
-    super.onPause();
+  // Drain the high-speed burst before closing the device or starting the next activity.
+  Runnable afterClose;
+  void stopCamera(Runnable next) {
+    if (closed)
+      return;
     closed = true;
     synchronized (pool) {
       pool.notifyAll();
     }
     link.finish();
     h.post(() -> {
-      if (camera != null)
-        camera.close();
-      if (surface != null)
-        surface.release();
-      if (st != null)
-        st.release();
-      if (display != null) {
-        eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-        if (target != null)
-          eglDestroySurface(display, target);
-        if (ctx != null)
-          eglDestroyContext(display, ctx);
-        eglTerminate(display);
-      }
-      thread.quit();
+      afterClose = next;
+      if (session != null) {
+        session.close();
+        h.postDelayed(this::releaseCamera, 1500);
+      } else
+        releaseCamera();
     });
+  }
+  protected void onPause() {
+    super.onPause();
+    stopCamera(() -> {});
     finish();
+  }
+  void releaseCamera() {
+    if (afterClose == null)
+      return;
+    Runnable next = afterClose;
+    afterClose = null;
+    if (camera != null)
+      camera.close();
+    if (surface != null)
+      surface.release();
+    if (st != null)
+      st.release();
+    if (display != null) {
+      eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+      if (target != null)
+        eglDestroySurface(display, target);
+      if (ctx != null)
+        eglDestroyContext(display, ctx);
+      eglTerminate(display);
+    }
+    thread.quit();
+    runOnUiThread(next);
   }
   int shader(int type, String src) {
     int id = glCreateShader(type);
@@ -156,6 +179,8 @@ public class Fast extends Activity {
         shader(GL_VERTEX_SHADER,
             "attribute vec2 p;varying vec2 uv;void "
             + "main(){gl_Position=vec4(p,0.,1.);uv=vec2(.5-.5*p.y,.5-.5*p.x);}"));
+    // At 240 fps on Pixel 8 Pro the lightest patches have less colour contrast.
+    boolean bright = fps == 240 && "husky".equals(Build.DEVICE);
     glAttachShader(program,
         shader(GL_FRAGMENT_SHADER,
             "#extension GL_OES_EGL_image_external : require\nprecision mediump float;uniform "
@@ -163,8 +188,9 @@ public class Fast extends Activity {
             + "mask(float dx){vec3 "
             + "c=texture2D(t,(m*vec4(uv.x,uv.y-dx/640.,0.,1.)).xy).rgb*255.;float "
             + "r=c.r,g=c.g,b=c.b;return "
-            + "(r>105.&&b>90.&&r>g+40.&&b>g+22.?1.:g>135.&&g>r+28.&&r>77.&&g>b+48.?2.:r>155.&&g>"
-            + "140.&&r>b+17.&&g>b+16.&&r+18.>g?3.:0.)/255.;}void "
+            + "(r>105.&&b>90.&&r>g+" + (bright ? "32." : "40.")
+            + "&&b>g+22.?1.:g>135.&&g>r+28.&&r>77.&&g>b+" + (bright ? "40." : "48.")
+            + "?2.:r>155.&&g>140.&&r>b+17.&&g>b+16.&&r+18.>g?3.:0.)/255.;}void "
             + "main(){if(preview){gl_FragColor=texture2D(t,(m*vec4(uv,0.,1.)).xy);return;}gl_"
             + "FragColor=vec4(mask(-1.5),mask(-.5),mask(.5),mask(1.5));}"));
     glBindAttribLocation(program, 0, "p");
@@ -183,6 +209,8 @@ public class Fast extends Activity {
     st.setOnFrameAvailableListener(s -> {
       if (!closed)
         frame();
+      else
+        st.updateTexImage();
     }, h);
     CameraManager manager = (CameraManager) getSystemService(CAMERA_SERVICE);
     log("opening " + fps);
@@ -204,10 +232,17 @@ public class Fast extends Activity {
         try {
           c.createConstrainedHighSpeedCaptureSession(
               Collections.singletonList(surface), new CameraCaptureSession.StateCallback() {
+                public void onClosed(CameraCaptureSession s) {
+                  releaseCamera();
+                }
                 public void onConfigureFailed(CameraCaptureSession s) {
                   log("configure failed");
                 }
                 public void onConfigured(CameraCaptureSession session) {
+                  if (closed) {
+                    session.close();
+                    return;
+                  }
                   try {
                     CameraConstrainedHighSpeedCaptureSession hs =
                         (CameraConstrainedHighSpeedCaptureSession) session;
@@ -216,6 +251,7 @@ public class Fast extends Activity {
                     req.addTarget(surface);
                     req.set(
                         CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new Range<Integer>(fps, fps));
+                    Fast.this.session = hs;
                     hs.setRepeatingBurst(hs.createHighSpeedRequestList(req.build()), null, h);
                     start = System.nanoTime();
                     log("configured " + fps);
@@ -288,7 +324,6 @@ public class Fast extends Activity {
     double cap = f.cap;
     ByteBuffer pixels = f.pixels;
     boolean sendImage = f.preview;
-    v.zoom = fps == 240 ? 1.445 : 1;
     v.select();
     if (f.vp != (v.engine != 0))
       return;

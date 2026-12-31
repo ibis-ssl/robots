@@ -25,7 +25,7 @@ DIM = "#9eb5c5"
 TEAL = "#6ce3c4"
 YELLOW = "#ffd661"
 root = tk.Tk()
-root.title("Home SSL   /   P20 Pro   •   Global coordinates")
+root.title("Home SSL   /   Android   •   Global coordinates")
 root.geometry("1180x730")
 root.minsize(1080, 630)
 root.configure(bg=BG)
@@ -44,7 +44,7 @@ if wireless:
             "USB pairing needed. Run uv run src/pc/pair_wifi.py with the phone app open.",
         )
         sys.exit()
-    stream.wifi_mode = initial_mode
+stream.capture_mode = initial_mode
 try:
     if not wireless:
         s = server()
@@ -131,7 +131,7 @@ for index, title in enumerate(("Home SSL", "Vision Processor")):
     ).pack(side="left", padx=(0, 4))
 engine_status = label(engbar, "Connecting...", 10, DIM)
 engine_status.pack(side="left", padx=14)
-label(engbar, "On device  /  P20 Pro", 10, DIM).pack(side="right")
+label(engbar, "On device  /  Android", 10, DIM).pack(side="right")
 controls = tk.Frame(root, bg=BG)
 controls.pack(fill="x", padx=23, pady=5)
 settings = RUNTIME / "selected.json"
@@ -288,8 +288,8 @@ def switch():
     last = None
     times.clear()
     lost = 0
-    if wireless:
-        stream.wifi_mode = mode.get()
+    stream.capture_mode = mode.get()
+    if wireless or stream.active:
         stream.configure(stream.selected, video.get())
     else:
         threading.Thread(target=launch, args=(mode.get(),), daemon=True).start()
@@ -313,11 +313,24 @@ def btn(text, cmd):
 
 rec = btn("●   CSV", save)
 btn("Clear trail", clear)
-btn("Reconnect", switch)
+
+
+def reconnect():
+    conn = stream.active
+    if conn:
+        try:
+            conn.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+    else:
+        switch()
+
+
+btn("Reconnect", reconnect)
 for m in [240, 120, 30]:
     tk.Radiobutton(
         bar,
-        text={30: "30", 120: "120", 240: "240 crop"}[m],
+        text=str(m),
         variable=mode,
         value=m,
         indicatoron=0,
@@ -362,13 +375,12 @@ def camera_view(w, h):
     txt(x0, y0 - 14, f"CAMERA   /   frame {det.frame_number}", 10, TEAL)
     if not overlay.get():
         return
-    zoom = 1.445 if mode.get() == 240 else 1
     for r in det.robots_yellow:
         if not flags[r.robot_id].get():
             continue
-        x = x0 + width * (0.5 + (r.pixel_x - 640) * zoom / 1280)
-        y = y0 + height * (0.5 + (r.pixel_y - 360) * zoom / 720)
-        rad = width * zoom * 0.05
+        x = x0 + width * (r.pixel_x / 1280)
+        y = y0 + height * (r.pixel_y / 720)
+        rad = width * 0.05
         c.create_oval(x - rad, y - rad, x + rad, y + rad, outline=TEAL, width=2)
         c.create_line(
             x,
@@ -446,9 +458,6 @@ def draw():
     txt(x2 - 23, oy - 15, "+X")
     txt(ox + 8, y1 + 15, "+Y")
     txt(x1, y1 - 21, "GLOBAL  /  mm     100 mm grid", 11, DIM)
-    if mode.get() == 240:
-        c.create_rectangle(*xy(-670, 375), *xy(670, -375), outline=YELLOW, dash=(6, 5))
-        txt(x2, y1 - 21, "approx. crop", 10, YELLOW, "e")
     if video.get():
         c.delete("all")
         camera_view(w, h)
@@ -539,11 +548,12 @@ def close():
     if logfile:
         save()
     root.destroy()
-    if wireless:
-        stream.wifi_mode = 255
+    stream.capture_mode = 255
+    if stream.active:
         stream.configure(0, False)
-    else:
+    elif not wireless:
         adb("shell", "am", "force-stop", "local.ssl.home")
+    if not wireless:
         adb("reverse", "--remove", "localabstract:p20ssl")
 
 

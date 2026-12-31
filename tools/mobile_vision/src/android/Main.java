@@ -53,6 +53,13 @@ public class Main extends Activity implements SurfaceHolder.Callback, Camera.Pre
   }
   public void surfaceChanged(SurfaceHolder a, int b, int c, int d) {}
   public void surfaceDestroyed(SurfaceHolder a) {
+    releaseCamera();
+  }
+  void releaseCamera() {
+    if (socket != null) {
+      socket.close();
+      socket = null;
+    }
     v.vp.close();
     if (link != null)
       link.finish();
@@ -79,7 +86,7 @@ public class Main extends Activity implements SurfaceHolder.Callback, Camera.Pre
     if (v.engine == 1)
       v.vp.process(v, null, data);
     else if (v.engine == 0)
-      v.detect(data);
+      v.detect(data, "husky".equals(Build.DEVICE));
     int len = v.packet(n, capture);
     link.push(v, len);
     if (link.wantFrame())

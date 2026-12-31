@@ -11,12 +11,12 @@ import javax.net.ssl.*;
 public class Wireless extends Activity {
   public void onCreate(android.os.Bundle b) {
     super.onCreate(b);
-    startActivity(intent(this, 120));
+    startActivity(intent(this, 120, true));
     finish();
   }
-  static Intent intent(Activity a, int mode) {
+  static Intent intent(Activity a, int mode, boolean wifi) {
     return new Intent(a, mode == 30 ? Main.class : Fast.class)
-        .putExtra("wifi", true)
+        .putExtra("wifi", wifi)
         .putExtra("fps", mode);
   }
   static class Endpoint implements Closeable {

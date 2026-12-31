@@ -46,15 +46,23 @@ class Link extends Thread {
         int value = in.readInt();
         if (socket != s)
           return;
-        if (endpoint != null) {
-          int mode = value >>> 20;
+        int mode = value >>> 20;
+        if (mode != 0) {
           int current = owner.getIntent().getIntExtra("fps", 30);
           if (mode == 255 || ((mode == 30 || mode == 120 || mode == 240) && mode != current)) {
             owner.runOnUiThread(() -> {
               if (!done) {
-                if (mode != 255)
-                  owner.startActivity(Wireless.intent(owner, mode));
-                owner.finish();
+                Runnable next = () -> {
+                  if (mode != 255 && !owner.isFinishing())
+                    owner.startActivity(Wireless.intent(owner, mode, endpoint != null));
+                  owner.finish();
+                };
+                if (owner instanceof Fast)
+                  ((Fast) owner).stopCamera(next);
+                else {
+                  ((Main) owner).releaseCamera();
+                  next.run();
+                }
               }
             });
             return;
