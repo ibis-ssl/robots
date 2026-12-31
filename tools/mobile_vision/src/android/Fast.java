@@ -21,7 +21,9 @@ public class Fast extends Activity {
   Link link = new Link();
   Vision v = new Vision();
   CameraDevice camera;
-  CameraCaptureSession session;
+  CameraConstrainedHighSpeedCaptureSession session;
+  CaptureRequest.Builder request;
+  int exposure;
   SurfaceTexture st;
   Surface surface;
   volatile boolean closed;
@@ -72,6 +74,11 @@ public class Fast extends Activity {
     Log.i("P20Fast", s);
     runOnUiThread(() -> text.setText(link.prefix + s));
   }
+  void cameraFailure(String reason) {
+    log(reason);
+    // Release a failed session so Reconnect can start a clean activity.
+    runOnUiThread(() -> stopCamera(this::finish));
+  }
   public void onCreate(Bundle b) {
     super.onCreate(b);
     getWindow().addFlags(128);
@@ -81,6 +88,7 @@ public class Fast extends Activity {
     fps = getIntent().getIntExtra("fps", 120);
     // Pixel 8 Pro keeps the same field of view at 120 and 240 fps.
     v.zoom = fps == 240 && !"husky".equals(Build.DEVICE) ? 1.445 : 1;
+    v.vp.verifyColors = "husky".equals(Build.DEVICE);
     w = fps == 120 ? 1920 : 1280;
     for (int i = 0; i < 3; i++) pool.add(new Slot());
     recognizer.start();
@@ -93,7 +101,7 @@ public class Fast extends Activity {
       try {
         init();
       } catch (Exception e) {
-        log(e.toString());
+        cameraFailure(e.toString());
       }
     });
   }
@@ -189,7 +197,9 @@ public class Fast extends Activity {
             + "c=texture2D(t,(m*vec4(uv.x,uv.y-dx/640.,0.,1.)).xy).rgb*255.;float "
             + "r=c.r,g=c.g,b=c.b;return "
             + "(r>105.&&b>90.&&r>g+" + (bright ? "32." : "40.")
-            + "&&b>g+22.?1.:g>135.&&g>r+28.&&r>77.&&g>b+" + (bright ? "40." : "48.")
+            // Saturated green markers have little red after exposure compensation.
+            + "&&b>g+22.?1.:g>135.&&g>r+28.&&r>" + (bright ? "52." : "77.")
+            + "&&g>b+" + (bright ? "40." : "48.")
             + "?2.:r>155.&&g>140.&&r>b+17.&&g>b+16.&&r+18.>g?3.:0.)/255.;}void "
             + "main(){if(preview){gl_FragColor=texture2D(t,(m*vec4(uv,0.,1.)).xy);return;}gl_"
             + "FragColor=vec4(mask(-1.5),mask(-.5),mask(.5),mask(1.5));}"));
@@ -217,11 +227,11 @@ public class Fast extends Activity {
     manager.openCamera("0", new CameraDevice.StateCallback() {
       public void onDisconnected(CameraDevice c) {
         c.close();
-        log("disconnected");
+        cameraFailure("disconnected");
       }
       public void onError(CameraDevice c, int e) {
         c.close();
-        log("camera error " + e);
+        cameraFailure("camera error " + e);
       }
       public void onOpened(CameraDevice c) {
         if (closed) {
@@ -236,7 +246,7 @@ public class Fast extends Activity {
                   releaseCamera();
                 }
                 public void onConfigureFailed(CameraCaptureSession s) {
-                  log("configure failed");
+                  cameraFailure("configure failed");
                 }
                 public void onConfigured(CameraCaptureSession session) {
                   if (closed) {
@@ -244,32 +254,50 @@ public class Fast extends Activity {
                     return;
                   }
                   try {
-                    CameraConstrainedHighSpeedCaptureSession hs =
-                        (CameraConstrainedHighSpeedCaptureSession) session;
-                    CaptureRequest.Builder req =
-                        c.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
-                    req.addTarget(surface);
-                    req.set(
-                        CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new Range<Integer>(fps, fps));
-                    Fast.this.session = hs;
-                    hs.setRepeatingBurst(hs.createHighSpeedRequestList(req.build()), null, h);
+                    Fast.this.session = (CameraConstrainedHighSpeedCaptureSession) session;
+                    request = c.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
+                    request.addTarget(surface);
+                    request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new Range<Integer>(fps, fps));
+                    applyExposure(targetExposure());
                     start = System.nanoTime();
                     log("configured " + fps);
                   } catch (Exception e) {
-                    log(e.toString());
+                    cameraFailure(e.toString());
                   }
                 }
               }, h);
         } catch (Exception e) {
-          log(e.toString());
+          cameraFailure(e.toString());
         }
       }
     }, h);
+  }
+  // Pixel 8 Pro uses 1/6 EV steps. Leave the default Home SSL 120 exposure
+  // unchanged and reduce clipping on the lighter patches in VP and at 240 fps.
+  int targetExposure() {
+    if (!"husky".equals(Build.DEVICE))
+      return 0;
+    return fps == 240 ? -5 : (v.requestVP ? -3 : 0);
+  }
+  void applyExposure(int value) throws CameraAccessException {
+    if ("husky".equals(Build.DEVICE))
+      request.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, value);
+    session.setRepeatingBurst(session.createHighSpeedRequestList(request.build()), null, h);
+    exposure = value;
   }
   void frame() {
     long t = System.nanoTime();
     double cap = System.currentTimeMillis() / 1000.;
     st.updateTexImage();
+    int desired = targetExposure();
+    if (desired != exposure) {
+      try {
+        applyExposure(desired);
+      } catch (CameraAccessException | IllegalStateException | IllegalArgumentException e) {
+        cameraFailure(e.toString());
+      }
+      return;
+    }
     if (last == st.getTimestamp())
       return;
     last = st.getTimestamp();

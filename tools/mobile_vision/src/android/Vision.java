@@ -39,7 +39,9 @@ class Vision {
   double[] score = new double[16];
   int bits;
   void detect(byte[] d, boolean pixel8Pro) {
-    int minPinkU = pixel8Pro ? 130 : 136, minGreenY = pixel8Pro ? 125 : 150;
+    // In NV21, bright pink can be close to neutral U while V remains high.
+    int minPinkU = pixel8Pro ? 124 : 136, minGreenY = pixel8Pro ? 125 : 150;
+    int minYellowY = pixel8Pro ? 145 : 160;
     bits = 0;
     blobs.clear();
     for (int j = 0, k = 0, i = 1280 * 720; j < H; j++) {
@@ -49,7 +51,7 @@ class Vision {
         mask[k] = (byte) (a < 105                           ? 0
                 : v > 155 && u > minPinkU                   ? 1
                 : v < 110 && u < 105 && a > minGreenY       ? 2
-                : v >= 119 && v < 155 && u < 109 && a > 160 ? 3
+                : v >= 119 && v < 155 && u < 109 && a > minYellowY ? 3
                                                             : 0);
       }
     }

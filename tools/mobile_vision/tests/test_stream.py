@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src/pc"))
@@ -59,7 +59,7 @@ class MobileVision(unittest.TestCase):
         self.conn.__enter__.return_value = self.conn
         self.conn.recv.side_effect = chunks
         server = MagicMock()
-        server.accept.side_effect = [(self.conn, None)]
+        server.accept.side_effect = [(self.conn, None), EOFError()]
         self.udp = MagicMock()
         frames = stream._receive(server, self.udp)
         self.addCleanup(frames.close)
@@ -89,7 +89,9 @@ class MobileVision(unittest.TestCase):
         raw, destination = self.udp.sendto.call_args.args
         self.assertEqual(destination, ("127.0.0.1", 10006))
         self.assertEqual(Packet.FromString(raw).detection, d)
-        self.conn.sendall.assert_called_once_with(struct.pack(">I", (120 << 20) | 129))
+        self.conn.sendall.assert_called_once_with(
+            struct.pack(">I", (120 << 20) | stream.HEARTBEAT | 129)
+        )
 
     def test_engine_switch_and_preview(self):
         stream.set_engine(True)
@@ -107,6 +109,49 @@ class MobileVision(unittest.TestCase):
         self.udp.sendto.assert_called_once()
         stream.configure(0, False)
         self.assertIsNone(stream.image_frame)
+
+    def test_keepalive_repeats_current_settings(self):
+        frames = self.receive([self.raw, self.raw])
+        with patch.object(stream.time, "monotonic", side_effect=[1, 2, 4, 4]):
+            next(frames)
+            next(frames)
+        self.assertEqual(self.conn.sendall.call_count, 2)
+        self.assertEqual(*self.conn.sendall.call_args_list)
+
+    def test_mode_change_drops_in_flight_data(self):
+        frames = self.receive([self.raw + self.raw, self.raw, OSError()])
+        next(frames)
+        stream.capture_mode = 240
+        stream.configure(65535, False)
+        with self.assertRaises(EOFError):
+            next(frames)
+        self.assertEqual(self.udp.sendto.call_count, 1)
+        self.assertIsNone(stream.active)
+
+    def test_usb_reuses_attached_camera(self):
+        with (
+            patch.object(stream, "active", object()),
+            patch.object(stream, "restore_usb", return_value=True),
+            patch.object(stream, "adb") as adb,
+        ):
+            self.assertTrue(stream.launch(120))
+            adb.assert_not_called()
+
+    def test_usb_pins_initial_device(self):
+        with (
+            patch.object(stream, "usb_device", None),
+            patch.object(
+                stream.subprocess, "check_output", return_value="test-device"
+            ) as serial,
+            patch.object(stream.subprocess, "run") as command,
+        ):
+            command.return_value.returncode = 0
+            self.assertTrue(stream.restore_usb())
+            self.assertTrue(stream.restore_usb())
+            serial.assert_called_once()
+            self.assertEqual(
+                command.call_args.args[0][:3], ["adb", "-s", "test-device"]
+            )
 
     def test_empty_selection_still_sends_frames(self):
         stream.configure(0, False)

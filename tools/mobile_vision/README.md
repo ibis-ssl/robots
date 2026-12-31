@@ -15,6 +15,8 @@ uv sync --locked
 powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Install
 ~~~
 
+更新時はビューアーと端末の Home SSL を閉じ、カメラの使用が終了してから -Install を実行します。高速撮影中に APK を上書きするとカメラサービスが異常終了する場合があります。ビルドスクリプトは端末で Home SSL が前面または撮影中と判定した場合にインストールを中止します。
+
 標準版は Home SSL のみを含み、WSL や NDK は不要です。-Install を外すと build/android/HomeSSL.apk の作成と署名検証だけを行います。署名はユーザーの Android デバッグ鍵を使用し、未作成の場合は生成します。同じパッケージ local.ssl.home のアプリが別の鍵で署名されている場合は上書きできません。
 
 ## 接続と起動
@@ -35,7 +37,16 @@ uv run --locked src/pc/pair_wifi.py
 
 USB を外して Wi-Fi 用の起動ファイルを開きます。次回からは端末アプリを開いてから PC 側を起動するだけです。無線 ADB は不要です。端末のアドレスが変わったら IP ボタンで変更します。
 
-ペアリングでは証明書の指紋と共有鍵を USB 経由で %LOCALAPPDATA%\HomeSSL に保存します。端末の再インストール後は再ペアリングしてください。開発用 APK は adb の run-as を使うためデバッグ可能です。鍵やペアリングファイルを共有せず、端末の TCP 19540 は外部公開しないでください。終了時はビューアーを閉じ、通信断の場合は端末の戻る操作で撮影も止めます。
+ペアリングでは証明書の指紋と共有鍵を USB 経由で %LOCALAPPDATA%\HomeSSL に保存します。ペアリング鍵が変わると旧設定は同じ場所の backup-日時 フォルダに保存されます。端末の再インストール後は再ペアリングしてください。開発用 APK は adb の run-as を使うためデバッグ可能です。鍵やペアリングファイルを共有せず、端末の TCP 19540 は外部公開しないでください。終了時はビューアーを閉じます。
+
+## Pixel 8 Pro での運用
+
+1. USB 接続で HomeSSL.cmd を開き、120 と Home SSL を選びます。Camera と Overlay をオンにして、画角・ID・向きを確認します。計測する機体の ID だけを選択します。
+2. Camera をオフにして、LIVE（PC 受信頻度）と All selected IDs（直近1秒間の受信フレームのうち全選択 ID が揃った割合）を確認します。照明の映り込みや色の白飛びがあれば、照明・端末の位置を調整してください。動作確認の目安は静止状態で99%以上です。機体の位置精度とは別の指標です。
+3. 短い通信断では再接続を待ちます。USB では起動時と同じ端末へ転送を復元します。撮影中に通信が切れ、切断検知から約30秒経っても復帰しなければ端末は撮影を終了します。再開には USB で Reconnect、Wi-Fi で端末の Home SSL WiFi を使います。初回の接続待ちは USB で30秒、Wi-Fi で3分です。すぐに止めたい場合は端末で戻る操作をしてください。
+4. 記録は CSV で開始し STOP で閉じます。書き込み失敗時は画面下のエラーを確認し、保存先と空き容量を確認して記録を再開してください。失敗中のデータは復元できません。
+
+Pixel 8 Pro の 240 では室内での白飛びを抑えるため露出を約0.83段下げます。120 では Vision Processor のみ0.5段下げます。切り替え直後は明るさが落ち着くまで待ってください。Pixel 8 Pro の Vision Processor では推定 ID と現在の画像の配色が明確に矛盾すると検出を破棄して再探索します。暗所や強い反射のある環境での検出は保証されません。
 
 ## 走行実験
 
@@ -58,10 +69,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -WithProcessor -In
 
 ビルド時に [SSL Vision Processor の固定コミット](https://github.com/RoboCup-SSL/ssl-vision-processor/tree/5157610ed2a8512f78f7759aa3b5dfe3227c86f8) を一時取得します。インターネット接続が必要です。出力は build/android/HomeSSL-VP.apk。上流の OpenCL カーネルとロボット認識処理を使用し、入力、候補探索、追跡を単眼の Android 環境に合わせています。[上流ライセンス](src/native/LICENSE-processor.md) を APK に含めます。通常の端末アプリと同じ署名・パッケージで更新します。
 
+## 実機テスト
+
+ビューアーを閉じ、黄色の静止マーカーを置きます。次の例では ID 0・2・3・7 を使用します。異なる配置なら --ids に視野内の全 ID を指定します。標準では USB で起動し、PC の UDP 転送と映像保存は行いません。
+
+~~~powershell
+uv run --locked tests/phone.py --ids 0 2 3 7 --modes 120 --seconds 180 --min-fps 60
+uv run --locked tests/phone.py --modes 120 240 30 --repeat 2 --seconds 10
+uv run --locked tests/phone.py --wifi --vp --modes 120 120 --seconds 20
+~~~
+
+Wi-Fi 試験の前に端末で Home SSL WiFi を開きます。--vp は同梱版、--preview は映像付きです。同じモードを連続指定すると途中で接続を切って復帰を試します。各区間の最初の約2秒を除いて集計します。期待した ID 集合との一致率（既定99%）、最大受信間隔（既定250 ms）、指定した最低受信頻度を満たさない場合や、想定外の ID が出た場合は終了コードが非ゼロになります。p99_ms は受信間隔の99パーセンタイル、skipped は受信したフレーム番号の欠番数で、撮影から表示までの遅延は測りません。
+
 ## オフラインテスト
 
 ~~~powershell
 uv run --locked tests/test_stream.py
+uv run --locked tests/test_viewer.py
 ~~~
 
-JDK と Android SDK Platform 28 を使い、マーカーパターン、Java から Python への通信、ID 選択、プレビューとエンジン切り替えを確認します。実機や UDP の送信先は不要です。
+JDK と Android SDK Platform 28 を使い、マーカーパターン、Java から Python への通信、ID 選択、プレビューとエンジン切り替えを確認します。ビューアー試験は Tk で受信状態の表示、CSV 失敗後の再開、壊れたプレビュー画像の処理を確認します。実機や UDP の送信先は不要です。

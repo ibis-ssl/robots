@@ -1,10 +1,10 @@
 import collections
+import contextlib
 import csv
 import datetime
 import io
 import json
 import math
-import queue
 import socket
 import sys
 import threading
@@ -104,11 +104,7 @@ def change_engine():
     photo_key = None
     times.clear()
     clear()
-    for _ in range(events.qsize()):
-        try:
-            events.get_nowait()
-        except queue.Empty:
-            break
+    events.clear()
 
 
 for index, title in enumerate(("Home SSL", "Vision Processor")):
@@ -149,6 +145,8 @@ def ids():
 
 
 def update_ids():
+    times.clear()
+    events.clear()
     stream.configure(sum(1 << i for i in ids()), video.get())
     RUNTIME.mkdir(exist_ok=True)
     settings.write_text(json.dumps({"ids": ids()}))
@@ -212,18 +210,39 @@ c = tk.Canvas(root, bg=BG, highlightthickness=0)
 c.pack(expand=True, fill="both", padx=20)
 foot = label(root, "", 10, DIM)
 foot.pack(fill="x", pady=(0, 14))
-events = queue.SimpleQueue()
+# Only the display can skip old frames. CSV and UDP run on the receive path.
+events = collections.deque(maxlen=120)
+quality = label(engbar, "", 10, DIM)
+quality.pack(side="left", padx=6)
+closing = threading.Event()
+starting = threading.Lock()
 trail = {i: collections.deque() for i in range(16)}
 last = None
 times = collections.deque()
 lost = 0
 logfile = None
+record_error = None
 lock = threading.Lock()
 
 
+@contextlib.contextmanager
+def recording():
+    global record_error, logfile
+    with lock:
+        try:
+            yield
+        except OSError as exc:
+            record_error = str(exc)
+            if logfile:
+                with contextlib.suppress(OSError):
+                    logfile.close()
+                logfile = None
+
+
 def receive():
+    flushed = time.monotonic()
     for t, d in packets(s):
-        with lock:
+        with recording():
             if logfile:
                 for r in d.robots_yellow:
                     writer.writerow(
@@ -241,12 +260,16 @@ def receive():
                             r.confidence,
                         ]
                     )
-        events.put((t, d, stream.actual_engine))
+                if time.monotonic() - flushed >= 1:
+                    logfile.flush()
+                    flushed = time.monotonic()
+        events.append((t, d, stream.actual_engine))
 
 
 def save():
-    global logfile, writer
-    with lock:
+    global logfile, writer, record_error
+    with recording():
+        record_error = None
         if logfile:
             logfile.close()
             logfile = None
@@ -281,9 +304,30 @@ def clear():
         a.clear()
 
 
+def start_usb():
+    if starting.acquire(blocking=False):
+        try:
+            if not closing.is_set():
+                launch(stream.capture_mode)
+        finally:
+            starting.release()
+
+
+def monitor_usb():
+    # Only restore the tunnel on a transient disconnect. Never open the camera
+    # automatically after the user has closed the phone activity.
+    last_online = -math.inf
+    while not closing.wait(1):
+        if stream.active:
+            last_online = time.monotonic()
+        elif time.monotonic() - last_online < 30 and not starting.locked():
+            stream.restore_usb()
+
+
 def switch():
     global last, lost
     stream.image_frame = None
+    events.clear()
     clear()
     last = None
     times.clear()
@@ -292,7 +336,7 @@ def switch():
     if wireless or stream.active:
         stream.configure(stream.selected, video.get())
     else:
-        threading.Thread(target=launch, args=(mode.get(),), daemon=True).start()
+        threading.Thread(target=start_usb, daemon=True).start()
 
 
 def btn(text, cmd):
@@ -364,9 +408,14 @@ def camera_view(w, h):
         return
     key = stamp, width
     if key != photo_key:
-        pic = Image.open(io.BytesIO(data)).resize(
-            (width, height), Image.Resampling.BILINEAR
-        )
+        try:
+            with Image.open(io.BytesIO(data), formats=("JPEG",)) as original:
+                if original.size not in ((640, 360), (1280, 720)):
+                    raise ValueError("Unexpected camera resolution")
+                pic = original.resize((width, height), Image.Resampling.BILINEAR)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            txt(20, 40, "Invalid preview frame", 12, YELLOW)
+            return
         photo = ImageTk.PhotoImage(pic)
         photo_key = key
     x0 = (w - 260 - width) / 2
@@ -400,18 +449,19 @@ def camera_view(w, h):
 def draw():
     global last, lost, page
     now = time.perf_counter()
-    while not events.empty():
-        t, d, source = events.get()
+    wanted = set(ids())
+    for _ in range(len(events)):
+        t, d, source = events.popleft()
         if source != engine.get():
             continue
         if last:
             lost += max(0, d.frame_number - last[1].frame_number - 1)
         last = t, d
-        times.append(t)
+        times.append((t, wanted <= {r.robot_id for r in d.robots_yellow}))
         for r in d.robots_yellow:
             if r.robot_id in trail and flags[r.robot_id].get():
                 trail[r.robot_id].append((t, r.x, r.y))
-    while times and times[0] < now - 1:
+    while times and times[0][0] < now - 1:
         times.popleft()
     ok = last and now - last[0] < 0.25 and stream.actual_engine == engine.get()
     if stream.actual_engine == 2:
@@ -423,10 +473,26 @@ def draw():
         )
     else:
         engine_status.configure(
-            text=("Switching..." if stream.active else "Waiting for phone"), fg=DIM
+            text=(
+                "Switching..."
+                if stream.active
+                else s.error
+                if wireless and s.error
+                else "Waiting for phone"
+            ),
+            fg=DIM,
         )
     robots = {r.robot_id: r for r in last[1].robots_yellow} if ok else {}
-    hz = (len(times) - 1) / (times[-1] - times[0]) if len(times) > 1 else 0
+    span = times[-1][0] - times[0][0] if times else 0
+    hz = (len(times) - 1) / span if span > 0 else 0
+    if ok and wanted and times:
+        ratio = sum(complete for _, complete in times) / len(times)
+        quality.configure(
+            text=f"All selected IDs   {ratio:.1%}  /  1 s",
+            fg=TEAL if ratio >= 0.99 else YELLOW,
+        )
+    else:
+        quality.configure(text="")
     live.configure(
         text=(f"LIVE   {hz:.1f} Hz" if ok else "NO DATA"), fg=TEAL if ok else "#fa9e77"
     )
@@ -536,8 +602,12 @@ def draw():
             WHITE,
             "center",
         )
+    if record_error:
+        rec.configure(text="CSV error", fg="#ff917c")
     foot.configure(
-        text=("Wi-Fi  " + s.peer if wireless else "USB / ADB")
+        text=("CSV: " + record_error)
+        if record_error
+        else ("Wi-Fi  " + s.peer if wireless else "USB / ADB")
         + f"     |     frame {last[1].frame_number if last else '-'}     |     skipped {lost}"
         "     |     4 s trail     |     UDP 127.0.0.1:10006     |     Uncalibrated"
     )
@@ -545,19 +615,20 @@ def draw():
 
 
 def close():
+    closing.set()
     if logfile:
         save()
     root.destroy()
     stream.capture_mode = 255
     if stream.active:
         stream.configure(0, False)
-    elif not wireless:
-        adb("shell", "am", "force-stop", "local.ssl.home")
-    if not wireless:
+    if not wireless and stream.usb_device:
         adb("reverse", "--remove", "localabstract:p20ssl")
 
 
 root.protocol("WM_DELETE_WINDOW", close)
+if not wireless:
+    threading.Thread(target=monitor_usb, daemon=True).start()
 threading.Thread(target=receive, daemon=True).start()
 switch()
 draw()

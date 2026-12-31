@@ -15,6 +15,7 @@ public class Main extends Activity implements SurfaceHolder.Callback, Camera.Pre
   public void onCreate(Bundle b) {
     super.onCreate(b);
     getWindow().addFlags(128);
+    v.vp.verifyColors = "husky".equals(Build.DEVICE);
     SurfaceView v = new SurfaceView(this);
     setContentView(v);
     v.getHolder().addCallback(this);
@@ -49,6 +50,8 @@ public class Main extends Activity implements SurfaceHolder.Callback, Camera.Pre
     } catch (Exception e) {
       status.setText(e.toString());
       Log.e("HomeSSL", "camera", e);
+      releaseCamera();
+      finish();
     }
   }
   public void surfaceChanged(SurfaceHolder a, int b, int c, int d) {}

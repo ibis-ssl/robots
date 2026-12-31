@@ -3,27 +3,62 @@
 import socket
 import struct
 import subprocess
+import threading
 import time
 
 from google.protobuf.message import DecodeError
 from protocol import Packet
 
+usb_device = None
+
 
 def adb(*args):
-    return subprocess.run(
-        ["adb", *args], check=False, capture_output=True, creationflags=0x8000000
-    ).returncode
+    try:
+        return subprocess.run(
+            ["adb", *(["-s", usb_device] if usb_device else []), *args],
+            check=False,
+            capture_output=True,
+            creationflags=0x8000000,
+            timeout=6,
+        ).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        return 1
+
+
+def restore_usb():
+    global usb_device
+    if not usb_device:
+        try:
+            device = subprocess.check_output(
+                ["adb", "get-serialno"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                creationflags=0x8000000,
+                timeout=5,
+            ).strip()
+        except (OSError, subprocess.TimeoutExpired, subprocess.CalledProcessError):
+            return False
+        if not device or device == "unknown":
+            return False
+        usb_device = device
+    return not adb("reverse", "localabstract:p20ssl", "tcp:19540")
 
 
 def launch(mode):
-    if adb("reverse", "localabstract:p20ssl", "tcp:19540"):
+    if not restore_usb():
         return False
+    # An already running phone retries its socket every 500 ms. Let it reattach
+    # instead of killing the camera process during an active capture.
+    for _ in range(12):
+        if active or capture_mode == 255:
+            return True
+        time.sleep(0.05)
     args = (
         ["local.ssl.home/.Main"]
         if mode == 30
         else ["local.ssl.home/.Fast", "--ei", "fps", str(mode)]
     )
-    return not adb("shell", "am", "start", "-S", "-n", *args)
+    return not adb("shell", "am", "start", "-n", *args)
 
 
 def server():
@@ -44,6 +79,8 @@ def set_engine(enabled):
     configure(selected, preview)
 
 
+HEARTBEAT = 1 << 18
+send_lock = threading.Lock()
 capture_mode = 0
 selected = 65535
 preview = False
@@ -57,15 +94,22 @@ def configure(mask, video):
     preview = video
     if not video:
         image_frame = None
-    conn = active
-    if conn:
+    send_control()
+
+
+def send_control():
+    with send_lock:
+        conn = active
+        if not conn:
+            return
         try:
             conn.sendall(
                 struct.pack(
                     ">I",
-                    mask
+                    selected
+                    | HEARTBEAT
                     | (131072 if use_vp else 0)
-                    | (65536 if video else 0)
+                    | (65536 if preview else 0)
                     | (capture_mode << 20),
                 )
             )
@@ -93,15 +137,23 @@ def _receive(s, udp):
         with conn:
             conn.settimeout(4)
             b = b""
+            mode = capture_mode
             active = conn
-            configure(selected, preview)
+            send_control()
+            next_update = time.monotonic() + 2
             try:
                 while True:
                     block = conn.recv(65536)
                     if not block:
                         break
+                    if mode != capture_mode:
+                        # Ignore packets in flight until the new activity reconnects.
+                        continue
+                    if time.monotonic() >= next_update:
+                        send_control()
+                        next_update = time.monotonic() + 2
                     b += block
-                    while len(b) >= 2:
+                    while len(b) >= 2 and mode == capture_mode:
                         # JPEG side channel: zero, big-endian size, metadata size, packet, image.
                         if b[0] == 0:
                             if len(b) < 7:

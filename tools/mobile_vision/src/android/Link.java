@@ -5,12 +5,17 @@ import java.io.*;
 class Link extends Thread {
   Vision vision;
   private byte[] latest, picture, metadata;
-  private volatile boolean done, preview;
+  private volatile boolean done, preview, online;
   private volatile Closeable socket;
   volatile Wireless.Endpoint endpoint;
   android.app.Activity owner;
   volatile String prefix = "";
   private long next;
+  private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+  private final Runnable stopIfOffline = () -> {
+    if (!done && !online)
+      owner.finish();
+  };
   boolean wantFrame() {
     long now = android.os.SystemClock.elapsedRealtime();
     if (!preview || now < next)
@@ -29,6 +34,7 @@ class Link extends Thread {
   }
   synchronized void finish() {
     done = true;
+    ui.removeCallbacks(stopIfOffline);
     interrupt();
     notifyAll();
     try {
@@ -46,6 +52,9 @@ class Link extends Thread {
         int value = in.readInt();
         if (socket != s)
           return;
+        // Only clients advertising periodic control updates get a read deadline.
+        if ((value & (1 << 18)) != 0 && s instanceof javax.net.ssl.SSLSocket)
+          ((javax.net.ssl.SSLSocket) s).setSoTimeout(8000);
         int mode = value >>> 20;
         if (mode != 0) {
           int current = owner.getIntent().getIntExtra("fps", 30);
@@ -68,12 +77,29 @@ class Link extends Thread {
             return;
           }
         }
-        vision.enabled = value & 65535;
-        vision.requestVP = (value & 131072) != 0;
-        preview = (value & 65536) != 0;
+        synchronized (this) {
+          if (done || socket != s)
+            return;
+          vision.enabled = value & 65535;
+          vision.requestVP = (value & 131072) != 0;
+          preview = (value & 65536) != 0;
+          // An ADB tunnel can still accept local sockets after the PC process exits.
+          // Only a complete control message counts as a successful reconnection.
+          if (!online) {
+            latest = picture = null;
+            online = true;
+            ui.removeCallbacks(stopIfOffline);
+          }
+        }
       }
     } catch (Exception ignored) {
     } finally {
+      synchronized (this) {
+        if (socket == s) {
+          socket = null;
+          notifyAll();
+        }
+      }
       try {
         s.close();
       } catch (Exception ignored) {
@@ -82,6 +108,8 @@ class Link extends Thread {
   }
   public void run() {
     boolean wifi = owner.getIntent().getBooleanExtra("wifi", false);
+    // Allow time for first pairing. Never keep an unattended camera running indefinitely.
+    ui.postDelayed(stopIfOffline, wifi ? 180000 : 30000);
     while (!done) {
       try {
         if (wifi) {
@@ -105,6 +133,8 @@ class Link extends Thread {
             socket = s;
             s.connect(new LocalSocketAddress("p20ssl"));
             serve(s, s.getInputStream(), s.getOutputStream());
+            if (!done)
+              sleep(250);
           }
       } catch (Exception e) {
         if (wifi && !done) {
@@ -132,8 +162,8 @@ class Link extends Thread {
       while (!done) {
         byte[] b, pic, meta;
         synchronized (this) {
-          while (latest == null && picture == null && !done) wait();
-          if (done)
+          while ((!online || (latest == null && picture == null)) && !done && socket == s) wait();
+          if (done || socket != s)
             return;
           b = latest;
           latest = null;
@@ -164,7 +194,14 @@ class Link extends Thread {
         }
       }
     } finally {
-      preview = false;
+      synchronized (this) {
+        preview = false;
+        if (!done && online)
+          ui.postDelayed(stopIfOffline, 30000);
+        online = false;
+        if (socket == s)
+          socket = null;
+      }
       if (bmp != null)
         bmp.recycle();
     }

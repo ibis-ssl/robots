@@ -4,9 +4,32 @@ public class PatternTest {
   public static void main(String[] args) throws Exception {
     Random rand = new Random(42);
     int fails = 0;
+    java.nio.ByteBuffer rgba = java.nio.ByteBuffer.allocate(640 * 360 * 4);
+    byte[] nv21 = new byte[1280 * 720 * 3 / 2];
     Vision v = new Vision();
     for (int i = 0; i < 16; i++)
       for (int a = 0; a < 360; a += 5) {
+        // Render all four fresh patch colours. A one-bit ID substitution must be rejected.
+        double yaw = Math.toRadians(a);
+        for (int k = 0; k < 4; k++) {
+          double f = Vision.F[k], l = Vision.L[k];
+          int u = (int) (320 + .3276 * (Math.cos(yaw) * f - Math.sin(yaw) * l));
+          int w = (int) (180 - .3276 * (Math.sin(yaw) * f + Math.cos(yaw) * l));
+          boolean green = (Vision.CODES[i] & (1 << k)) != 0;
+          for (int y = w - 3; y <= w + 3; y++)
+            for (int x = u - 3; x <= u + 3; x++) {
+              rgba.putInt((640 * y + x) * 4, green ? 0x80ef55ff : 0xfa83dfff);
+              int pos = 1280 * 720 + (640 * y + x) * 2;
+              nv21[pos] = (byte) (green ? 80 : 182);
+              nv21[pos + 1] = (byte) (green ? 82 : 148);
+            }
+        }
+        if (VP.conflicts(rgba, null, i, 640, 360, yaw) || VP.conflicts(null, nv21, i, 640, 360, yaw))
+          throw new AssertionError("valid pattern rejected");
+        for (int other = 0; other < 16; other++)
+          if (other != i && (!VP.conflicts(rgba, null, other, 640, 360, yaw) ||
+                             !VP.conflicts(null, nv21, other, 640, 360, yaw)))
+            throw new AssertionError("contradictory colour accepted");
         v.bits = 0;
         Arrays.fill(v.score, Double.POSITIVE_INFINITY);
         v.blobs.clear();
@@ -29,6 +52,29 @@ public class PatternTest {
     System.out.println("1152 rotations with noise + clutter. failures " + fails);
     if (fails != 0)
       throw new AssertionError("pattern detection failed");
+    // Pixel NV21 boundary cases: low-luma yellow and high-V pink near neutral U.
+    for (int i = 0; i < 16; i++) {
+      Arrays.fill(nv21, (byte) 0);
+      for (int k = 0; k <= 4; k++) {
+        boolean center = k == 4;
+        boolean green = (Vision.CODES[i] & (1 << k)) != 0;
+        int u = center ? 320 : 320 + (int) Math.round(.32 * Vision.F[k]);
+        int w = center ? 180 : 180 - (int) Math.round(.32 * Vision.L[k]);
+        for (int y = w - 4; y <= w + 4; y++)
+          for (int x = u - 4; x <= u + 4; x++) {
+            nv21[2560 * y + 2 * x] = (byte) (center ? 150 : 170);
+            int pos = 1280 * 720 + (640 * y + x) * 2;
+            nv21[pos] = (byte) (center ? 142 : green ? 80 : 185);
+            nv21[pos + 1] = (byte) (center ? 79 : green ? 80 : 127);
+          }
+      }
+      v.detect(nv21, true);
+      if (v.bits != (1 << i))
+        throw new AssertionError("Pixel NV21 ID " + i);
+      v.detect(nv21, false);
+      if (v.bits != 0)
+        throw new AssertionError("Pixel thresholds leaked into P20 profile");
+    }
     // The same field position projects to a different pixel only on cropped cameras.
     v.zoom = 1.445;
     v.x[0] = 740;

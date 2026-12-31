@@ -1,5 +1,7 @@
+import datetime
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -19,6 +21,17 @@ addr = re.search(
 if not addr:
     raise SystemExit("Connect phone to Wi-Fi first")
 addr = addr[1]
-(folder / "wifi.pair").write_bytes(data)
-(folder / "address.txt").write_text(addr)
+pair = folder / "wifi.pair"
+address = folder / "address.txt"
+if pair.exists() and pair.read_bytes() != data:
+    backup = folder / datetime.datetime.now().strftime("backup-%Y%m%d-%H%M%S-%f")
+    backup.mkdir()
+    shutil.copy2(pair, backup)
+    if address.exists():
+        shutil.copy2(address, backup)
+    print("Previous pairing saved in", backup)
+for dest, value in ((pair, data), (address, addr.encode("ascii"))):
+    temporary = dest.with_suffix(".tmp")
+    temporary.write_bytes(value)
+    temporary.replace(dest)
 print("Paired", addr)

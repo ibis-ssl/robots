@@ -15,6 +15,7 @@ def address():
 
 class Wireless:
     def __init__(self):
+        self.error = None
         self.peer = address()
         self.auth = (folder / "wifi.pair").read_bytes()
         if len(self.auth) != 64:
@@ -35,6 +36,7 @@ class Wireless:
             ):
                 raise ValueError("Phone certificate changed")
             sock.sendall(self.auth[32:])
+            self.error = None
             return sock
         except Exception:
             sock.close()
@@ -45,7 +47,11 @@ class Wireless:
             try:
                 return self.connect(), self.peer
             except (OSError, ValueError) as exc:
-                self.error = str(exc)
+                self.error = (
+                    "Certificate changed: pair via USB"
+                    if isinstance(exc, ValueError)
+                    else "Check phone Wi-Fi, app and IP"
+                )
                 time.sleep(0.6)
 
 

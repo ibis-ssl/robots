@@ -56,7 +56,17 @@ try {
     Check-BuildStep
     Write-Host "$out\$name.apk"
     if ($Install) {
-        & "$Sdk\platform-tools\adb.exe" install -r -g "$name.apk"
+        # Replacing an APK during high-speed capture can crash the Pixel camera provider.
+        $adb = "$Sdk\platform-tools\adb.exe"
+        $activities = & $adb shell dumpsys activity activities
+        Check-BuildStep
+        $camera = & $adb shell dumpsys media.camera
+        Check-BuildStep
+        if (($activities -match 'ResumedActivity.*local[.]ssl[.]home/') -or
+            ($camera -match 'Client Package Name: local[.]ssl[.]home(?:,|$)')) {
+            throw "Close Home SSL and wait for the camera to stop before installing the APK."
+        }
+        & $adb install -r -g "$name.apk"
         Check-BuildStep
     }
 } finally {
