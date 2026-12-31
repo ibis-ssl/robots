@@ -33,16 +33,38 @@ def rms(values):
     return float(np.sqrt(np.mean(np.square(values))))
 
 
+def tape_error(ticks, project):
+    return distances(ticks, project) - np.arange(len(ticks)) * 100
+
+
 def fit(still):
+    vertical = still.get("vertical_ticks")
+    if len(still["ticks"]) != 12 or (vertical is not None and len(vertical) != 10):
+        raise ValueError("Expected 12 horizontal and optionally 10 vertical ticks")
+
+    if vertical is not None:
+        # The tape need not be exactly square to the first placement.
+        def axis(ticks):
+            vec = np.subtract(ticks[-1], ticks[0])
+            size = np.linalg.norm(vec)
+            if not size > 0:
+                raise ValueError("Repeated endpoints")
+            return vec / size
+
+        if abs(axis(vertical) @ axis(still["ticks"])) > 0.5:
+            raise ValueError("Tape directions must be at least 60 degrees apart")
+
     def plane(params):
         return Plane(still["cx"], still["cy"], still["focal"], *params)
 
     def errors(params):
         camera = plane(params)
-        # Constrain horizontal perspective and scale with the printed ticks.
-        # The less certain nominal marker distances constrain transverse tilt.
-        anchors = [still["ticks"][i] for i in (0, 5, 11)]
-        residual = list(20 * (distances(anchors, camera.project) - [0, 500, 1100]))
+        horizontal = tape_error(still["ticks"], camera.project)[[5, 11]]
+        if vertical is not None:
+            # Two baselines per direction determine the two scales and tilt.
+            return np.r_[horizontal, tape_error(vertical, camera.project)[[4, 9]]]
+        # Single tape: use the nominal marker distances to constrain transverse tilt.
+        residual = list(20 * horizontal)
         for key in TRAIN:
             points = [
                 camera.project(x, y, HEIGHT[key]) for x, y in still["markers"][key]
@@ -51,17 +73,30 @@ def fit(still):
         return np.array(residual)
 
     params = np.array([1540.0, 0.0, 0.0])
+    if vertical is not None:
+        params = np.append(params, 1.0)
     for _ in range(12):
         residual = errors(params)
         jac = np.stack(
-            [(errors(params + step) - residual) / 1e-6 for step in np.eye(3) * 1e-6],
+            [
+                (errors(params + step) - residual) / 1e-6
+                for step in np.eye(len(params)) * 1e-6
+            ],
             axis=1,
         )
         params -= np.linalg.lstsq(jac, residual, rcond=None)[0]
     camera = plane(params)
-    if max(abs(errors(params)[:3])) > 40 or not 500 < camera.height < 4000:
-        raise ValueError("Check tick locations and camera intrinsics")
+    if not 500 < camera.height < 4000 or not 0.9 < camera.y_scale < 1.1:
+        raise ValueError("Check camera intrinsics")
     return camera
+
+
+def validate(still, camera):
+    for ticks in (still["ticks"], still.get("vertical_ticks")):
+        if ticks is not None and not np.all(
+            np.abs(tape_error(ticks, camera.project)) <= 3
+        ):
+            raise ValueError("Check tick positions, camera movement and tape height")
 
 
 def register(still, camera, mode, path):
@@ -101,7 +136,7 @@ def register(still, camera, mode, path):
         ("default", Plane(640, 360, 950, 1540, 0, 0).project),
         ("calibrated", mapping.project),
     ]:
-        errors = distances(ticks, project) - np.arange(12) * 100
+        errors = tape_error(ticks, project)
         unseen = np.delete(errors, [0, 5, 11])
         marker = lengths([project(x, y, HEIGHT[CHECK]) for x, y in check]) - lengths(
             LAYOUT
@@ -114,6 +149,18 @@ def register(still, camera, mode, path):
                 for v in [1100 + errors[-1], rms(unseen), max(abs(unseen)), rms(marker)]
             ],
         )
+        if "vertical_ticks" in still:
+            vertical = [video(*p) for p in still["vertical_ticks"]]
+            errors = tape_error(vertical, project)
+            unseen = np.delete(errors, [0, 4, 9])
+            print(
+                label,
+                "mm: Y 900 reading / holdout RMS / max abs",
+                *[
+                    round(v, 3)
+                    for v in [900 + errors[-1], rms(unseen), max(abs(unseen))]
+                ],
+            )
     return mapping.affine
 
 
@@ -132,6 +179,7 @@ def main():
     args = p.parse_args()
     still = json.loads(args.still.read_text(encoding="utf-8"))
     camera = fit(still)
+    validate(still, camera)
     print(camera)
     modes = {}
     for mode, path in args.capture:

@@ -26,6 +26,11 @@ public class Main extends Activity implements SurfaceHolder.Callback, Camera.Pre
   }
   public void surfaceCreated(SurfaceHolder holder) {
     try {
+      // Only an authorised local ADB session can arm this one-shot request.
+      if (new File(getFilesDir(), "still.request").delete()) {
+        captureStill(holder);
+        return;
+      }
       link = new Link();
       link.owner = this;
       link.vision = v;
@@ -53,6 +58,42 @@ public class Main extends Activity implements SurfaceHolder.Callback, Camera.Pre
       releaseCamera();
       finish();
     }
+  }
+  private void captureStill(SurfaceHolder holder) throws IOException {
+    cam = Camera.open(0);
+    Camera.Parameters p = cam.getParameters();
+    Camera.Size best = java.util.Collections.max(p.getSupportedPictureSizes(),
+        (a, b) -> Integer.compare(a.width * a.height, b.width * b.height));
+    p.setPictureSize(best.width, best.height);
+    p.setJpegQuality(100);
+    p.setFocusMode(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE);
+    cam.setParameters(p);
+    cam.setPreviewDisplay(holder);
+    cam.startPreview();
+    status.setText("Calibration photo");
+    Camera current = cam;
+    status.postDelayed(() -> {
+      if (cam != current)
+        return;
+      try {
+        current.takePicture(null, null, (data, camera) -> {
+          try (FileOutputStream out = openFileOutput("still.jpg", MODE_PRIVATE)) {
+            out.write(data);
+          } catch (IOException e) {
+            Log.e("HomeSSL", "still", e);
+          } finally {
+            finish();
+          }
+        });
+      } catch (RuntimeException e) {
+        Log.e("HomeSSL", "capture", e);
+        finish();
+      }
+    }, 2500);
+    status.postDelayed(() -> {
+      if (cam == current)
+        finish();
+    }, 12000);
   }
   public void surfaceChanged(SurfaceHolder a, int b, int c, int d) {}
   public void surfaceDestroyed(SurfaceHolder a) {

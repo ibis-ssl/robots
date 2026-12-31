@@ -30,6 +30,28 @@ class Metrology(unittest.TestCase):
         del data["markers"]["3"]
         self.assertEqual(camera, calibrate.fit(data))
 
+    @unittest.skipUnless(
+        importlib.util.find_spec("numpy"), "use uv run --with numpy to test fitting"
+    )
+    def test_cross_tapes(self):
+        import calibrate
+
+        data = json.loads(Path(__file__).with_name("cross.example.json").read_text())
+        camera = calibrate.fit(data)
+        calibrate.validate(data, camera)
+        self.assertAlmostEqual(camera.y_scale, 0.99617, places=4)
+        for key, tolerance in [("ticks", 0.31), ("vertical_ticks", 1.3)]:
+            errors = calibrate.tape_error(data[key], camera.project)
+            self.assertLess(max(abs(errors)), tolerance)
+        # Held-out marks detect movement without steering the fit.
+        data["vertical_ticks"][3][1] += 25
+        self.assertEqual(camera, calibrate.fit(data))
+        with self.assertRaises(ValueError):
+            calibrate.validate(data, camera)
+        data["vertical_ticks"] = data["ticks"][:10]
+        with self.assertRaises(ValueError):
+            calibrate.fit(data)
+
     def test_tilted_plane(self):
         camera = calibration.Plane(640, 360, 900, 1500, 0.6, 0)
         self.assertEqual(camera.project(640, 360), (0, 0))
@@ -50,6 +72,7 @@ class Metrology(unittest.TestCase):
                 "plane": asdict(calibration.Plane(640, 360, 900, 1500, 0, 0)),
                 "modes": {"120": [[1, 0, 0], [0, 1, 0]]},
             }
+            del data["plane"]["y_scale"]  # legacy single-tape profile
             file.write_text(json.dumps(data))
             self.assertIsNotNone(calibration.load(b"usb", 120, file))
             self.assertIsNone(calibration.load(b"other", 120, file))

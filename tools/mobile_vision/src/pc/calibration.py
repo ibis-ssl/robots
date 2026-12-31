@@ -21,11 +21,12 @@ class Plane:
     height: float
     nx: float
     ny: float
+    y_scale: float = 1.0
 
     def project(self, u, v, height=0):
         # Intersect the ray with a plane parallel to the floor. Rotate the
         # normal onto Z, then subtract the floor point under the centre ray.
-        x, y = u - self.cx, self.cy - v
+        x, y = u - self.cx, (self.cy - v) * self.y_scale
         nx, ny = self.nx, self.ny
         nz = math.sqrt(1 - nx * nx - ny * ny)
         dot = nx * x + ny * y
@@ -62,7 +63,12 @@ def load(identity, mode, path=PROFILE):
     if device_key(identity) not in data["devices"] or str(mode) not in data["modes"]:
         return None
     plane = Plane(**data["plane"])
-    if not (plane.height > 100 and plane.focal > 0 and plane.nx**2 + plane.ny**2 < 1):
+    if not (
+        plane.height > 100
+        and plane.focal > 0
+        and plane.nx**2 + plane.ny**2 < 1
+        and 0.9 < plane.y_scale < 1.1
+    ):
         raise ValueError("Invalid camera geometry")
     cal = Calibration(plane, data["modes"][str(mode)])
     for x in (0, 1280):
