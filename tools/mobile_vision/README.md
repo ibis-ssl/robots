@@ -104,6 +104,17 @@ uv run --locked --with numpy python tests/compare_odometry.py runtime/2027-01-01
 - `cmd` は `[時刻, カウンタ, 方向 rad, 速度 m/s, 停止フラグ, 区間名]` の列です。方位同期後の停止を `stop_sync`、走行を `east` などの一意な名前、停止を `east_hold` などとします。
 - 停止末尾250 msの中央値から変位を計算します。車輪はグローバル速度を帰還連番と実測周期で積分します。巡航は指令の先頭250 msと末尾200 msを除き、残りが400 ms以上の区間で2次近似します。4区間以上の走行が複数あれば、他の走行で求めた補正を適用して誤差を検証します。補正はログ上の比較に限ります。
 
+### 方位を変えた走行の比較
+
+[Orion 7番の4方位の検証](../../doc/work_log/active/2027-01-01-orion7-heading.md)では、過去の1周を `--reference` で指定します。検証用の周に合わせて係数を再調整せず、単一倍率、地面に固定した XY 変換、機体の向きに合わせて回した XY 変換を比較します。
+
+~~~powershell
+$d = "runtime/2027-01-01/p20"
+uv run --locked --with numpy python tests/compare_headings.py --reference "$d/square.json" "$d/headings/quarters.json" "$d/headings/quarter4.json" --csv "$d/headings/square.csv"
+~~~
+
+上記 JSON の `vis` と `fb` を使用します。検証用ログは1ファイルに複数周を記録できます。各周は `stop_sync` から始め、東西南北の各方向について走行・減速・停止（例は `east`、`east_decel`、`east_hold`）を1回ずつ記録します。周の境界は `turn`、`turn_stop`、`final_stop` などで区切ります。中断した周は表示して除外します。各辺で機体方位を維持する走行向けです。
+
 ## Vision Processor を使う場合
 
 標準版で Vision Processor を選ぶと VP unavailable になり、出力が停止します。Home SSL を選ぶと復帰します。両方式を切り替える場合は以下の APK を使用します。

@@ -199,3 +199,44 @@ class Metrology(unittest.TestCase):
     def test_no_clock_reply(self):
         with self.assertRaises(ValueError):
             measure.clocks([{"t1": None}])
+
+
+@unittest.skipUnless(
+    importlib.util.find_spec("numpy"), "use uv run --with numpy to test odometry"
+)
+class HeadingComparison(unittest.TestCase):
+    def test_turn_rotates_calibration_not_displacement(self):
+        import numpy as np
+        from compare_headings import mean_yaw, rotate_correction
+
+        matrix = np.array([[0.91, 0.07], [0.06, 0.89]])
+        east = np.array([100, 0])
+        for delta, expected in [
+            (0, [91, 6]),
+            (math.pi / 2, [89, -7]),
+            (math.pi, [91, 6]),
+        ]:
+            np.testing.assert_allclose(rotate_correction(east, matrix, delta), expected)
+        self.assertAlmostEqual(abs(mean_yaw(np.radians([179, -179]))), math.pi)
+        with self.assertRaises(ValueError):
+            mean_yaw([0, math.pi / 2])
+
+    def test_lap_boundaries_and_aborted_start(self):
+        from compare_headings import laps
+
+        phases = ["stop_sync"]
+        for name in ("east", "north", "west", "south"):
+            phases.extend([name, name + "_decel", name + "_hold"])
+        sequence = (
+            phases
+            + ["turn", "turn_stop"]
+            + phases
+            + ["turn", "stop_sync", "east", "final_stop"]
+        )
+        rows = [[i, {}, p] for i, p in enumerate(sequence)]
+        runs = list(laps({"fb": rows, "vis": rows}))
+        self.assertEqual(len(runs), 2)
+        for run in runs:
+            for source in ("fb", "vis"):
+                self.assertEqual([r[-1] for r in run[source]], phases)
+        self.assertLess(runs[0]["vis"][-1][0], runs[1]["fb"][0][0])
