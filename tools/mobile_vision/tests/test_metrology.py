@@ -240,3 +240,43 @@ class HeadingComparison(unittest.TestCase):
             for source in ("fb", "vis"):
                 self.assertEqual([r[-1] for r in run[source]], phases)
         self.assertLess(runs[0]["vis"][-1][0], runs[1]["fb"][0][0])
+
+    def test_existing_mouse_correction_is_not_applied_twice(self):
+        import numpy as np
+        from compare_turns import residual_offset, rotation
+
+        offset = np.array([-48.0, 3.0])
+        center = np.array([1.5, -2.0])
+        forward = rotation(math.pi / 2) - rotation(0)
+        sample = (90, forward, center, center + forward @ offset)
+        fitted = residual_offset([sample])
+        reverse = rotation(-math.pi / 2) - rotation(0)
+        np.testing.assert_allclose(center + reverse @ offset - reverse @ fitted, center)
+        np.testing.assert_allclose(
+            residual_offset([(90, forward, center, center)]), [0, 0]
+        )
+
+    def test_offline_loss_limit_and_corrupt_speed(self):
+        from compare_odometry import reconstruct
+
+        fields = dict.fromkeys(
+            (
+                "global_odom_speed_x",
+                "global_odom_speed_y",
+                "imu_yaw_deg",
+                "mouse_odom_x",
+                "mouse_odom_y",
+                "local_odom_speed_mvf_x",
+                "local_odom_speed_mvf_y",
+            ),
+            0.0,
+        )
+        rows = [
+            [i * 0.008, dict(fields, tx_cycle_count=i), "west"] for i in (0, 1, 6, 7, 8)
+        ]
+        with self.assertRaises(ValueError):
+            reconstruct(rows)
+        self.assertAlmostEqual(reconstruct(rows, max_missing=4)[2], 0.008)
+        rows[2][1]["global_odom_speed_x"] = -2.687e24
+        with self.assertRaises(ValueError):
+            reconstruct(rows, max_missing=4)

@@ -115,6 +115,21 @@ uv run --locked --with numpy python tests/compare_headings.py --reference "$d/sq
 
 上記 JSON の `vis` と `fb` を使用します。検証用ログは1ファイルに複数周を記録できます。各周は `stop_sync` から始め、東西南北の各方向について走行・減速・停止（例は `east`、`east_decel`、`east_hold`）を1回ずつ記録します。周の境界は `turn`、`turn_stop`、`final_stop` などで区切ります。中断した周は表示して除外します。各辺で機体方位を維持する走行向けです。
 
+### 広い走路と旋回補正の比較
+
+[P20 Pro と Orion 7番の広域試験](../../doc/work_log/active/2027-01-01-orion7-wide.md)では VP 120 を使用しました。HW-01K の VP 120 は、追跡位置付近で5色円の重心と配置を確認できたときに位置と方位を再計算します。確認できない場合は元の VP の値を使います。
+
+~~~powershell
+$d = "runtime/2027-01-01/p20"
+$w = "$d/wide"
+uv run --locked --with numpy python tests/compare_headings.py --reference "$d/square.json" "$w/wide_right.json" "$w/wide_last.json" --max-missing 4 --csv "$w/square.csv"
+uv run --locked --with numpy python tests/compare_turns.py --reference "$d/headings/quarters.json" "$w/wide_right.json" "$w/wide_last.json" --csv "$w/turns.csv"
+~~~
+
+`--max-missing` は検証用ログの車輪積分で許容する連続欠測数です。既定値2、上限4で、今回の長距離ログは連番と時間間隔を確認して4を指定しました。基準ログは既定値で処理します。
+
+`compare_turns.py` は、方位同期後の `pre_sync` または辺の停止から `turn` に入り、`turn_stop` と `stop_sync` または `final_stop` で終わる旋回を比較します。前後の静止区間の末尾250 msを使います。基準ログからマウス位置の既存の補正に残る誤差を求め、別ログで検証します。出力は機体座標での追加補正量（mm）で、取付位置の実測値とは区別してください。
+
 ## Vision Processor を使う場合
 
 標準版で Vision Processor を選ぶと VP unavailable になり、出力が停止します。Home SSL を選ぶと復帰します。両方式を切り替える場合は以下の APK を使用します。

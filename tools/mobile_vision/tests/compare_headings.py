@@ -83,9 +83,9 @@ def rotate_correction(wheel, matrix, delta):
     return rotation @ matrix @ rotation.T @ wheel
 
 
-def compare(lap, reference):
+def compare(lap, reference, *, max_missing=2):
     gain, matrix, theta = reference
-    legs, points, period, gaps = evaluate(lap)
+    legs, points, period, gaps = evaluate(lap, max_missing=max_missing)
     yaw = headings(lap, legs)
     camera = mean_yaw([r[1][2] for r in lap["vis"] if r[-1] in DIRECTIONS])
     mean_yaw(yaw)
@@ -120,6 +120,13 @@ def main():
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("logs", nargs="+", type=Path)
     parser.add_argument("--csv", type=Path, required=True)
+    parser.add_argument(
+        "--max-missing",
+        type=int,
+        choices=range(5),
+        default=2,
+        help="Maximum consecutive missing feedback packets in test laps",
+    )
     args = parser.parse_args()
     paths = [p.resolve() for p in [args.reference, *args.logs, args.csv]]
     if len(set(paths)) != len(paths):
@@ -132,7 +139,9 @@ def main():
     results = []
     for path in args.logs:
         for i, lap in enumerate(laps(json.loads(path.read_text())), 1):
-            legs, camera, yaw, vectors = compare(lap, reference)
+            legs, camera, yaw, vectors = compare(
+                lap, reference, max_missing=args.max_missing
+            )
             results.append(vectors)
             print(path.stem, i, rms(vectors).round(2))
             for leg, angle, step in zip(legs, yaw, vectors, strict=True):

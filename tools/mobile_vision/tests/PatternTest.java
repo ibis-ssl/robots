@@ -75,6 +75,30 @@ public class PatternTest {
       if (v.bits != 0)
         throw new AssertionError("Pixel thresholds leaked into P20 profile");
     }
+    // Off-centre VP seed with a seven-degree yaw error on the P20 Pro.
+    for (int a = 0; a < 360; a += 5) {
+      Arrays.fill(rgba.array(), (byte) 0);
+      double yaw = Math.toRadians(a);
+      for (int k = 0; k <= 4; k++) {
+        double f = k == 4 ? 0 : Vision.F[k], l = k == 4 ? 0 : Vision.L[k];
+        int u = (int) (140 + .30 * (Math.cos(yaw) * f - Math.sin(yaw) * l));
+        int w = (int) (250 - .30 * (Math.sin(yaw) * f + Math.cos(yaw) * l));
+        boolean green = (Vision.CODES[7] & (1 << k)) != 0;
+        for (int y = w - 5; y <= w + 5; y++)
+          for (int x = u - 5; x <= u + 5; x++)
+            rgba.putInt(4 * (y * 640 + x), k == 4 ? 0xffef88ff : green ? 0x80ef55ff : 0xfa83dfff);
+      }
+      v.x[7] = 277;
+      v.y[7] = 503;
+      v.angle[7] = yaw - Math.toRadians(7);
+      if (!v.vp.refine(v, rgba, 7) || Math.cos(v.angle[7] - yaw) < Math.cos(Math.toRadians(2))
+          || Math.hypot(v.x[7] - 280, v.y[7] - 500) > 2)
+        throw new AssertionError("VP pose refinement " + a);
+    }
+    Arrays.fill(rgba.array(), (byte) 0);
+    double before = v.angle[7];
+    if (v.vp.refine(v, rgba, 7) || before != v.angle[7])
+      throw new AssertionError("missing markers changed VP yaw");
     // Off-axis P20 crop: the first patch is pink for ID 0, green for ID 1.
     Arrays.fill(rgba.array(), (byte) 0);
     int px = (int) (320 + 1.445 * (-120 + 35 * 475. / 1450));

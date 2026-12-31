@@ -14,22 +14,32 @@ from pathlib import Path
 import numpy as np
 
 
-def reconstruct(feedback):
+def reconstruct(feedback, *, max_missing=2):
     times = np.array([t for t, _, _ in feedback])
 
     def field(name):
         return np.array([p[name] for _, p, _ in feedback])
 
     # Fit elapsed seconds per successful DMA registration. Do not integrate
-    # network queueing delays as wheel motion. Permit up to two missing packets.
+    # network queueing delays as wheel motion. Keep the default two-packet limit.
+    if not 0 <= max_missing <= 4:
+        raise ValueError("Invalid packet loss limit")
     ticks = np.diff(field("tx_cycle_count")) % 256
-    if len(ticks) < 2 or min(ticks) < 1 or max(ticks) > 3 or min(np.diff(times)) < 0:
+    if (
+        len(ticks) < 2
+        or min(ticks) < 1
+        or max(ticks) > max_missing + 1
+        or min(np.diff(times)) < 0
+    ):
         raise ValueError("Feedback gap, duplicate or reset")
     index = np.r_[0, np.cumsum(ticks)]
     period = float(np.polyfit(index, times - times[0], 1)[0])
     if not 0.0075 < period < 0.0085:
         raise ValueError("Expected Orion feedback at about 125 Hz")
     velocity = np.column_stack([field("global_odom_speed_" + k) for k in "xy"])
+    # A CRC-valid frame can still contain a damaged floating-point field.
+    if not np.isfinite(velocity).all() or np.max(np.abs(velocity)) > 20:
+        raise ValueError("Invalid wheel velocity")
     mouse = 1000 * np.column_stack([field("mouse_odom_" + k) for k in "xy"])
     # Independent calculation using the moving-average local velocity fields,
     # transformed back to global axes. Both originate in the same encoders.
@@ -57,10 +67,10 @@ def reconstruct(feedback):
     return times, result, period, ticks
 
 
-def evaluate(data):
+def evaluate(data, *, max_missing=2):
     fb = data["fb"]
     vis = data["vis"]
-    t, xy, period, ticks = reconstruct(fb)
+    t, xy, period, ticks = reconstruct(fb, max_missing=max_missing)
     vt = np.array([r[0] for r in vis])
     vision = np.array([r[1][:2] for r in vis])
     phases = list(dict.fromkeys(r[-1] for r in fb))

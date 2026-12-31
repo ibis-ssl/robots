@@ -63,6 +63,64 @@ class VP {
     }
     return false;
   }
+  boolean refinePatches;
+  private final double[] patchX = new double[5], patchY = new double[5];
+
+  // At oblique angles VP can retain the ID but shift its pose by several
+  // pixels. Refit a full, unambiguous set of markers in the current frame.
+  boolean refine(Vision v, ByteBuffer image, int id) {
+    double angle = v.angle[id], cx = v.x[id] / 2., cy = v.y[id] / 2.;
+    double c = Math.cos(angle) * 475 / 1450, s = Math.sin(angle) * 475 / 1450;
+    double dot = 0, cross = 0, sx = 0, sy = 0;
+    for (int k = 4; k >= 0; k--) {
+      int u = (int) Math.round(k == 4 ? cx : cx + c * Vision.F[k] - s * Vision.L[k]);
+      int w = (int) Math.round(k == 4 ? cy : cy - s * Vision.F[k] - c * Vision.L[k]);
+      if (u < 12 || u >= 628 || w < 12 || w >= 348)
+        return false;
+      boolean green = (Vision.CODES[id] & (1 << k)) != 0;
+      int n = 0, x = 0, y = 0;
+      for (int j = w - 12; j <= w + 12; j++)
+        for (int i = u - 12; i <= u + 12; i++) {
+          int p = (640 * j + i) * 4;
+          int r = image.get(p) & 255, g = image.get(p+1) & 255, b = image.get(p+2) & 255;
+          boolean match = k == 4 ? r > 155 && g > 140 && r > b + 15 && g > b + 14 && r + 18 > g
+              : green ? g > 135 && g > r + 24 && g > b + 35 && r > 52
+                      : r > 105 && b > 90 && r > g + 32 && b > g + 18;
+          if (match) {
+            n++;
+            x += i;
+            y += j;
+          }
+        }
+      if (n < 32 || n > 425)
+        return false;
+      patchX[k] = (double) x / n + .5;
+      patchY[k] = (double) y / n + .5;
+      if (k == 4)
+        continue;
+      double dx = patchX[k] - patchX[4], dy = patchY[4] - patchY[k];
+      dot += Vision.F[k] * dx + Vision.L[k] * dy;
+      cross += Vision.F[k] * dy - Vision.L[k] * dx;
+      sx += patchX[k];
+      sy += patchY[k];
+    }
+    double fit = Math.atan2(cross, dot);
+    if (Math.cos(fit - angle) < .97)
+      return false;
+    c = dot / 17000.;
+    s = cross / 17000.;
+    for (int k = 0; k < 4; k++) {
+      double dx = patchX[k] - patchX[4] - c * Vision.F[k] + s * Vision.L[k];
+      double dy = patchY[k] - patchY[4] + s * Vision.F[k] + c * Vision.L[k];
+      if (dx * dx + dy * dy > 16)
+        return false;
+    }
+    v.x[id] = (2 * patchX[4] + sx + 40 * c) / 3;
+    v.y[id] = (2 * patchY[4] + sy - 40 * s) / 3;
+    v.angle[id] = fit;
+    return true;
+  }
+
   private final float[] poses = new float[64];
   void close() {
     rejected = 0;
@@ -96,6 +154,8 @@ class VP {
           v.y[i] = poses[4 * i + 1];
           v.angle[i] = poses[4 * i + 2];
           v.score[i] = poses[4 * i + 3];
+          if (refinePatches && rgba != null)
+            refine(v, rgba, i);
         }
       v.bits = bits & ~rejected;
     } catch (LinkageError | RuntimeException e) {

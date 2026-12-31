@@ -89,6 +89,7 @@ public class Fast extends Activity {
     fps = getIntent().getIntExtra("fps", 120);
     // Pixel 8 Pro keeps the same field of view at 120 and 240 fps.
     v.zoom = fps == 240 && !"husky".equals(Build.DEVICE) ? 1.445 : 1;
+    v.vp.refinePatches = fps == 120 && "HW-01K".equals(Build.DEVICE);
     v.vp.verifyColors = "husky".equals(Build.DEVICE) || v.zoom > 1;
     // On Pixel the 720p stream avoids scaling a 1080p frame for the same mask.
     w = fps == 120 && !"husky".equals(Build.DEVICE) ? 1920 : 1280;
