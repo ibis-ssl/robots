@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-01 | [Orion 7番の0.36 m/sまでの直線往復と速度別の位置誤差](work_log/active/2027-01-01-orion7-speed36.md) |
 | 2027-01-01 | [Orion 7番の倍速試験と1600 CPIマウス・車輪の速度別評価](work_log/active/2027-01-01-orion7-speed.md) |
 | 2027-01-01 | [Orion 7番のPower v2更新と1600 CPIでのマウス再校正・4方位試験](work_log/active/2027-01-01-orion7-1600.md) |
 | 2027-01-01 | [Orion 7番の光軸位置をCADで確認しMain v5の車輪・マウス補正を実機検証](work_log/active/2027-01-01-orion7-fw-odom.md) |
