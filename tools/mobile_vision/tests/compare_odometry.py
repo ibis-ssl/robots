@@ -22,7 +22,7 @@ def reconstruct(feedback, *, max_missing=2):
 
     # Fit elapsed seconds per successful DMA registration. Do not integrate
     # network queueing delays as wheel motion. Keep the default two-packet limit.
-    if not 0 <= max_missing <= 4:
+    if not 0 <= max_missing <= 5:
         raise ValueError("Invalid packet loss limit")
     ticks = np.diff(field("tx_cycle_count")) % 256
     if (

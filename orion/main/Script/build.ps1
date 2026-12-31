@@ -1,5 +1,5 @@
-param(
-  [ValidateSet("Debug", "Release")]
+﻿param(
+  [ValidateSet("Debug", "Release", "DebugOrion07")]
   [string]$Configuration = "Debug",
 
   [string]$MakePath = "",
@@ -23,6 +23,22 @@ if (-not $MakePath) {
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent $scriptDir
 $buildDir = Join-Path $repoRoot $Configuration
+
+# 7番・旧Power用の成果物を通常版の配布先から分離する。
+if ($Configuration -eq "DebugOrion07") {
+  $template = Join-Path $repoRoot "Debug"
+  foreach ($file in @("makefile", "objects.list", "objects.mk", "sources.mk",
+      "Core/Src/subdir.mk", "Core/Startup/subdir.mk", "Drivers/STM32G4xx_HAL_Driver/Src/subdir.mk")) {
+    $dest = Join-Path $buildDir $file
+    New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $template $file) -Destination $dest
+  }
+  $rules = Join-Path $buildDir "Core/Src/subdir.mk"
+  $src = [IO.File]::ReadAllText($rules)
+  if (!$src.Contains(" -DDEBUG -c ")) { throw "Unexpected Debug compiler options" }
+  [IO.File]::WriteAllText($rules, $src.Replace(" -DDEBUG -c ", " -DDEBUG -DORION07_LEGACY_POWER -c "))
+  $Rebuild = $true
+}
 
 if (-not (Test-Path $MakePath)) {
   throw "make.exe not found: $MakePath"

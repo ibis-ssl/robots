@@ -70,6 +70,16 @@ powershell -ExecutionPolicy Bypass -File .\Script\monitor_uart.ps1 -Port COM60 -
 - `build_slot_b.ps1` は A/B を同じ build ID で生成し、両スロットの metadata も必ず作り直す。ビルドごとに Git hash と dirty 状態が `Script/Logs/Build/` に JSON で保存される。
 - 成果物は `G474_Orion_main.elf` / `.map` / `.list`。リンカの RWX 警告は現行のリンカ設定によるもの。
 
+### Orion 7番・旧Power用のビルド
+
+7番の2026Aで Power の CRC32C が `9172D70B` の場合に限り、次の組を使います。照会・更新には[Orionの照会と差分更新](../../../doc/firmware_update.md#orionの照会と差分更新)に従い、先に7番のホスト名・Power・周辺版を確認します。
+
+~~~powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Script/build_slot_b.ps1 -Configuration DebugOrion07
+~~~
+
+`DebugOrion07/` に Debug のビルド規則を複製し、`ORION07_LEGACY_POWER` を定義して毎回全体をビルドします。通常の Debug / Release とは出力先を分けます。Main の版番号は共通なので、配布時はディレクトリと A/B の CRC32C で区別します。自動的な号機・Power 判定はありません。1600 CPI 版の Power に更新した機体にはこの組を使わないでください。[補正方法](hw_control.md#7番の旧power用オドメトリ)・[試験記録](../../../doc/work_log/active/2027-01-01-orion7-fw-odom.md)
+
 STM32CubeIDE の make を直接呼ぶ場合（Release も同様に `cd Release`）:
 
 ```powershell

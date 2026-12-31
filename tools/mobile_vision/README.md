@@ -130,6 +130,17 @@ uv run --locked --with numpy python tests/compare_turns.py --reference "$d/headi
 
 `compare_turns.py` は、方位同期後の `pre_sync` または辺の停止から `turn` に入り、`turn_stop` と `stop_sync` または `final_stop` で終わる旋回を比較します。前後の静止区間の末尾250 msを使います。基準ログからマウス位置の既存の補正に残る誤差を求め、別ログで検証します。出力は機体座標での追加補正量（mm）で、取付位置の実測値とは区別してください。
 
+### FW 更新前後の実測値
+
+[Orion 7番 Main v5 の試験](../../doc/work_log/active/2027-01-01-orion7-fw-odom.md)では、完走した周の帰還に係数を重ねず、Vision との区間変位誤差、各周の終点差、旋回時のマウス誤差を比較します。CSV の `end` は始点からの変位、`turn` は時計回りが負で、角度欄に旋回角が入ります。旋回の集計は絶対角80〜100度です。
+
+~~~powershell
+$d = "runtime/2027-01-01/p20"
+uv run --locked --with numpy python tests/compare_firmware.py --before "$d/wide/wide_right.json" "$d/wide/wide_last.json" --after "$d/fw5/fw5_all.json" "$d/fw5/fw5_rest.json" "$d/fw5/fw5_last.json" --max-missing 5 --csv "$d/fw5/comparison.csv"
+~~~
+
+この比較コマンドの連続欠測許容数は既定2、最大5です。5を指定したのは連番と実際の時間間隔を確認した上記ログ用です。走行中の監視条件には影響しません。
+
 ## Vision Processor を使う場合
 
 標準版で Vision Processor を選ぶと VP unavailable になり、出力が停止します。Home SSL を選ぶと復帰します。両方式を切り替える場合は以下の APK を使用します。

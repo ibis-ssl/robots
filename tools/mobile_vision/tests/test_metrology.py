@@ -277,6 +277,10 @@ class HeadingComparison(unittest.TestCase):
         with self.assertRaises(ValueError):
             reconstruct(rows)
         self.assertAlmostEqual(reconstruct(rows, max_missing=4)[2], 0.008)
+        five_lost = [rows[0], rows[2], rows[3], rows[4]]
+        with self.assertRaises(ValueError):
+            reconstruct(five_lost, max_missing=4)
+        self.assertAlmostEqual(reconstruct(five_lost, max_missing=5)[2], 0.008)
         rows[2][1]["global_odom_speed_x"] = -2.687e24
         with self.assertRaises(ValueError):
             reconstruct(rows, max_missing=4)

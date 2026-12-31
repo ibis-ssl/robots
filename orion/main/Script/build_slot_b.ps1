@@ -1,6 +1,6 @@
 # Builds the G474 application for Slot B by relinking the common objects and generates validated metadata.
 param(
-  [ValidateSet("Debug", "Release")][string]$Configuration = "Debug",
+  [ValidateSet("Debug", "Release", "DebugOrion07")][string]$Configuration = "Debug",
   [switch]$Rebuild,
   [int]$Generation = 1
 )
