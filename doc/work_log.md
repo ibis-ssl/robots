@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-01 | [Orion 7番のPower v2更新と1600 CPIでのマウス再校正・4方位試験](work_log/active/2027-01-01-orion7-1600.md) |
 | 2027-01-01 | [Orion 7番の光軸位置をCADで確認しMain v5の車輪・マウス補正を実機検証](work_log/active/2027-01-01-orion7-fw-odom.md) |
 | 2027-01-01 | [Orion 7番の広域走行とマウス取付位置補正の検証](work_log/active/2027-01-01-orion7-wide.md) |
 | 2027-01-01 | [Orion 7番の4方位で車輪 odom の補正を検証](work_log/active/2027-01-01-orion7-heading.md) |

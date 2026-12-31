@@ -1,9 +1,11 @@
 # Orion 7番の光軸位置をCADで確認しMain v5の車輪・マウス補正を実機検証
 
+[続報](2027-01-01-orion7-1600.md)で7番をPower v2・Main v6に更新した。以下は旧Power・Main v5の比較記録。旧ビルドの再現には robots d665c96 を使う。
+
 - 作業日　2027-01-01
 - セットアップ　robots 9fc5c77 からの変更。Windows、STM32CubeCLT 1.21.0、CubeIDE make、WSL GCC、Python・NumPy。Orion 7番（ユーザー確認の2026A）、CM4 orion-07、UART /dev/serial0、Main G474、専用無線 LAN、約23.5 V。P20 Pro（HW-01K、USB、VP 120、縦横補正済み）、緑カーペット。
 
-[作業ログ一覧](../../work_log.md)・[更新前の広域走行](2027-01-01-orion7-wide.md)・[機体座標の補正](../../../orion/main/doc/hw_control.md#7番の旧power用オドメトリ)・[再集計](../../../tools/mobile_vision/README.md#fw-更新前後の実測値)
+[作業ログ一覧](../../work_log.md)・[更新前の広域走行](2027-01-01-orion7-wide.md)・[機体座標の補正](../../../orion/main/doc/hw_control.md#7番の1600-cpi用オドメトリ)・[再集計](../../../tools/mobile_vision/README.md#fw-更新前後の実測値)
 
 ## CADと係数
 
@@ -17,7 +19,7 @@
 
 ## ビルドと更新
 
-更新前の Main A は2026-12-26 legacy、ID 1798274881、CRC32C 7829DA69。非稼働 B は736AA93F。旧Powerと組み合わせるため、現行の通常版の1600 CPI用除数80を7番に適用せず、旧版の除数20を維持した。[ビルド手順](../../../orion/main/doc/overview.md#orion-7番旧power用のビルド)に7番用の独立出力を追加。通常版と7番用の版番号はともに4から5に更新した。
+更新前の Main A は2026-12-26 legacy、ID 1798274881、CRC32C 7829DA69。非稼働 B は736AA93F。旧Powerと組み合わせるため、現行の通常版の1600 CPI用除数80を7番に適用せず、旧版の除数20を維持した。[ビルド手順](../../../orion/main/doc/overview.md#orion-7番1600-cpi用のビルド)に7番用の独立出力を追加。通常版と7番用の版番号はともに4から5に更新した。
 
 | 構成 | A CRC32C | B CRC32C | 書き込み |
 | --- | --- | --- | --- |

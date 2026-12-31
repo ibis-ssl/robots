@@ -24,7 +24,7 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent $scriptDir
 $buildDir = Join-Path $repoRoot $Configuration
 
-# 7番・旧Power用の成果物を通常版の配布先から分離する。
+# 7番・1600 CPI用の成果物を通常版の配布先から分離する。
 if ($Configuration -eq "DebugOrion07") {
   $template = Join-Path $repoRoot "Debug"
   foreach ($file in @("makefile", "objects.list", "objects.mk", "sources.mk",
@@ -36,7 +36,7 @@ if ($Configuration -eq "DebugOrion07") {
   $rules = Join-Path $buildDir "Core/Src/subdir.mk"
   $src = [IO.File]::ReadAllText($rules)
   if (!$src.Contains(" -DDEBUG -c ")) { throw "Unexpected Debug compiler options" }
-  [IO.File]::WriteAllText($rules, $src.Replace(" -DDEBUG -c ", " -DDEBUG -DORION07_LEGACY_POWER -c "))
+  [IO.File]::WriteAllText($rules, $src.Replace(" -DDEBUG -c ", " -DDEBUG -DORION07_CALIBRATED -c "))
   $Rebuild = $true
 }
 

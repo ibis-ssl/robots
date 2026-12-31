@@ -9,28 +9,25 @@
 #define ENC_NOISE_EVAL_CYCLE (MAIN_LOOP_CYCLE)
 
 // 機体座標でのマウス距離換算と光軸位置。距離の倍率は取付寸法に掛けない。
-#if defined(ORION07_LEGACY_POWER)
-// 2026A・7番、Power CRC32C 9172D70B。旧Powerのカウント単位で実測。
-#define MOUSE_COUNT_DIVISOR 20.0f
-#define MOUSE_FLOOR_SCALE_M ((0.066f / 1.56f / 3.0f) * 1.0652984f)
+// Power v2の1600 CPIに合わせて、7番も通常版も旧除数20の4倍を使う。
+#define MOUSE_COUNT_DIVISOR 80.0f
+#if defined(ORION07_CALIBRATED)
+// 2026A・7番。Power v2の4方位試験で校正した床面上の距離。
+#define MOUSE_FLOOR_SCALE_M (0.000375586f * MOUSE_COUNT_DIVISOR)
 #define MOUSE_AXIS_X_M (-0.0678f)
 #define MOUSE_AXIS_Y_M 0.0090f
-// 低速旋回の光学変位を実測し、CADの光軸ベクトルに射影した比。
-#define MOUSE_ROTATION_RESPONSE 0.5268875f
 #else
 // 通常版は従来の1600 CPI用の換算と既存の位置補正を保持する。
-#define MOUSE_COUNT_DIVISOR 80.0f
 #define MOUSE_FLOOR_SCALE_M ((0.066f / 1.56f) / 3.0f)
 #define MOUSE_AXIS_X_M (0.066f / 1.56f / 3.0f)
 #define MOUSE_AXIS_Y_M 0.0f
-#define MOUSE_ROTATION_RESPONSE 1.0f
 #endif
 
 // Powerの0x241受信ごとに積算する。global_velは直近の変位。
 void mouseOdometryUpdate(mouse_t * mouse, imu_t * imu)
 {
   const float yaw = imu->yaw_rad;
-  float offset[2] = {MOUSE_AXIS_X_M * MOUSE_ROTATION_RESPONSE, MOUSE_AXIS_Y_M * MOUSE_ROTATION_RESPONSE};
+  float offset[2] = {MOUSE_AXIS_X_M, MOUSE_AXIS_Y_M};
   float rotated_offset[2], floor_diff[2];
   for (int i = 0; i < 2; i++) {
     mouse->raw_diff[i] = -(float)mouse->raw[i] / MOUSE_COUNT_DIVISOR;
@@ -88,7 +85,7 @@ void omniOdometryUpdate(motor_t * motor, omni_t * omni, imu_t * imu)
   // 基準座標の原点が後輪輪の推力線の交点になるので､機体中心位置までずらす
   // 原点座標が交点にあるため､回転の影響を無視できる
   float zero_point_offset[2] = {-0.107, 0};  //, offset_dist[2];
-#if defined(ORION07_LEGACY_POWER)
+#if defined(ORION07_CALIBRATED)
   // 後輪交点の移動から旋回分を除き、機体中心の並進速度だけを機体座標で補正する。
   const bool first_sample = omni->offset_dist[0] == 0.0f && omni->offset_dist[1] == 0.0f;
   float previous_offset[2] = {omni->offset_dist[0], omni->offset_dist[1]};
@@ -98,7 +95,7 @@ void omniOdometryUpdate(motor_t * motor, omni_t * omni, imu_t * imu)
   for (int i = 0; i < 2; i++) {
     omni->global_raw_odom[i] += omni->global_raw_odom_vel[i] / MAIN_LOOP_CYCLE;
     omni->pre_odom[i] = omni->odom[i];
-#if defined(ORION07_LEGACY_POWER)
+#if defined(ORION07_CALIBRATED)
     const float delta = first_sample ? 0.0f : omni->offset_dist[i] - previous_offset[i];
     omni->global_odom_speed[i] = omni->global_raw_odom_vel[i] - delta * MAIN_LOOP_CYCLE;
 #else
@@ -107,7 +104,7 @@ void omniOdometryUpdate(motor_t * motor, omni_t * omni, imu_t * imu)
 #endif
   }
   convertGlobalToLocal(omni->global_odom_speed, omni->local_odom_speed, imu->yaw_rad);
-#if defined(ORION07_LEGACY_POWER)
+#if defined(ORION07_CALIBRATED)
   const float vx = omni->local_odom_speed[0], vy = omni->local_odom_speed[1];
   omni->local_odom_speed[0] = 0.961265f * vx + 0.042784f * vy;
   omni->local_odom_speed[1] = 0.038979f * vx + 0.860249f * vy;

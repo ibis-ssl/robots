@@ -30,9 +30,12 @@ int main(void) {
   mouse_t mouse={0};
   mouse.raw[0]=-100;
   mouseOdometryUpdate(&mouse,&imu);
-#ifdef ORION07_LEGACY_POWER
+#ifdef ORION07_CALIBRATED
+  near(mouse.odom[0],.0375586f);
+  // Power v2の実測値。100カウントを2回積算する。
+  mouseOdometryUpdate(&mouse,&imu);
   near(mouse.odom[0],.0751172f);
-  const float x=-.0678f*.5268875f, y=.009f*.5268875f;
+  const float x=-.0678f, y=.009f;
 #else
   near(mouse.odom[0],.0176282f);
   const float x=.014102564f,y=0;
@@ -42,12 +45,25 @@ int main(void) {
   mouseOdometryUpdate(&mouse,&imu);
   near(mouse.global_vel[0],x+y);
   near(mouse.global_vel[1],y-x);
+#ifdef ORION07_CALIBRATED
+  // 光軸が中心の周りを+90度回ると地面座標で(+58.8, -76.8) mm。
+  // 開始方位で変位を入力し、次のゼロ入力で方位だけ更新する。
+  mouse_t pivot={0};
+  imu.yaw_rad=0;
+  pivot.raw[0]=-157;
+  pivot.raw[1]=204;
+  mouseOdometryUpdate(&pivot,&imu);
+  imu.yaw_rad=M_PI/2;
+  pivot.raw[0]=pivot.raw[1]=0;
+  mouseOdometryUpdate(&pivot,&imu);
+  assert(hypotf(pivot.odom[0],pivot.odom[1])<.00027f);
+#endif
   for(int q=0;q<4;q++)for(int axis=0;axis<2;axis++){
     motor_t motor={0};
     omni_t omni={0};
     imu.yaw_rad=q*M_PI/2;
     omniOdometryUpdate(&motor,&omni,&imu);
-#ifdef ORION07_LEGACY_POWER
+#ifdef ORION07_CALIBRATED
     near(omni.global_odom_speed[0],0);
     near(omni.global_odom_speed[1],0);
 #endif
@@ -55,7 +71,7 @@ int main(void) {
     motor.angle_rad[1]=axis ? -step:step;
     motor.angle_rad[2]=-step;
     omniOdometryUpdate(&motor,&omni,&imu);
-#ifdef ORION07_LEGACY_POWER
+#ifdef ORION07_CALIBRATED
     float vx=axis?.0042784f:.0961265f, vy=axis?.0860249f:.0038979f;
 #else
     float vx=axis?0:.1f, vy=axis?.1f:0;
@@ -90,7 +106,7 @@ def main():
         + TEST
     )
     with tempfile.TemporaryDirectory() as folder:
-        for flags in ([], ["-DORION07_LEGACY_POWER"]):
+        for flags in ([], ["-DORION07_CALIBRATED"]):
             exe = Path(folder) / "odom"
             subprocess.run(
                 [
