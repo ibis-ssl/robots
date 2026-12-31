@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-01 | [Pixel 8 Pro のメジャーによる寸法補正と受信遅延の短縮](work_log/active/2027-01-01-pixel8-metrology.md) |
 | 2027-01-01 | [Pixel 8 Pro の検出と通信復帰を安定化](work_log/active/2027-01-01-pixel8-stability.md) |
 | 2027-01-01 | [Mobile Vision の Pixel 8 Pro 対応と実機試験](work_log/active/2027-01-01-pixel8-vision.md) |
 | 2026-12-31 | [スマートフォン単眼の位置計測ツールを追加](work_log/active/2026-12-31-mobile-vision.md) |

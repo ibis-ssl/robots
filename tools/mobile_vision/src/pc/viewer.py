@@ -607,9 +607,12 @@ def draw():
     foot.configure(
         text=("CSV: " + record_error)
         if record_error
+        else "Invalid runtime/calibration.json — output paused"
+        if stream.calibration_error
         else ("Wi-Fi  " + s.peer if wireless else "USB / ADB")
         + f"     |     frame {last[1].frame_number if last else '-'}     |     skipped {lost}"
-        "     |     4 s trail     |     UDP 127.0.0.1:10006     |     Uncalibrated"
+        "     |     4 s trail     |     UDP 127.0.0.1:10006     |     "
+        + ("Calibrated" if stream.calibrated else "Default scale")
     )
     root.after(16, draw)
 

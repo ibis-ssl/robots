@@ -37,6 +37,9 @@ class Vision {
   double zoom = 1;
   static final int[] CODES = {4, 5, 7, 6, 8, 9, 11, 10, 15, 0, 12, 3, 13, 1, 14, 2};
   double[] score = new double[16];
+  // Ordered, measured patch centres for the optional metrology stream.
+  final Blob[] patches = new Blob[16 * 5];
+  final Blob[] candidate = new Blob[4], bestPatches = new Blob[4];
   int bits;
   void detect(byte[] d, boolean pixel8Pro) {
     // In NV21, bright pink can be close to neutral U while V remains high.
@@ -144,6 +147,7 @@ class Vision {
             error = 999;
             break;
           }
+          candidate[k] = found;
           error += best;
           if (found.color == 2)
             green |= 1 << k;
@@ -157,6 +161,7 @@ class Vision {
           continue;
         int id = 0;
         while (CODES[id] != green) id++;
+        System.arraycopy(candidate, 0, bestPatches, 0, 4);
         minimum = error;
         chosen = id;
         // Fuse central patch and four satellite centres without temporal lag.
@@ -166,6 +171,8 @@ class Vision {
       }
     if (chosen < 0 || (enabled & (1 << chosen)) == 0 || minimum >= score[chosen])
       return;
+    patches[5 * chosen] = center;
+    System.arraycopy(bestPatches, 0, patches, 5 * chosen + 1, 4);
     score[chosen] = minimum;
     bits |= 1 << chosen;
     x[chosen] = bestX;

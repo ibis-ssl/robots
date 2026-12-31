@@ -20,6 +20,7 @@ class Wireless:
         self.auth = (folder / "wifi.pair").read_bytes()
         if len(self.auth) != 64:
             raise ValueError("Pair device over USB first")
+        self.certificate = self.auth[:32]
         self.ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         self.ctx.check_hostname = False
         self.ctx.verify_mode = (
@@ -32,7 +33,7 @@ class Wireless:
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             sock = self.ctx.wrap_socket(sock)
             if not hmac.compare_digest(
-                hashlib.sha256(sock.getpeercert(True)).digest(), self.auth[:32]
+                hashlib.sha256(sock.getpeercert(True)).digest(), self.certificate
             ):
                 raise ValueError("Phone certificate changed")
             sock.sendall(self.auth[32:])

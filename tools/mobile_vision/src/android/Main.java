@@ -80,6 +80,7 @@ public class Main extends Activity implements SurfaceHolder.Callback, Camera.Pre
   java.net.DatagramPacket packet;
   int sent = 0;
   public void onPreviewFrame(byte[] data, Camera c) {
+    long entry = SystemClock.elapsedRealtimeNanos();
     long t = System.nanoTime();
     double capture = System.currentTimeMillis() / 1000.;
     int i = n++ % 150;
@@ -91,7 +92,7 @@ public class Main extends Activity implements SurfaceHolder.Callback, Camera.Pre
     else if (v.engine == 0)
       v.detect(data, "husky".equals(Build.DEVICE));
     int len = v.packet(n, capture);
-    link.push(v, len);
+    link.push(v, len, 0, entry, entry);
     if (link.wantFrame())
       link.image(data, len);
     try {

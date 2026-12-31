@@ -6,6 +6,7 @@ import subprocess
 import threading
 import time
 
+import calibration
 from google.protobuf.message import DecodeError
 from protocol import Packet
 
@@ -117,11 +118,17 @@ def send_control():
             pass
 
 
-def filter_packet(p):
+calibrated = False
+calibration_error = False
+
+
+def filter_packet(p, mapping=None):
     robots = p.detection.robots_yellow
     for k in reversed(range(len(robots))):
         if robots[k].robot_id >= 16 or not selected & (1 << robots[k].robot_id):
             del robots[k]
+        elif mapping:
+            mapping.apply(robots[k])
     return p.detection
 
 
@@ -131,13 +138,24 @@ def packets(s, forward=True):
 
 
 def _receive(s, udp):
-    global active, image_frame, actual_engine
+    global active, image_frame, actual_engine, calibrated, calibration_error
     while True:
         conn, _ = s.accept()
         with conn:
             conn.settimeout(4)
             b = b""
             mode = capture_mode
+            identity = getattr(s, "certificate", None)
+            if not isinstance(identity, bytes):
+                identity = (usb_device or "").encode()
+            try:
+                mapping = calibration.load(identity, mode)
+            except (OSError, KeyError, TypeError, ValueError, ArithmeticError):
+                calibration_error = True
+                time.sleep(0.5)
+                continue
+            calibration_error = False
+            calibrated = mapping is not None
             active = conn
             send_control()
             next_update = time.monotonic() + 2
@@ -207,7 +225,7 @@ def _receive(s, udp):
                         actual_engine = (1 if p.source == 3 else 2) if offset else 0
                         if actual_engine != int(use_vp):
                             continue
-                        d = filter_packet(p)
+                        d = filter_packet(p, mapping)
                         if udp is not None:
                             udp.sendto(p.SerializeToString(), ("127.0.0.1", 10006))
                         yield t, d
@@ -215,5 +233,6 @@ def _receive(s, udp):
                 pass
             finally:
                 active = None
+                calibrated = False
                 image_frame = None
                 actual_engine = -1

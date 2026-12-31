@@ -11,6 +11,9 @@ class Link extends Thread {
   android.app.Activity owner;
   volatile String prefix = "";
   private long next;
+  private boolean measuring;
+  private int probe;
+  private long probeReceived;
   private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
   private final Runnable stopIfOffline = () -> {
     if (!done && !online)
@@ -28,8 +31,27 @@ class Link extends Thread {
     metadata = java.util.Arrays.copyOf(vision.buf.array(), len);
     notifyAll();
   }
-  synchronized void push(Vision v, int len) {
-    latest = java.util.Arrays.copyOf(v.buf.array(), len);
+  synchronized void push(Vision v, int len, long sensor, long entry, long recognition) {
+    if (measuring) {
+      // Diagnostic records are opt-in. Keep SSL packets and normal clients unchanged.
+      long ready = android.os.SystemClock.elapsedRealtimeNanos();
+      int mask = v.engine == 0 ? v.bits : 0;
+      int size = 57 + len + Integer.bitCount(mask) * 41;
+      java.nio.ByteBuffer out = java.nio.ByteBuffer.allocate(size);
+      out.put((byte) 1).putShort((short) size).putInt(probe).putLong(probeReceived).putLong(0);
+      out.putLong(sensor).putLong(entry).putLong(recognition).putLong(ready).putShort((short) len);
+      out.put(v.buf.array(), 0, len);
+      for (int i = 0; i < 16; i++)
+        if ((mask & (1 << i)) != 0) {
+          out.put((byte) i);
+          for (int j = 0; j < 5; j++) {
+            Vision.Blob p = v.patches[5 * i + j];
+            out.putFloat((float) p.x).putFloat((float) p.y);
+          }
+        }
+      latest = out.array();
+    } else
+      latest = java.util.Arrays.copyOf(v.buf.array(), len);
     notifyAll();
   }
   synchronized void finish() {
@@ -52,6 +74,16 @@ class Link extends Thread {
         int value = in.readInt();
         if (socket != s)
           return;
+        if (value < 0) {
+          long received = android.os.SystemClock.elapsedRealtimeNanos();
+          synchronized (this) {
+            if (measuring && socket == s) {
+              probe = value & 0x7fffffff;
+              probeReceived = received;
+            }
+          }
+          continue;
+        }
         // Only clients advertising periodic control updates get a read deadline.
         if ((value & (1 << 18)) != 0 && s instanceof javax.net.ssl.SSLSocket)
           ((javax.net.ssl.SSLSocket) s).setSoTimeout(8000);
@@ -80,6 +112,7 @@ class Link extends Thread {
         synchronized (this) {
           if (done || socket != s)
             return;
+          measuring = (value & (1 << 19)) != 0;
           vision.enabled = value & 65535;
           vision.requestVP = (value & 131072) != 0;
           preview = (value & 65536) != 0;
@@ -107,6 +140,7 @@ class Link extends Thread {
     }
   }
   public void run() {
+    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY);
     boolean wifi = owner.getIntent().getBooleanExtra("wifi", false);
     // Allow time for first pairing. Never keep an unattended camera running indefinitely.
     ui.postDelayed(stopIfOffline, wifi ? 180000 : 30000);
@@ -153,6 +187,8 @@ class Link extends Thread {
     Bitmap bmp = null;
     preview = false;
     synchronized (this) {
+      measuring = false;
+      probe = 0;
       picture = null;
       latest = null;
     }
@@ -171,8 +207,11 @@ class Link extends Thread {
           picture = null;
           meta = metadata;
         }
-        if (b != null)
+        if (b != null) {
+          if (b[0] == 1)
+            java.nio.ByteBuffer.wrap(b).putLong(15, android.os.SystemClock.elapsedRealtimeNanos());
           stream.write(b);
+        }
         if (preview && pic != null) {
           ByteArrayOutputStream bytes = new ByteArrayOutputStream();
           if (pic.length == 640 * 360 * 4) {

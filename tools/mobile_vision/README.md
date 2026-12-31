@@ -53,9 +53,33 @@ Pixel 8 Pro の 240 では室内での白飛びを抑えるため露出を約0.8
 - 既定は Home SSL です。SSL のマーカー配置を使う独自実装です。中央が黄色の ID 0〜15 に対応し、青チーム、ボール、フィールド線は検出しません。
 - Camera で映像を確認し、Overlay で ID と向きを重ねます。計測時は Camera をオフにすると認識結果だけが届きます。ID の選択は表示、CSV、UDP に反映し、runtime/selected.json に保存します。
 - 30、120、240 は撮影要求値です。240 では P20 Pro の画角の幅・高さが通常の約69%になります。Pixel 8 Pro の 240 は 120 とほぼ同じ画角で、120 より受信頻度が低く、照明によっては検出が途切れます。LIVE は PC の受信頻度です。モード変更時は一時的に出力が止まります。
-- X は画像右、Y は上、原点は画像中心。位置は mm、角度は右向きを 0 とする反時計回りの rad です。画面の角度表示は度です。表示範囲は 2000 × 1100 mm。端末のレンズ高 1540 mm、マーカー高は 0 番 100 mm、7 番 90 mm、ほか 30 mm を仮定しています。pixel_x と pixel_y は表示中の画角を 1280 × 720 に換算した座標です。自動校正はありません。設置ごとに既知の位置・距離・向きで確認してください。
+- X は画像右、Y は上、原点は画像中心。位置は mm、角度は右向きを 0 とする反時計回りの rad です。画面の角度表示は度です。表示範囲は 2000 × 1100 mm。既定では端末のレンズ高 1540 mm、マーカー高は 0 番 100 mm、7 番 90 mm、ほか 30 mm を仮定しています。pixel_x と pixel_y は表示中の画角を 1280 × 720 に換算した座標です。自動校正はありません。設置ごとに既知の位置・距離・向きで確認してください。
 - CSV で runtime/tracks/ に記録します。phone_capture は端末の画像取得処理開始時刻です。端末と PC の時計は同期していません。受信間隔には pc_monotonic を使用します。
 - PC は選択した検出を [SSL_WrapperPacket](https://github.com/RoboCup-SSL/ssl-protocol-defs/tree/fdd7988ac689d894479b4ec80ce054ba2e686836/proto/vision) の detection として UDP 127.0.0.1:10006 に転送します。TrackerWrapperPacket、Geometry は送信しません。Wi-Fi では到着間隔が空いた後にデータがまとまって届くことがあります。制御に使う場合は欠測や古いフレームを扱う処理が必要です。
+
+## 寸法補正と遅延計測
+
+Pixel 8 Pro では 120 の入力を 1280 × 720 にして処理と転送の待ちを減らします。240 は受信頻度との兼ね合いで、撮影から受信までの時間を優先するときの候補です。[今回の実測と限界](../../doc/work_log/active/2027-01-01-pixel8-metrology.md)を参照してください。
+
+ビューアーを終了し、更新した APK で計測します。Wi-Fi のときは端末で Home SSL WiFi を起動し、計測コマンドに `--wifi` を付けます。通常の USB 起動は自動です。
+
+~~~powershell
+uv run --locked tests/measure.py --mode 120 --seconds 20 --save runtime/120.json
+uv run --locked tests/measure.py --mode 240 --seconds 10 --save runtime/240.json
+uv run --locked tests/measure.py --mode 30 --seconds 10 --save runtime/30.json
+~~~
+
+- 先頭2秒を除外します。時刻の単位は表示が ms、保存する単調時計が ns です。sensor → rx は撮影時刻から PC 受信、t3 → rx は端末の書き込み直前から PC 受信です。30 と時刻基準が不明な端末では sensor を省略します。画面描画や PC からの UDP 転送は含みません。片道は往復の対称性を仮定した推定値です。
+- 診断時のみ制御ビット19で計測を要求し、負の制御値で同期番号を送ります。応答には時刻、通常のパケット、Home SSL では色円の中心を含めます。PC の UDP 転送は停止します。保存する座標は補正前です。標準出力の位置と静止ばらつきは有効な補正を使います。`--vp` は遅延の測定用です。
+- 設置ごとの補正には、固定した端末、床面のメジャー、静止した ID 0・2・3・7 を使います。同じ配置で背面の高解像度静止画と上記の Home SSL の記録を用意します。[入力例](tests/still.example.json)の値を今回の静止画に合わせて置き換え、`runtime/still.json` に保存します。画像左上原点の px で、cx・cy は基準中心、focal は静止画の焦点距離、ticks は印刷された0から1100 mmまで100 mm刻みの12点、markers は中心・前左・前右・後左・後右の順です。入力例を別の設置に流用しないでください。
+
+~~~powershell
+uv run --locked --with numpy tests/calibrate.py runtime/still.json --capture 120 runtime/120.json --capture 240 runtime/240.json --capture 30 runtime/30.json
+~~~
+
+結果を確認し、同じコマンドに `--usb`（現在の ADB 端末）、`--wifi`（ペアリング済み端末）、または両方を追加すると `runtime/calibration.json` を置き換えます。指定した接続とモードだけで有効です。ビューアーを再起動し、下端の Calibrated を確認してください。Default scale は既定値です。破損した設定では出力を止めます。
+
+補正時は静止画の中心を通る光線と床面の交点が原点です。マーカー高を考慮し、PC の俯瞰表示・CSV・UDP の位置と向きを変換します。プレビューと pixel_x・pixel_y、端末内の出力はそのままです。**カメラ・床面・ズームを変えた場合は設定ファイルを退避して再起動し、再校正してください。** 移動は自動検知できません。1本のメジャーだけでは直交方向の絶対位置精度は確定できません。
 
 ## Vision Processor を使う場合
 

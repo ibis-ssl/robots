@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src/pc"))
 
+import calibration
 import stream
 from protocol import Packet
 
@@ -79,6 +80,27 @@ class MobileVision(unittest.TestCase):
         self.assertAlmostEqual(robot.pixel_y, 215.5)
         self.assertAlmostEqual(robot.x, 100 * 1440 / 950, places=4)
         self.assertAlmostEqual(robot.y, 100 * 1440 / 950, places=4)
+
+    def test_calibrated_udp_preserves_preview_pixels(self):
+        stream.configure(1, True)
+        meta = struct.pack(">H", len(self.raw)) + self.raw + b"jpeg"
+        preview = b"\0" + struct.pack(">I", len(meta)) + meta
+        mapping = calibration.Calibration(
+            calibration.Plane(640, 360, 1000, 1600, 0, 0), [[1, 0, 0], [0, 1, 0]]
+        )
+        with patch.object(calibration, "load", return_value=mapping):
+            _, d = next(self.receive([preview + self.raw]))
+        raw = stream.image_frame[1].robots_yellow[0]
+        actual = d.robots_yellow[0]
+        self.assertEqual(actual.pixel_x, raw.pixel_x)
+        self.assertEqual(actual.pixel_y, raw.pixel_y)
+        self.assertNotEqual(actual.x, raw.x)
+        self.assertAlmostEqual(actual.x, 144.5 * 1.5)
+        self.assertAlmostEqual(actual.y, 144.5 * 1.5)
+        self.assertAlmostEqual(actual.orientation, raw.orientation)
+        self.assertEqual(
+            Packet.FromString(self.udp.sendto.call_args.args[0]).detection, d
+        )
 
     def test_fragmented_and_coalesced(self):
         stream.configure(129, False)

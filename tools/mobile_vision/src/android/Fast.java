@@ -13,7 +13,8 @@ import android.widget.TextView;
 import java.nio.*;
 import java.util.*;
 public class Fast extends Activity {
-  HandlerThread thread = new HandlerThread("highspeed");
+  HandlerThread thread = new HandlerThread("highspeed", android.os.Process.THREAD_PRIORITY_DISPLAY);
+  boolean raw, realtime;
   Handler h;
   TextView text;
   int fps, w, both, frames, n;
@@ -37,7 +38,7 @@ public class Fast extends Activity {
     ByteBuffer pixels = ByteBuffer.allocateDirect(640 * 360 * 4);
     byte[] mask = new byte[640 * 360];
     boolean vp, preview;
-    long t;
+    long t, sensor, entry;
     double cap;
   }
   // One buffer each for capture, pending and recognition. Never queue old frames.
@@ -89,7 +90,9 @@ public class Fast extends Activity {
     // Pixel 8 Pro keeps the same field of view at 120 and 240 fps.
     v.zoom = fps == 240 && !"husky".equals(Build.DEVICE) ? 1.445 : 1;
     v.vp.verifyColors = "husky".equals(Build.DEVICE);
-    w = fps == 120 ? 1920 : 1280;
+    // On Pixel the 720p stream avoids scaling a 1080p frame for the same mask.
+    w = fps == 120 && !"husky".equals(Build.DEVICE) ? 1920 : 1280;
+    raw = getIntent().getBooleanExtra("raw", false);
     for (int i = 0; i < 3; i++) pool.add(new Slot());
     recognizer.start();
     thread.start();
@@ -223,6 +226,9 @@ public class Fast extends Activity {
         st.updateTexImage();
     }, h);
     CameraManager manager = (CameraManager) getSystemService(CAMERA_SERVICE);
+    realtime = Integer.valueOf(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME)
+                   .equals(manager.getCameraCharacteristics("0").get(
+                       CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE));
     log("opening " + fps);
     manager.openCamera("0", new CameraDevice.StateCallback() {
       public void onDisconnected(CameraDevice c) {
@@ -286,6 +292,7 @@ public class Fast extends Activity {
     exposure = value;
   }
   void frame() {
+    long entry = SystemClock.elapsedRealtimeNanos();
     long t = System.nanoTime();
     double cap = System.currentTimeMillis() / 1000.;
     st.updateTexImage();
@@ -301,7 +308,7 @@ public class Fast extends Activity {
     if (last == st.getTimestamp())
       return;
     last = st.getTimestamp();
-    if (getIntent().getBooleanExtra("raw", false)) {
+    if (raw) {
       frames++;
       long dt = t - start;
       if (dt > 2000000000L) {
@@ -319,6 +326,8 @@ public class Fast extends Activity {
     }
     f.vp = v.requestVP;
     f.preview = link.wantFrame();
+    f.entry = entry;
+    f.sensor = realtime ? last : 0;
     f.t = t;
     f.cap = cap;
     ByteBuffer pixels = f.pixels;
@@ -348,6 +357,7 @@ public class Fast extends Activity {
     }
   }
   void recognize(Slot f) {
+    long recognition = SystemClock.elapsedRealtimeNanos();
     long t = f.t;
     double cap = f.cap;
     ByteBuffer pixels = f.pixels;
@@ -364,7 +374,7 @@ public class Fast extends Activity {
     if (closed || v.requestVP != f.vp)
       return;
     int size = v.packet(++n, cap);
-    link.push(v, size);
+    link.push(v, size, f.sensor, f.entry, recognition);
     if (sendImage) {
       pixels.rewind();
       pixels.get(rgba);
