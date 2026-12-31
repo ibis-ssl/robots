@@ -75,6 +75,17 @@ public class PatternTest {
       if (v.bits != 0)
         throw new AssertionError("Pixel thresholds leaked into P20 profile");
     }
+    // Off-axis P20 crop: the first patch is pink for ID 0, green for ID 1.
+    Arrays.fill(rgba.array(), (byte) 0);
+    int px = (int) (320 + 1.445 * (-120 + 35 * 475. / 1450));
+    int py = (int) (180 + 1.445 * (-65 - 55 * 475. / 1450));
+    for (int j = py - 2; j <= py + 2; j++)
+      for (int i = px - 2; i <= px + 2; i++) rgba.putInt((640 * j + i) * 4, 0xfa83dfff);
+    if (VP.conflicts(rgba, null, 0, 400, 230, 0, 1.445) ||
+        !VP.conflicts(rgba, null, 1, 400, 230, 0, 1.445))
+      throw new AssertionError("crop colour check");
+    if (!VP.conflicts(rgba, null, 0, 320, 150, 0, 1.445))
+      throw new AssertionError("unconfirmed edge match");
     // The same field position projects to a different pixel only on cropped cameras.
     v.zoom = 1.445;
     v.x[0] = 740;

@@ -52,6 +52,39 @@ class Metrology(unittest.TestCase):
         with self.assertRaises(ValueError):
             calibrate.fit(data)
 
+    @unittest.skipUnless(
+        importlib.util.find_spec("numpy"), "use uv run --with numpy for odometry"
+    )
+    def test_feedback_integral_and_validation(self):
+        import compare_odometry as odom
+        import numpy as np
+
+        p = {
+            "mouse_odom_x": 0.05,
+            "mouse_odom_y": 0,
+            "global_odom_speed_x": 0.1,
+            "global_odom_speed_y": 0,
+            "local_odom_speed_mvf_x": 0.1,
+            "local_odom_speed_mvf_y": 0,
+            "imu_yaw_deg": 0,
+        }
+        fb = [
+            (i * 0.008, {**p, "tx_cycle_count": (254 + i) % 256}, "hold")
+            for i in (0, 1, 3, 4)
+        ]
+        _, xy, period, ticks = odom.reconstruct(fb)
+        self.assertAlmostEqual(period, 0.008)
+        self.assertEqual(ticks.tolist(), [1, 2, 1])
+        np.testing.assert_allclose(xy[-1, :, 0], [50, 3.2, 3.2, 3.2])
+        with self.assertRaises(ValueError):
+            odom.reconstruct([*fb, fb[-1]])
+        ref = np.array([[100.0, 0.0], [0.0, 100.0], [-100.0, 0.0], [0.0, -100.0]])
+        runs = {k: np.stack([ref, ref / 2, ref * 1.1], axis=1) for k in (1, 2)}
+        results = list(odom.cross_validate(runs))
+        self.assertEqual(len(results), 4)
+        for result in results:
+            self.assertAlmostEqual(result[-1], 0.0)
+
     def test_tilted_plane(self):
         camera = calibration.Plane(640, 360, 900, 1500, 0.6, 0)
         self.assertEqual(camera.project(640, 360), (0, 0))
@@ -81,6 +114,61 @@ class Metrology(unittest.TestCase):
             file.write_text(json.dumps(data))
             with self.assertRaises(ValueError):
                 calibration.load(b"usb", 120, file)
+
+    def test_save_keeps_other_connections(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "calibration.json"
+            old = {
+                "devices": [calibration.device_key(d) for d in (b"first", b"wifi")],
+                "plane": asdict(calibration.Plane(640, 360, 900, 1500, 0, 0)),
+                "modes": {"120": [[1, 0, 0], [0, 1, 0]]},
+            }
+            file.write_text(json.dumps(old))
+            other = {
+                **old,
+                "devices": [calibration.device_key(b"second")],
+                "plane": {**old["plane"], "height": 1400},
+            }
+            calibration.save(other, file)
+            self.assertEqual(calibration.load(b"first", 120, file).plane.height, 1500)
+            self.assertEqual(calibration.load(b"second", 120, file).plane.height, 1400)
+            calibration.save(
+                {**other, "devices": [calibration.device_key(b"wifi")]}, file
+            )
+            self.assertEqual(calibration.load(b"first", 120, file).plane.height, 1500)
+            self.assertEqual(calibration.load(b"wifi", 120, file).plane.height, 1400)
+            self.assertIsNone(calibration.load(b"third", 120, file))
+
+    @unittest.skipUnless(
+        importlib.util.find_spec("numpy"), "use uv run --with numpy to test fitting"
+    )
+    def test_crop_maps_visible_pixels_to_original_still(self):
+        import calibrate
+        import numpy as np
+
+        matrix = np.array([[3.0, 0.1], [0.0, 3.0], [10.0, 30.0]])
+
+        def row(z):
+            return {
+                "poses": {
+                    "7": [
+                        100 * 1450 / 950,
+                        -50 * 1450 / 950,
+                        0,
+                        640 + 100 * z,
+                        360 + 50 * z,
+                        90,
+                    ]
+                }
+            }
+
+        for z in (1.0, 1.445):
+            m = calibrate.pixel_affine(matrix, [row(z)])
+            np.testing.assert_allclose(
+                np.array(m) @ [640 + 100 * z, 360 + 50 * z, 1], [740, 410, 1] @ matrix
+            )
+        with self.assertRaises(ValueError):
+            calibrate.pixel_affine(matrix, [row(1), row(1.445)])
 
     def test_clock_subtracts_phone_wait_and_discards_late_tail(self):
         def row(ack, elapsed, outward, back):

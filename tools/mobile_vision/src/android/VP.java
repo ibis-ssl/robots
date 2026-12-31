@@ -13,12 +13,27 @@ class VP {
   // Guard against a tracked hypothesis retaining the wrong ID after glare.
   // Check only strong contradictory evidence. A missing patch is not a new ID.
   static boolean conflicts(ByteBuffer rgba, byte[] nv21, int id, double x, double y, double theta) {
-    double c = Math.cos(theta) * 475 / 1450, s = Math.sin(theta) * 475 / 1450;
+    return conflicts(rgba, nv21, id, x, y, theta, 1.);
+  }
+  static boolean conflicts(ByteBuffer rgba, byte[] nv21, int id, double x, double y, double theta,
+      double zoom) {
+    // Native poses use full-frame coordinates even when the P20 stream is cropped.
+    x = 640 + (x - 640) * zoom;
+    y = 360 + (y - 360) * zoom;
+    double c = Math.cos(theta) * 475 * zoom / 1450, s = Math.sin(theta) * 475 * zoom / 1450;
+    // Near the edge a clipped satellite can be replaced by a false match.
+    boolean edge = zoom > 1 && (x < 90 || x >= 1190 || y < 90 || y >= 630);
     for (int k = 0; k < 4; k++) {
       int u = (int) (x * .5 + c * Vision.F[k] - s * Vision.L[k]);
       int v = (int) (y * .5 - s * Vision.F[k] - c * Vision.L[k]);
-      if (u < 2 || v < 2 || u >= 638 || v >= 358)
-        continue;
+      if (u < 2 || v < 2 || u >= 638 || v >= 358) {
+        if (!edge)
+          continue;
+        if (u < -4 || v < -4 || u >= 644 || v >= 364)
+          return true;
+        u = Math.max(2, Math.min(637, u));
+        v = Math.max(2, Math.min(357, v));
+      }
       int pink = 0, green = 0;
       for (int j = v - 2; j <= v + 2; j++)
         for (int i = u - 2; i <= u + 2; i++) {
@@ -40,7 +55,10 @@ class VP {
               green++;
           }
         }
-      if (((Vision.CODES[id] & (1 << k)) != 0 ? pink : green) >= 16)
+      boolean expectGreen = (Vision.CODES[id] & (1 << k)) != 0;
+      if (edge && (expectGreen ? green : pink) < 10)
+        return true;
+      if ((expectGreen ? pink : green) >= 16)
         return true;
     }
     return false;
@@ -70,7 +88,7 @@ class VP {
       for (int i = 0; i < 16; i++)
         if ((bits & (1 << i)) != 0) {
           if (verifyColors &&
-              conflicts(rgba, nv21, i, poses[i * 4], poses[i * 4 + 1], poses[i * 4 + 2])) {
+              conflicts(rgba, nv21, i, poses[i * 4], poses[i * 4 + 1], poses[i * 4 + 2], v.zoom)) {
             rejected |= 1 << i;
             continue;
           }

@@ -56,11 +56,36 @@ class Calibration:
         robot.orientation = math.atan2(ahead[1] - v, ahead[0] - u)
 
 
+def profiles(path):
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise TypeError("Invalid calibration file")
+    return data.get("profiles", [data])
+
+
+def save(profile, path=PROFILE):
+    # Preserve the calibration of other USB devices and paired certificates.
+    remaining = []
+    for old in profiles(path):
+        keys = [k for k in old["devices"] if k not in profile["devices"]]
+        if keys:
+            remaining.append({**old, "devices": keys})
+    path.parent.mkdir(exist_ok=True, parents=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(
+        json.dumps({"profiles": [*remaining, profile]}, indent=2, allow_nan=False)
+    )
+    tmp.replace(path)
+
+
 def load(identity, mode, path=PROFILE):
     if not identity or not path.exists():
         return None
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if device_key(identity) not in data["devices"] or str(mode) not in data["modes"]:
+    key = device_key(identity)
+    data = next((p for p in profiles(path) if key in p["devices"]), None)
+    if data is None or str(mode) not in data["modes"]:
         return None
     plane = Plane(**data["plane"])
     if not (

@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src/pc"))
-from calibration import PROFILE, Calibration, Plane, device_key
+from calibration import PROFILE, Calibration, Plane, device_key, save
 
 # Vision.match ordering: centre, front left/right, rear left/right.
 LAYOUT = [(0, 0), (35, 55), (35, -55), (-55, 35), (-55, -35)]
@@ -161,7 +161,30 @@ def register(still, camera, mode, path):
                     for v in [900 + errors[-1], rms(unseen), max(abs(unseen))]
                 ],
             )
-    return mapping.affine
+    return pixel_affine(matrix, rows)
+
+
+def pixel_affine(matrix, rows):
+    # Vision.components reports full-frame patch coordinates. The SSL pixel
+    # fields reflect the crop (notably P20 Pro at 240 fps). Recover the zoom
+    # from the two coordinate fields of the same detection.
+    ratios = []
+    for row in rows:
+        for x, y, _, u, v, h in row["poses"].values():
+            if math.hypot(x, y) > 80:
+                ratios.append(
+                    math.hypot(u - 640, v - 360) * (1540 - h) / (950 * math.hypot(x, y))
+                )
+    if not ratios:
+        raise ValueError("Missing off-centre detection for zoom")
+    zoom = float(np.median(ratios))
+    if not 0.95 < zoom < 2 or np.std(ratios) > 0.001:
+        raise ValueError("Inconsistent capture zoom")
+    print("pixel zoom", round(zoom, 4))
+    matrix = matrix.copy()
+    matrix[2] += (1 - 1 / zoom) * (np.array([640, 360]) @ matrix[:2])
+    matrix[:2] /= zoom
+    return matrix.T.tolist()
 
 
 def main():
@@ -198,10 +221,7 @@ def main():
         devices.append(device_key(Wireless().certificate))
     if devices:
         profile = {"plane": asdict(camera), "modes": modes, "devices": devices}
-        PROFILE.parent.mkdir(exist_ok=True)
-        tmp = PROFILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(profile, indent=2, allow_nan=False))
-        tmp.replace(PROFILE)
+        save(profile)
         print("Enabled", PROFILE)
 
 

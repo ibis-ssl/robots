@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-01 | [P20 Pro の縦横寸法補正と Orion 7番の Vision・マウス・車輪 odom 比較](work_log/active/2027-01-01-p20-odometry.md) |
 | 2027-01-01 | [Pixel 8 Pro の縦横メジャーによる Y 方向の寸法補正](work_log/active/2027-01-01-pixel8-vertical.md) |
 | 2027-01-01 | [Pixel 8 Pro のメジャーによる寸法補正と受信遅延の短縮](work_log/active/2027-01-01-pixel8-metrology.md) |
 | 2027-01-01 | [Pixel 8 Pro の検出と通信復帰を安定化](work_log/active/2027-01-01-pixel8-stability.md) |
