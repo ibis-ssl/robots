@@ -39,8 +39,8 @@ try {
   & ./build/dual_atlas_test.exe
   if ($LASTEXITCODE -ne 0) { throw "Atlas tests failed" }
   foreach ($width in @(760,1015)) {
-    foreach ($fixed in @(0,1)) {
-      & $Compiler -std=c11 -O2 -Wall -Wextra -Werror -DDUAL_HOST_TEST "-DDUAL_SEEK_WIDTH_DEG=$width" "-DDUAL_SEEK_FIXED_1500=$fixed" -I Core/Dual -I Core/Inc tests/dual_seek_test.c Core/Dual/dual_seek.c Core/Dual/dual_atlas.c Core/Dual/dual_debug_control.c Core/Dual/dual_control.c Core/Dual/dual_settings.c Core/Src/calibration_motion.c -o build/dual_seek_test.exe
+    foreach ($fixed in @(0,1500,1800)) {
+      & $Compiler -std=c11 -O2 -Wall -Wextra -Werror -DDUAL_HOST_TEST "-DDUAL_SEEK_WIDTH_DEG=$width" "-DDUAL_SEEK_FIXED_MA=$fixed" -I Core/Dual -I Core/Inc tests/dual_seek_test.c Core/Dual/dual_observer.c Core/Dual/dual_seek.c Core/Dual/dual_atlas.c Core/Dual/dual_debug_control.c Core/Dual/dual_control.c Core/Dual/dual_settings.c Core/Src/calibration_motion.c -o build/dual_seek_test.exe
       if ($LASTEXITCODE -ne 0) { throw "Atlas seek compile failed" }
       & ./build/dual_seek_test.exe
       if ($LASTEXITCODE -ne 0) { throw "Atlas seek tests failed" }

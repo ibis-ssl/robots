@@ -226,9 +226,9 @@ void dualDebugTick(dual_control_t *c,const dual_settings_t *s,const dual_input_t
         if(g->seek.position_active) {
           a->duty_command=steeringPosition(g,&s->steering[i],g->seek.center_error*DEG,.35f);
         }
-#if DUAL_SEEK_FIXED_1500
+#if DUAL_SEEK_FIXED_MA
         /* 初期校正の駆動中は失速時も同じ上限。待機・反転・停止時には残さない。 */
-        a->current_limit=a->duty_command!=0.f?1.5f:DUAL_DEFAULT_CURRENT_A;
+        a->current_limit=a->duty_command!=0.f?DUAL_SEEK_FIXED_MA/1000.f:DUAL_DEFAULT_CURRENT_A;
 #else
         /* 2 kHzで10 msごとに一段上げ、条件が外れれば即時1 Aへ戻す。 */
         a->current_limit=g->seek.loaded_ticks>=40?1.5f:(g->seek.loaded_ticks>=20?1.25f:1.f);

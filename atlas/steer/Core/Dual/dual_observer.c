@@ -84,7 +84,7 @@ static void sample(trace_t *t,const dual_axis_t *a,const dual_input_t *in,
 #if DUAL_SEEK_WIDTH_DEG
     /* 初期化のphaseは1〜3。上位2 bitにその時点の設定電流段を保存。 */
     if(kind==DBG_INITIALISE)
-      w[4]|=(a->current_limit>1.4f?2U:(a->current_limit>1.1f?1U:0U))<<22;
+      w[4]|=(a->current_limit>1.65f?3U:a->current_limit>1.4f?2U:a->current_limit>1.1f?1U:0U)<<22;
 #endif
     t->total++;
   }
@@ -97,7 +97,7 @@ void dualObserverTick(const dual_control_t *c,const dual_input_t in[2],
     unsigned mode=g->mode==DBG_PAUSED?DBG_INITIALISE:g->mode;
     if(c->gui.source!=DBG_ATLAS || (mode!=DBG_INITIALISE && mode!=DBG_ANGLE))mode=0;
     bool starting=false;
-#if DUAL_SEEK_WIDTH_DEG && !DUAL_SEEK_FIXED_1500
+#if DUAL_SEEK_WIDTH_DEG && !DUAL_SEEK_FIXED_MA
     starting=mode==DBG_INITIALISE && !g->seek.running && g->seek.loaded_ticks>=20;
 #endif
     sample(&trace[i],&c->axis[i],&in[i],mode,mode==DBG_INITIALISE?g->motion.state:0,

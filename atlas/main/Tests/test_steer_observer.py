@@ -8,12 +8,12 @@ from main_diagnostics.read_steer_observer import decode, read_chunk
 
 class ObserverTests(unittest.TestCase):
     def test_current_steps_keep_phase(self):
-        for step in range(3):
+        for step, ma in enumerate((1000, 1250, 1500, 1800)):
             header = [0]*12
             header[2] = 2
             row, = decode([100, 0, 0, 0, (step << 22) | (3 << 20) | (1 << 19)], header)
             self.assertEqual((row["start_assist"], row["pwm_mask"]), (1, 0))
-            self.assertEqual((row["phase"], row["init_limit_ma"]), (3, 1000 + 250*step))
+            self.assertEqual((row["phase"], row["init_limit_ma"]), (3, ma))
 
     def test_retry_partial_reply(self):
         sock = Mock()

@@ -1,7 +1,9 @@
 /* 2 kHzで実際のCAN受理・端探索・時間枠を通す。摩擦と慣性は合成入力。 */
 #include "dual_atlas.h"
 #include "dual_debug_control.h"
+#include "dual_observer.h"
 #include <assert.h>
+#define SEEK_MAX_A (DUAL_SEEK_FIXED_MA==1800 ? 1.8f : 1.5f)
 #include <math.h>
 #include <stdio.h>
 
@@ -60,7 +62,7 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
     dualAtlasAfterTick(&a,&c,in,now);
     float duty=c.axis[0].output;
     float limit=c.axis[0].current_limit;
-    assert(fabsf(duty)<=.35001f && limit<=1.5f && !c.axis[1].output);
+    assert(fabsf(duty)<=.35001f && limit<=SEEK_MAX_A && !c.axis[1].output);
     dual_debug_axis_t *axis=&c.gui.axis[0];
     if(axis->seek.position_active && !axis->initialised) {
       assert(axis->motion.state==3 && !axis->motion.paused);
@@ -75,9 +77,9 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
     if(fault==BACK_OFFLINE && backed)request[0]=ATLAS_COAST;
     assert(axis->seek.contacts<=4);
     if(last_phase!=axis->motion.state) { last_phase=axis->motion.state;start_ticks=high_ticks=0; }
-    if(DUAL_SEEK_FIXED_1500) {
-      if(limit!=(duty!=0.f?1.5f:DUAL_DEFAULT_CURRENT_A))printf("fault %d tick %u err %d limit %.2f duty %.3f mode %u\n",fault,k,c.error,limit,duty,axis->mode);
-      assert(limit==(duty!=0.f?1.5f:DUAL_DEFAULT_CURRENT_A));
+    if(DUAL_SEEK_FIXED_MA) {
+      if(limit!=(duty!=0.f?SEEK_MAX_A:DUAL_DEFAULT_CURRENT_A))printf("fault %d tick %u err %d limit %.2f duty %.3f mode %u\n",fault,k,c.error,limit,duty,axis->mode);
+      assert(limit==(duty!=0.f?SEEK_MAX_A:DUAL_DEFAULT_CURRENT_A));
       assert(c.axis[1].current_limit==DUAL_DEFAULT_CURRENT_A);
       if(duty!=0.f) {
         assert(axis->mode==DBG_INITIALISE);
@@ -211,10 +213,19 @@ static void currentStep(void) {
     dualControlTick(&c,&s,in,now,k*500);
     dualAtlasAfterTick(&a,&c,in,now);
     assert(!c.error);
-    if(k==430)assert(c.axis[0].current_limit==1.5f);
-    if(DUAL_SEEK_FIXED_1500) {
-      assert(c.axis[0].current_limit==(k<200?1.f:1.5f));
+    dualObserverTick(&c,in,(const int16_t[2]){0},24.f,k*500);
+    if(k==430)assert(c.axis[0].current_limit==SEEK_MAX_A);
+    if(DUAL_SEEK_FIXED_MA) {
+      assert(c.axis[0].current_limit==(k<200?1.f:SEEK_MAX_A));
     } else if(k<=200 || k>=434)assert(c.axis[0].current_limit==1.f);
+  }
+  c.gui.source=DBG_NONE;
+  dualObserverTick(&c,in,(const int16_t[2]){0},24.f,441*500);
+  uint32_t value;
+  assert(dualObserverRead(0,OBS_HEAD+4,&value) && ((value>>22)&3U)==0);
+  if(DUAL_SEEK_FIXED_MA) {
+    assert(dualObserverRead(0,OBS_HEAD+16*OBS_WORDS+4,&value));
+    assert(((value>>22)&3U)==(DUAL_SEEK_FIXED_MA==1800?3U:2U));
   }
 }
 /* 1度1024 count。区間の停止中も累積上限の直前は許可し、境界で打ち切る。 */
@@ -395,5 +406,5 @@ int main(void) {
     assert(simulate(stroke,977.61f-stroke*.5f,4500,.1f,.012f,RETRY_OK,5.83));
   }
   assert(saw_position && saw_trim);
-  assert(passed==total && peak<800 && (saw_mid!=DUAL_SEEK_FIXED_1500) && saw_high);
+  assert(passed==total && peak<800 && (saw_mid==(DUAL_SEEK_FIXED_MA==0)) && saw_high);
 }

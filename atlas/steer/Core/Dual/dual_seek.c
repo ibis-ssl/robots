@@ -60,7 +60,7 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
   calibration_motion_t *m=&g->motion;
   dual_seek_t *p=&g->seek;
   p->position_active=false;
-#if !DUAL_SEEK_FIXED_1500
+#if !DUAL_SEEK_FIXED_MA
   uint8_t loaded=p->loaded_ticks;
   p->loaded_ticks=0;
 #endif
@@ -98,7 +98,7 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
   float speed=-(float)diff(count,p->previous[p->index])*scale*500.f;
   p->previous[p->index]=count;
   p->index=(p->index+1U)&3U;
-#if !DUAL_SEEK_FIXED_1500
+#if !DUAL_SEEK_FIXED_MA
   float rise=fabsf(speed)-fabsf(p->previous_speed);
   p->previous_speed=speed;
 #endif
@@ -188,7 +188,7 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
   p->load=fminf(.35f-base,fmaxf(-base,p->load+fminf(.002f,delta)));
   /* 持続する走行抵抗への補助。毎周期失効が既定で、停止や反転へ持ち越さない。 */
   float duty=base+p->load;
-#if !DUAL_SEEK_FIXED_1500
+#if !DUAL_SEEK_FIXED_MA
   bool loaded_now=duty>=.22f && in->current>=.3f && rise<15.f;
   if(!p->running && !p->start_spent && now-p->phase_start<200U) {
     /* 各方向の始動だけに使える単発の40 ms。動き出し・逆行・除荷で終了。 */

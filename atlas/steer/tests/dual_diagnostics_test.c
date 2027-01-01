@@ -56,6 +56,11 @@ int main(void)
   assert(test_tim1.CCR1 == 4200 && test_tim1.CCR2 == 0);
   assert(test_tim15.CCR1 == 2100 && test_tim15.CCR2 == 0);
   assert(test_dac.DHR12R2 == 1861 && test_dac.DHR12R1 == 3722);
+  c.axis[0].current_limit = c.axis[1].current_limit = 1.8f;
+  dualBoardOutput(&c);
+  assert(test_dac.DHR12R2 == 3350 && test_dac.DHR12R1 == 3350);
+  c.axis[0].current_limit = 1;
+  c.axis[1].current_limit = 2;
   for (unsigned count = 0; count < 8400; count++) {
     int m0_in1 = count >= test_tim1.CCR2, m0_in2 = count >= test_tim1.CCR1;
     int m1_in1 = count >= test_tim15.CCR1, m1_in2 = count >= test_tim15.CCR2;

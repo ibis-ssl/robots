@@ -28,8 +28,18 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS TRUE)
 project(${CMAKE_PROJECT_NAME})
 set(DUAL_SEEK_WIDTH_DEG "0" CACHE STRING "Experimental Atlas velocity homing: mechanism stroke in degrees, 0 keeps standard homing")
 option(DUAL_SEEK_FIXED_1500 "Experimental Atlas homing with fixed 1.5 A drive limit" OFF)
-if(DUAL_SEEK_FIXED_1500 AND DUAL_SEEK_WIDTH_DEG STREQUAL "0")
-    message(FATAL_ERROR "Fixed 1.5 A requires experimental Atlas homing")
+set(DUAL_SEEK_FIXED_MA "0" CACHE STRING "Atlas homing current in mA: 0 (staged), 1500 or 1800")
+if(DUAL_SEEK_FIXED_1500)
+    if(NOT DUAL_SEEK_FIXED_MA STREQUAL "0")
+        message(FATAL_ERROR "Use only one fixed homing current option")
+    endif()
+    set(DUAL_SEEK_FIXED_MA "1500")
+endif()
+if(NOT DUAL_SEEK_FIXED_MA MATCHES "^(0|1500|1800)$")
+    message(FATAL_ERROR "Invalid fixed homing current")
+endif()
+if(NOT DUAL_SEEK_FIXED_MA STREQUAL "0" AND DUAL_SEEK_WIDTH_DEG STREQUAL "0")
+    message(FATAL_ERROR "Fixed current requires experimental Atlas homing")
 endif()
 if(NOT DUAL_SEEK_WIDTH_DEG MATCHES "^(0|[1-9][0-9][0-9][0-9]?)$")
     message(FATAL_ERROR "Invalid homing width")
@@ -85,7 +95,7 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE OFW_VERSION_ONLY)
 # Add project symbols (macros)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     DUAL_SEEK_WIDTH_DEG=${DUAL_SEEK_WIDTH_DEG}
-    DUAL_SEEK_FIXED_1500=$<BOOL:${DUAL_SEEK_FIXED_1500}>
+    DUAL_SEEK_FIXED_MA=${DUAL_SEEK_FIXED_MA}
     DUAL_NO_MOTOR_TEST=$<BOOL:${DUAL_NO_MOTOR_TEST}>
 )
 

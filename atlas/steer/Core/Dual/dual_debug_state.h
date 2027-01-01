@@ -5,8 +5,11 @@
 #ifndef DUAL_SEEK_WIDTH_DEG
 #define DUAL_SEEK_WIDTH_DEG 0
 #endif
-#ifndef DUAL_SEEK_FIXED_1500
-#define DUAL_SEEK_FIXED_1500 0
+#ifndef DUAL_SEEK_FIXED_MA
+#define DUAL_SEEK_FIXED_MA 0
+#endif
+#if DUAL_SEEK_FIXED_MA && (!DUAL_SEEK_WIDTH_DEG || (DUAL_SEEK_FIXED_MA != 1500 && DUAL_SEEK_FIXED_MA != 1800))
+#error Unsupported fixed Atlas homing current
 #endif
 #if DUAL_SEEK_WIDTH_DEG
 #if DUAL_SEEK_WIDTH_DEG < 612 || DUAL_SEEK_WIDTH_DEG > 1068
