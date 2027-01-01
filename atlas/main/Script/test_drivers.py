@@ -110,4 +110,5 @@ for scenario in ('agile', 'efficient', 'same', 'large', 'preposition', 'unwind',
     subprocess.run([str(exe), 'allocation', scenario], check=True, cwd=out)
 subprocess.run([str(exe), 'uart-cal'], check=True, cwd=out)
 subprocess.run([str(exe), 'rtt-upper-cal'], check=True, cwd=out)
+subprocess.run([str(exe), 'rtt-init-expired'], check=True, cwd=out)
 subprocess.run([str(exe), 'power-fw'], check=True, cwd=out)

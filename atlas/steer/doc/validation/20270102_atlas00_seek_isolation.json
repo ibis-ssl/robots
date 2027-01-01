@@ -1,0 +1,308 @@
+{
+  "date": "2027-01-02",
+  "revision": "7f68692",
+  "setup": "Atlas 0 Main v54 A, Steer v7, no motor commands, ST-Link SWD, RTT OBS index 0 size 1 at ID 0x5D0",
+  "main_sha256": "2fadd5ba5a16284bc3a38501ff561c15990354ba8e5233b6c374d9563f8371a9",
+  "saved_ram": {
+    "tick": 574411,
+    "motionAt": 70620,
+    "lastState": 82620,
+    "lastStop": 82680,
+    "initWaiting": 15,
+    "initObserved": 15,
+    "stopRepeats": [
+      0,
+      0
+    ],
+    "cccr": [
+      4160,
+      4160
+    ],
+    "txSubmitted": [
+      4620,
+      39984
+    ],
+    "txDropped": [
+      0,
+      2
+    ],
+    "txErrors": [
+      0,
+      0
+    ],
+    "busOff": [
+      0,
+      0
+    ]
+  },
+  "stats_fields": [
+    "ms",
+    "bus0 then bus1: tx_submitted tx_buffered tx_dropped tx_errors rx_received rx_dropped rx_invalid rx_errors rx_lost bus_off_events"
+  ],
+  "notes": "One word per read. Main retries after 3 ms if no matching reply. Counts with TXBCF are lower bounds. Same OBS signature, sequence and slot before/after register sample, TXBRP=0, TXBCF=1, TXBTO=0. Busy slots may be overwritten. These are diagnostic requests, not INIT or COAST.",
+  "sets": [
+    {
+      "method": "alternating",
+      "raw_sha256": "be8219ad8790d0da005bc68e912c99cc71114f6c18c1bb5beae3430be8a97f27",
+      "before": [
+        687893,
+        4638,
+        0,
+        0,
+        0,
+        1812056,
+        0,
+        0,
+        0,
+        0,
+        0,
+        45677,
+        0,
+        2,
+        0,
+        2635108,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "after": [
+        704548,
+        4821,
+        0,
+        0,
+        0,
+        1855998,
+        0,
+        0,
+        0,
+        0,
+        0,
+        46745,
+        0,
+        2,
+        0,
+        2698948,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "start": "MAIN ms=687882 mode=0 state=0 cal=0 esc=F range=0 target=0 rpm=0,0,0,10 ma=0,0,0,0 boot=1",
+      "stop": "MAIN ms=704540 mode=0 state=0 cal=0 esc=F range=0 target=0 rpm=0,0,0,-4 ma=0,0,0,0 boot=1",
+      "buses": [
+        {
+          "bus": 1,
+          "read_count": 150,
+          "interval_median_ms": 108,
+          "retries": 26,
+          "sent_minus_first_ms": {
+            "0": 124,
+            "3": 22,
+            "6": 3,
+            "15": 1
+          },
+          "observed_cancelled_slots": 14,
+          "requests_with_cancelled_and_sent": 13,
+          "example": {
+            "seq": 3,
+            "at": 688141,
+            "sent": 688144,
+            "pre": [
+              66587348,
+              33032916,
+              66587348
+            ],
+            "post": [
+              66587348,
+              33032916,
+              66587348
+            ],
+            "pending": 0,
+            "done": 3,
+            "cancel": 4,
+            "ok": true,
+            "bus": 0,
+            "age": 3,
+            "stable": [
+              0,
+              2
+            ]
+          }
+        },
+        {
+          "bus": 2,
+          "read_count": 150,
+          "interval_median_ms": 109,
+          "retries": 49,
+          "sent_minus_first_ms": {
+            "0": 101,
+            "3": 30,
+            "6": 9,
+            "9": 5,
+            "12": 3,
+            "15": 2
+          },
+          "observed_cancelled_slots": 3,
+          "requests_with_cancelled_and_sent": 3,
+          "example": {
+            "seq": 58,
+            "at": 691299,
+            "sent": 691308,
+            "pre": [
+              989334228,
+              256,
+              989334228
+            ],
+            "post": [
+              989334228,
+              256,
+              989334228
+            ],
+            "pending": 0,
+            "done": 3,
+            "cancel": 4,
+            "ok": true,
+            "bus": 1,
+            "age": 9,
+            "stable": [
+              0,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "method": "per bus",
+      "raw_sha256": "29afc228474231bf6a7937b6176b1d596c4d56ec53c0aad70ea489a25a786256",
+      "before": [
+        752079,
+        4821,
+        0,
+        0,
+        0,
+        1981042,
+        0,
+        0,
+        0,
+        0,
+        0,
+        49122,
+        0,
+        2,
+        0,
+        2880568,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "after": [
+        776077,
+        4964,
+        0,
+        0,
+        0,
+        2044271,
+        0,
+        0,
+        0,
+        0,
+        0,
+        50526,
+        0,
+        2,
+        0,
+        2972413,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "start": "MAIN ms=752070 mode=0 state=0 cal=0 esc=F range=0 target=0 rpm=0,0,0,-8 ma=0,0,0,0 boot=1",
+      "stop": "MAIN ms=776067 mode=0 state=0 cal=0 esc=F range=0 target=0 rpm=0,0,0,-4 ma=0,0,0,0 boot=1",
+      "buses": [
+        {
+          "bus": 1,
+          "read_count": 120,
+          "interval_median_ms": 100,
+          "retries": 19,
+          "sent_minus_first_ms": {
+            "0": 101,
+            "3": 17,
+            "6": 1,
+            "12": 1
+          },
+          "observed_cancelled_slots": 10,
+          "requests_with_cancelled_and_sent": 9,
+          "example": {
+            "seq": 44,
+            "at": 752201,
+            "sent": 752204,
+            "pre": [
+              737675988,
+              754453204,
+              754453204
+            ],
+            "post": [
+              737675988,
+              754453204,
+              754453204
+            ],
+            "pending": 0,
+            "done": 5,
+            "cancel": 2,
+            "ok": true,
+            "bus": 0,
+            "age": 3,
+            "stable": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "bus": 2,
+          "read_count": 120,
+          "interval_median_ms": 100,
+          "retries": 41,
+          "sent_minus_first_ms": {
+            "0": 79,
+            "3": 26,
+            "6": 4,
+            "9": 5,
+            "12": 1,
+            "15": 3,
+            "21": 1,
+            "27": 1
+          },
+          "observed_cancelled_slots": 0,
+          "requests_with_cancelled_and_sent": 0,
+          "example": null
+        }
+      ]
+    }
+  ],
+  "comparison": {
+    "previous_raw": "20270102_atlas00_seek_repeat.json",
+    "record_step_ms": 12,
+    "second_observation_last_ms": [
+      3456,
+      3456,
+      3900,
+      3900
+    ],
+    "third_observation_last_ms": [
+      792,
+      792,
+      null,
+      null
+    ],
+    "simulation_only": "Synthetic 100 ms state refresh and 10 ms coast spacing. Final refresh at 3400 and no delivered stop: expiry at 3900. Second INIT after timeout does not retrigger absent COAST. Final refresh at 300 and 5 missed refreshes: expiry at 800. No historical CAN capture."
+  }
+}

@@ -225,7 +225,77 @@ static void travelLimits(void) {
     assert(dualSeekTick(&g,&in,0,500)==0 && g.motion.state==9 && g.motion.reason==4);
   }
 }
+/* Mainの100 ms更新、停止時のCOAST 3通を再現する。
+   合成ABは両軸とも約120°/s。機構端には到達しない。
+   stop_maskは到達した停止指令、gapは2回目の400 msから落とすINITの数。 */
+static void initDelivery(unsigned stop_mask,unsigned gap,unsigned restore_delay) {
+  dual_settings_t s;
+  dualSettingsDefaults(&s);
+  s.board_id=0;
+  dual_control_t c;
+  dualControlInit(&c,&s,0);
+  dual_atlas_t a;
+  dualAtlasInit(&a);
+  dual_input_t in[2]={0};
+  unsigned cut=0,recut=UINT32_MAX;
+  const unsigned second=4500;
+  for(unsigned k=0;k<=2*(second+1300);k++) {
+    unsigned now=k/2;
+    for(unsigned i=0;i<2;i++) {
+      in[i].magnetic_at=now;
+      in[i].magnetic_valid=in[i].current_valid=true;
+      in[i].current=.4f;
+      in[i].adc_sequence=k;
+      in[i].adc_us=k*500;
+      if(c.axis[i].output>0)in[i].count-=65;
+    }
+    int request=-1;
+    if(!(k&1U)) {
+      if(now<=3400 && !(now%100))request=ATLAS_INITIALIZE;
+      for(unsigned n=0;n<3;n++)
+        if(now==3456+10*n && (stop_mask&(1U<<n)))request=ATLAS_COAST;
+      if(now>=second) {
+        unsigned t=now-second;
+        unsigned resume=400+100*gap;
+        if((t<400 && !(t%100)) ||
+           (t>=resume+restore_delay && !((t-resume-restore_delay)%100)))
+          request=ATLAS_INITIALIZE;
+      }
+    }
+    if(request>=0) {
+      uint8_t data[2]={(uint8_t)request,(uint8_t)request};
+      assert(dualAtlasReceive(&a,&c,&s,in,0x350,data,2,now,now));
+    }
+    dualAtlasBeforeTick(&a,&c,&s,in,now,0);
+    dualControlTick(&c,&s,in,now,k*500);
+    dualAtlasAfterTick(&a,&c,in,now);
+    assert(!c.error && c.gui.axis[0].mode==c.gui.axis[1].mode);
+    if(c.gui.axis[0].mode==DBG_IDLE) {
+      assert(!c.axis[0].output && !c.axis[1].output);
+      if(now<second && !cut)cut=now;
+      if(now>=second && recut==UINT32_MAX)recut=now-second;
+    }
+  }
+  unsigned expected=3900;
+  for(unsigned n=0;n<3;n++) {
+    if(stop_mask&(1U<<n)) { expected=3456+10*n;break; }
+  }
+  assert(cut==expected);
+  /* 期限ちょうどに先に受理すれば有効。期限判定後の同じINITで勝手に再始動しない。 */
+  bool expired=gap*100+restore_delay>400;
+  assert(recut==(!stop_mask?0U:expired?800U:UINT32_MAX));
+  assert(a.control_valid && a.axis[0].init_consumed);
+  assert((c.gui.axis[0].mode==DBG_IDLE)==(!stop_mask || expired));
+}
+static void initDeliveryTests(void) {
+  for(unsigned mask=0;mask<8;mask++)initDelivery(mask,0,0);
+  initDelivery(7,3,0);
+  initDelivery(7,4,0);
+  initDelivery(7,4,1);
+  initDelivery(7,5,0);
+}
 int main(void) {
+  initDeliveryTests();
   travelLimits();
   currentStep();
   setvbuf(stdout,NULL,_IONBF,0);

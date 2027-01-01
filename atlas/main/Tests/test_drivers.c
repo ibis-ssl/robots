@@ -137,6 +137,7 @@ HAL_StatusTypeDef HAL_FDCAN_AddMessageToTxFifoQ(FDCAN_HandleTypeDef *h, const FD
     assert(header->DataLength <= 8 && header->FDFormat == FDCAN_CLASSIC_CAN && header->IdType == FDCAN_STANDARD_ID);
     assert(can_sent_count[h->index] < sizeof(sent[0])/sizeof(sent[0][0]));
     board_can_frame_t *f = &sent[h->index][can_sent_count[h->index]++];
+    f->received_ms = mock_tick; /* 送信モックではFIFOへの登録時刻。 */
     f->id = (uint16_t)header->Identifier;
     f->length = (uint8_t)header->DataLength;
     memcpy(f->data, data, f->length);
@@ -618,18 +619,19 @@ static void motor_ticks(unsigned int ms, uint16_t key_adc, bool c610_can2, uint8
                     cal[5] = 0x80;
                     cal[6] = cal[7] = 0;
                 }
-                if (calibration_state == 2U) {
+                if (calibration_state == 2U || calibration_state == 1U) {
                     cal[1] = 0x80;
                     cal[2] = 0;
-                    cal[3] = 2;
+                    cal[3] = calibration_state;
                     cal[5] = 0x80;
                     cal[6] = 0;
-                    cal[7] = 2;
+                    cal[7] = calibration_state;
                 }
                 if (bus == 0U || !mock_slow_steer_can2_silent) { inject(bus, (uint16_t)(0x510U + first), cal); }
             } else {
                 const uint8_t invalid[8] = {0, 0x80, 0, 0, 0, 0x80, 0, 0};
-                inject(bus, (uint16_t)(0x230U + first), bus == 1U && mock_steer_can2_invalid ? invalid : zeros);
+                bool uninitialized = calibration_state == 1U || (bus == 1U && mock_steer_can2_invalid);
+                inject(bus, (uint16_t)(0x230U + first), uninitialized ? invalid : zeros);
                 bool has_reply = inject_startup_reply(bus) || inject_range_reply(bus);
                 if (bus == 0 || c610_can2) {
                     uint8_t feedback[8] = {0, 0, (uint8_t)(mock_all_rpm >> 8U), (uint8_t)mock_all_rpm};
@@ -2256,6 +2258,45 @@ static void test_network_calibration(void)
     }
 }
 
+/* HALが登録を受理しても遠端では期限切れになり得る。
+ * 高速帰還は継続、0.8秒後から未校正の待機状態を返す。 */
+static void test_rtt_init_expired_at_steer(void)
+{
+    assert(app_init());
+    mock_gpio_low = 0;
+    motor_ticks(800, 4095, true, 3);
+    const unsigned int from[2] = {can_sent_count[0], can_sent_count[1]};
+    rtt_input = "init\n";
+    for (unsigned ms = 0; ms < 12039; ++ms) {
+        if (ms && ms % 60 == 0) { rtt_input = "init_keep\n"; }
+        motor_ticks(1, 4095, true, ms < 800 ? 2 : 1);
+        if (!ms) { assert(strcmp(rtt_output, "OK init\n") == 0); }
+    }
+    /* v54の現象再現。未校正への遷移を検出する対策時には早期停止を検証する。 */
+    assert(strcmp(app_motor_rtt_calibration(), "RUNNING") == 0);
+    rtt_input = "stop\n";
+    motor_ticks(36, 4095, true, 1);
+    assert(strcmp(app_motor_rtt_calibration(), "STOPPED") == 0);
+    for (unsigned bus = 0; bus < 2; ++bus) {
+        unsigned n = 0, zeros = 0, start = 0;
+        for (unsigned k = from[bus]; k < can_sent_count[bus]; ++k) {
+            const board_can_frame_t *f = &sent[bus][k];
+            if (f->id != 0x350U + 2U * bus) { continue; }
+            assert(f->length == 2 && f->data[0] == f->data[1]);
+            if (!n) { start = f->received_ms; }
+            if (f->data[0] == 3) {
+                assert(!zeros && f->received_ms - start == 100U * n);
+                ++n;
+            } else {
+                assert(!f->data[0] && f->received_ms - start == 12039U + 10U * zeros);
+                ++zeros;
+            }
+        }
+        assert(n == 121 && zeros == 3);
+        assert_stop(bus);
+    }
+}
+
 static void test_rtt_upper_calibration(void)
 {
     assert(app_init());
@@ -3313,6 +3354,7 @@ int main(int argc, char **argv)
     if (argc>2 && strcmp(argv[1],"field-yaw")==0) { test_field_yaw(argv[2][0]=='5', argc>3); puts("PASS: field yaw"); return 0; }
     if (argc>2 && strcmp(argv[1],"uart-polar")==0) { test_network_polar((unsigned int)(argv[2][0]-'0'), argc>3); puts("PASS: UART polar drive"); return 0; }
     if (argc>1 && strcmp(argv[1],"uart-cal")==0) { test_network_calibration(); puts("PASS: UART calibration"); return 0; }
+    if (argc>1 && strcmp(argv[1],"rtt-init-expired")==0) { test_rtt_init_expired_at_steer(); puts("PASS: RTT init after remote expiry and three coast submissions"); return 0; }
     if (argc>1 && strcmp(argv[1],"rtt-upper-cal")==0) { test_rtt_upper_calibration(); puts("PASS: RTT calibration and keepalive in SW7 0-2"); return 0; }
     if (argc>1 && strcmp(argv[1],"power-fw")==0) { test_power_firmware(); puts("PASS: power firmware update, recovery after lost block ACK and boot verification"); return 0; }
     test_can(); test_uart(); test_adc_switch(); test_buzzer(); test_power();

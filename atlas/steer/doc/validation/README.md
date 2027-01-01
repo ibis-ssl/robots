@@ -2,6 +2,7 @@
 
 ここは小さい検証要約・重要なログ抜粋をGitで保管する場所。試験全体の説明は [履歴記録](../records/README.md) に置く。
 
+- [2027-01-02 Atlas 0番の校正停止と再始動](20270102_atlas00_seek_isolation.json)にMainの保持値、無駆動時のCAN送信状態、原本ハッシュを収録。[切り分けと中立復帰の比較](../../../../doc/work_log/active/2027-01-02-atlas-seek-isolation.md)。
 - [2027-01-02 Atlas 0番の接地校正の再現性](20270102_atlas00_seek_repeat.json)に端の進入速度、停止付近の観測、再始動の模擬結果と原本ハッシュを収録。[比較図](20270102_atlas00_seek_repeat.png)・[評価](../../../../doc/work_log/active/2027-01-02-atlas-seek-repeat.md)。
 - [2027-01-02 Atlas 0番の電流上限1.5 A固定試験](20270102_atlas00_seek_fixed_limit.json)に各相の計測値・監視結果・原本ハッシュを収録。[軌跡](20270102_atlas00_seek_fixed_limit.png)・[接地試験](../../../../doc/work_log/active/2027-01-02-atlas-seek-fixed-limit.md)。
 - [2027-01-02 Atlas 0番の両方向の再探索と中立復帰](20270102_atlas00_both_ends.json)に各相の計測値・監視結果・原本ハッシュを収録。[比較図](20270102_atlas00_both_ends.png)・[接地試験](../../../../doc/work_log/active/2027-01-02-atlas-both-ends.md)。
