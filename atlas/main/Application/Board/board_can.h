@@ -21,6 +21,11 @@ bool board_can_init(void);
 bool board_can_send(board_can_bus_t bus, uint16_t id, const uint8_t data[8]);
 /* 周期指令をソフトFIFOに溜めず、ハードウェアが受理できるときだけ投入する。 */
 bool board_can_send_immediate(board_can_bus_t bus, uint16_t id, const uint8_t data[8], uint8_t length);
+/* 同時に停止指令を追跡する。再利用・取消・送信待ちは完了に含めない。 */
+typedef struct { uint32_t serial; uint8_t mask, bus; } board_can_receipt_t;
+bool board_can_send_with_receipt(board_can_bus_t bus, uint16_t id, const uint8_t data[8],
+                                 uint8_t length, board_can_receipt_t *receipt);
+bool board_can_confirmed(board_can_receipt_t receipt);
 /* 各バス1件だけを追跡し、未送信で終了したことを確認できた場合だけtrue。 */
 bool board_can_send_tracked(board_can_bus_t bus, uint16_t id, const uint8_t data[8]);
 /* 送信枠が再利用された場合は送信完了とみなさない。 */

@@ -16,6 +16,7 @@ typedef struct {
     board_can_stats_t stats;
     uint32_t immediate_buffers;
     uint16_t immediate_ids[3];
+    uint32_t serial[3];
     uint8_t tracked;
     bool started;
 } can_state_t;
@@ -43,12 +44,13 @@ static bool submit(unsigned int bus, uint16_t id, const uint8_t *data, uint8_t l
     }
     uint32_t buffer = HAL_FDCAN_GetLatestTxFifoQRequestBuffer(handles[bus]);
     if (s->tracked == buffer) { s->tracked = 0; }
-    if (immediate) {
-        s->immediate_buffers |= buffer;
-        for (unsigned int i = 0; i < 3U; ++i) {
-            if (buffer == (1UL << i)) { s->immediate_ids[i] = id; break; }
+    for (unsigned int i = 0; i < 3U; ++i) {
+        if (buffer == (1UL << i)) {
+            s->serial[i] = s->stats.tx_submitted + 1U;
+            if (immediate) { s->immediate_ids[i] = id; }
         }
     }
+    if (immediate) { s->immediate_buffers |= buffer; }
     else { s->immediate_buffers &= ~buffer; }
     s->stats.tx_submitted++;
     return true;
@@ -133,6 +135,37 @@ bool board_can_send_immediate(board_can_bus_t bus, uint16_t id, const uint8_t da
     board_critical_exit(lock);
     return sent;
 }
+bool board_can_send_with_receipt(board_can_bus_t bus, uint16_t id, const uint8_t data[8],
+                                 uint8_t length, board_can_receipt_t *receipt)
+{
+    if (!receipt) { return false; }
+    uint32_t lock = board_critical_enter();
+    bool sent = board_can_send_immediate(bus, id, data, length);
+    *receipt = (board_can_receipt_t){0};
+    if (sent) {
+        receipt->bus = (uint8_t)bus;
+        receipt->mask = (uint8_t)HAL_FDCAN_GetLatestTxFifoQRequestBuffer(handles[bus]);
+        receipt->serial = states[bus].stats.tx_submitted;
+    }
+    board_critical_exit(lock);
+    return sent;
+}
+
+bool board_can_confirmed(board_can_receipt_t r)
+{
+    if (r.bus >= BOARD_CAN_COUNT) { return false; }
+    uint32_t lock = board_critical_enter();
+    FDCAN_GlobalTypeDef *can = handles[r.bus]->Instance;
+    bool sent = false;
+    for (unsigned i = 0; i < 3U; ++i) {
+        if (r.mask == (1U << i) && states[r.bus].serial[i] == r.serial) {
+            sent = !(can->TXBRP & r.mask) && (can->TXBTO & r.mask);
+        }
+    }
+    board_critical_exit(lock);
+    return sent;
+}
+
 bool board_can_send_tracked(board_can_bus_t bus, uint16_t id, const uint8_t data[8])
 {
     if ((unsigned)bus >= BOARD_CAN_COUNT) { return false; }

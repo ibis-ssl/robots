@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-02 | [Atlas 0番のCAN停止確認・校正中断検出と中立復帰の位置制御](work_log/active/2027-01-02-atlas-stop-center.md) |
 | 2027-01-02 | [Atlas 0番の校正停止・再始動の切り分けと中立復帰の制御比較](work_log/active/2027-01-02-atlas-seek-isolation.md) |
 | 2027-01-02 | [Atlas 0番の接地校正の再現性とメカ端への進入速度](work_log/active/2027-01-02-atlas-seek-repeat.md) |
 | 2027-01-02 | [Atlas 0番の接地校正中に電流上限を1.5 Aに固定する試験](work_log/active/2027-01-02-atlas-seek-fixed-limit.md) |

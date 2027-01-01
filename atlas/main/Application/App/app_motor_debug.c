@@ -21,6 +21,7 @@ enum {
     WHEEL_COUNT = 4, ALL_WHEEL_MASK = (1U << WHEEL_COUNT) - 1U, DEBUG_MODE_CODE = 3,
     DEBOUNCE_MS = 30, ATLAS_PERIOD_MS = 2, STATE_PERIOD_MS = 100, STOP_PERIOD_MS = 10, BENCH_LOG_PERIOD_MS = 10,
     ATLAS_TIMEOUT_MS = 150, CALIBRATION_TIMEOUT_MS = 2500, DRIVE_TIMEOUT_MS = 50,
+    INIT_REPORT_MS = 1000, STOP_RETRY_MS = 3, STOP_COUNT = 3, STOP_TIMEOUT_MS = 500,
     LOOP_TIMEOUT_MS = 100, INITIALIZE_TIMEOUT_MS = 30000,
     RANGE_READ_MS = 50, RANGE_FIELD_COUNT = 3, RANGE_READ_COUNT = 2 * RANGE_FIELD_COUNT,
     RTT_DRIVE_MS = 2200, RTT_INIT_KEEPALIVE_MS = 500, BENCH_KEEP_MS = 350, BENCH_COAST_MS = 800,
@@ -105,7 +106,15 @@ static uint32_t heading_change_ms;
 static bool heading_moving;
 static const char *manual_reason = "NONE";
 static uint8_t init_waiting, init_observed;
-static uint8_t stop_repeats[BOARD_CAN_COUNT];
+static uint8_t init_started, init_aborted;
+typedef struct {
+    board_can_receipt_t receipt;
+    uint32_t at;
+    unsigned retries;
+    uint8_t remaining;
+    bool attempted;
+} stop_tx_t;
+static stop_tx_t stops[BOARD_CAN_COUNT][2]; /* ESC zero, COAST */
 static uint32_t mode_at, input_at, motion_at, last_process, last_state, last_angle, last_drive_cycle, last_stop;
 static uint32_t rtt_keep_at;
 static uint8_t init_mode;
@@ -308,7 +317,9 @@ bool app_motor_debug_accept(board_can_bus_t bus, const board_can_frame_t *frame)
             if (cal->state == 6U) { fault = true; }
             if (!cal->initialized || cal->state == 2U) { invalidate_range(board); }
             if (motion != MOTOR_DEBUG_INIT || (init_waiting & bit) == 0U) { continue; }
-            if (cal->state == 2U) { init_observed |= bit; }
+            if (!fresh(at, motion_at, INITIALIZE_TIMEOUT_MS)) { continue; }
+            if (cal->state == 2U) { init_started |= bit; init_observed |= bit; }
+            if (cal->state == 1U && (init_started & bit)) { init_aborted |= bit; }
             if ((init_observed & bit) != 0U && cal->initialized && cal->state == 3U) {
                 init_waiting &= (uint8_t)~bit;
                 last_state = at - STATE_PERIOD_MS;
@@ -430,7 +441,10 @@ static uint16_t state_id(unsigned int bus)
 
 static bool any_stop_pending(void)
 {
-    return stop_repeats[BOARD_CAN_1] || stop_repeats[BOARD_CAN_2];
+    for (unsigned bus = 0; bus < BOARD_CAN_COUNT; ++bus) {
+        if (stops[bus][0].remaining || stops[bus][1].remaining) { return true; }
+    }
+    return false;
 }
 
 static void begin_stop(uint32_t now)
@@ -456,23 +470,39 @@ static void begin_stop(uint32_t now)
     remote_button_motion = false;
     manual_armed = manual_active = false;
     for (unsigned int i = 0; i < WHEEL_COUNT; ++i) { wheels[i].command_ma = 0; wheels[i].manual_ff = 0.0f; }
-    last_stop = now - STOP_PERIOD_MS;
+    last_stop = now;
     for (unsigned int bus = 0; bus < BOARD_CAN_COUNT; ++bus) {
         board_can_cancel_immediate((board_can_bus_t)bus);
-        stop_repeats[bus] = 3U;
+        for (unsigned kind = 0; kind < 2; ++kind) {
+            stops[bus][kind] = (stop_tx_t){.remaining = STOP_COUNT, .at = now - STOP_PERIOD_MS};
+        }
     }
 }
 
 static void send_stops(uint32_t now)
 {
-    if (!any_stop_pending() || fresh(now, last_stop, STOP_PERIOD_MS)) { return; }
-    last_stop = now;
+    if (!any_stop_pending()) { return; }
     const uint8_t zeros[8] = {0};
-    for (unsigned int bus = 0; bus < BOARD_CAN_COUNT; ++bus) {
-        if (stop_repeats[bus] == 0U) { continue; }
-        bool drive = board_can_send_immediate((board_can_bus_t)bus, 0x200U, zeros, 8);
-        bool steer = board_can_send_immediate((board_can_bus_t)bus, state_id(bus), zeros, 2);
-        if (drive && steer) { stop_repeats[bus]--; }
+    bool overdue = !fresh(now, last_stop, STOP_TIMEOUT_MS);
+    for (unsigned bus = 0; bus < BOARD_CAN_COUNT; ++bus) {
+        for (unsigned kind = 0; kind < 2; ++kind) {
+            stop_tx_t *tx = &stops[bus][kind];
+            if (!tx->remaining) { continue; }
+            if (tx->attempted && board_can_confirmed(tx->receipt)) {
+                tx->attempted = false;
+                tx->remaining--;
+                if (!tx->remaining) { continue; }
+            }
+            /* 再送はゼロ指令のみ。未確認のまま再始動しない。 */
+            if (overdue) { app_motor_debug_latch_fault(); }
+            if (fresh(now, tx->at, overdue ? STATE_PERIOD_MS :
+                      tx->attempted ? STOP_RETRY_MS : STOP_PERIOD_MS)) { continue; }
+            if (tx->attempted) { ++tx->retries; }
+            tx->attempted = true;
+            tx->at = now;
+            (void)board_can_send_with_receipt((board_can_bus_t)bus, kind ? state_id(bus) : 0x200U,
+                                              zeros, kind ? 2 : 8, &tx->receipt);
+        }
     }
 }
 
@@ -518,7 +548,7 @@ static void begin_motion(motor_debug_state_t action, user_switch_t key, uint32_t
     last_drive_cycle = app_control_cycle();
     interrupted = false;
     init_waiting = ALL_WHEEL_MASK;
-    init_observed = 0;
+    init_observed = init_started = init_aborted = 0;
     ramped_rpm = 0.0f;
     if (action == MOTOR_DEBUG_INIT) {
         for (unsigned int bus = 0; bus < BOARD_CAN_COUNT; ++bus) { invalidate_range(&steering[bus]); }
@@ -1677,7 +1707,7 @@ float app_battery_voltage(uint32_t now)
 
 bool app_motor_debug_idle(void)
 {
-    return motion == MOTOR_DEBUG_OFF && user_switch_read() == USER_SWITCH_NONE;
+    return motion == MOTOR_DEBUG_OFF && !any_stop_pending() && user_switch_read() == USER_SWITCH_NONE;
 }
 
 void app_motor_debug_latch_fault(void)
@@ -1805,6 +1835,16 @@ static void observation_request(const char *args, uint32_t now)
 void app_motor_debug_rtt_command(const char *command, uint32_t now, uint8_t selected)
 {
     if (strncmp(command, "obs ", 4) == 0) { observation_request(command+4, now); return; }
+    if (strcmp(command, "stop_status") == 0) {
+        char line[112];
+        for (unsigned bus = 0; bus < BOARD_CAN_COUNT; ++bus) {
+            const stop_tx_t *tx = stops[bus];
+            (void)snprintf(line, sizeof(line), "STOP CAN%u remaining=%u,%u retries=%u,%u started=%X aborted=%X\n",
+                bus+1U, tx[0].remaining, tx[1].remaining, tx[0].retries, tx[1].retries, init_started, init_aborted);
+            board_debug_rtt_write(line);
+        }
+        return;
+    }
     if (strcmp(command, "status") == 0) { rtt_status(now); return; }
     if (strcmp(command, "manual_ff") == 0) {
         char line[104];
@@ -2001,7 +2041,7 @@ void app_motor_debug_process(uint32_t now, uint8_t selected, user_switch_t key, 
     if (fault && !fault_handled) {
         if (manual_active || manual_armed) { manual_reason = "FAULT"; }
         fault_handled = true;
-        begin_stop(now);
+        if (!any_stop_pending()) { begin_stop(now); }
     }
 
     if (key != raw_key) { raw_key = key; input_at = now; }
@@ -2046,10 +2086,23 @@ void app_motor_debug_process(uint32_t now, uint8_t selected, user_switch_t key, 
     }
 
     if (motion != MOTOR_DEBUG_OFF) {
+        /* 0x230の連続受信だけでは校正の継続を保証できない。 */
+        if (motion == MOTOR_DEBUG_INIT && !fresh(now, motion_at, INIT_REPORT_MS)) {
+            init_aborted |= init_waiting & ~init_started;
+            for (unsigned bus = 0; bus < BOARD_CAN_COUNT; ++bus) {
+                if (!fresh(now, steering[bus].calibration_ms, INIT_REPORT_MS)) {
+                    init_aborted |= init_waiting & (3U << (2U * bus));
+                }
+            }
+        }
         bool init_finished = motion == MOTOR_DEBUG_INIT &&
             (init_waiting == 0U || !fresh(now, motion_at, INITIALIZE_TIMEOUT_MS));
         const char *cause = NULL;
         if (expired) { cause = "loop-timeout"; }
+        else if (motion == MOTOR_DEBUG_INIT && init_aborted) {
+            cause = "init-aborted";
+            if (rtt_motion) { rtt_calibration = "ABORTED"; }
+        }
         else if (interrupted) { cause = bench_stop_cause != NULL ? bench_stop_cause : "interrupted"; }
         else if (!power_board_battery_fresh(now)) { cause = "power-stale"; }
         else if (motion_released(key, now)) {

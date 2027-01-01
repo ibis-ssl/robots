@@ -59,6 +59,7 @@ static float contact(dual_debug_axis_t *g,int32_t count,float scale) {
 float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint32_t us) {
   calibration_motion_t *m=&g->motion;
   dual_seek_t *p=&g->seek;
+  p->position_active=false;
 #if !DUAL_SEEK_FIXED_1500
   uint8_t loaded=p->loaded_ticks;
   p->loaded_ticks=0;
@@ -85,6 +86,8 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
      m->total_travel*scale>=total_max)return fail(m,4);
   if(p->phase!=m->state) {
     p->phase=m->state;
+    g->steering_integral=0;
+    m->settling=false;
     p->phase_start=now;
     p->running=false;
     p->start_assist=p->start_spent=false;
@@ -107,6 +110,7 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
     return 0;
   }
   if(now-p->phase_start<100U) {
+    if(m->state==3)p->center_target=(m->neutral-diff(count,m->first))*scale;
     p->progress_at=now;
     p->mark=count;
     return 0;
@@ -119,18 +123,18 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
   }
   float error=center?(diff(count,m->first)-m->neutral)*scale:0;
   float direction=center?(error>0?1.f:-1.f):(m->state==1?1.f:-1.f);
-  /* 到着判定の±2度より内側で停止する。境界の往復で判定や通電を繰り返さない。 */
+  /* 許容域に入ったら通電を止め、速度と連続静止時間は通常と同じ条件で確認。 */
   if(center) {
     if(!p->near_center && fabsf(error)<=2.f) {
       p->near_center=true;
       m->settled_at=now;
     }
     if(p->near_center && now-m->settled_at>=500U)return fail(m,5);
-    if(fabsf(error)<=1.f)m->settling=true;
-    else if(fabsf(error)>1.5f)m->settling=false;
+    m->settling=fabsf(error)<=2.f;
   }
   if(center && m->settling) {
-    p->load=0;
+    p->center_target=0;
+    g->steering_integral=0;
     p->progress_at=now;
     p->mark=count;
     return 0;
@@ -160,20 +164,27 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
     if(center || fabsf(speed)>20.f)return fail(m,5);
     return contact(g,count,scale);
   }
+  if(center) {
+    /* 通常位置制御への指令を400度/秒で中立まで送る。 */
+    if(fabsf(speed)>500.f) { g->steering_integral=0;return 0; }
+    if(p->center_target*error<0)
+      p->center_target-=copysignf(fminf(.2f,fabsf(p->center_target)),p->center_target);
+    /* Ki=0でも静摩擦で止まった場合に限り、指令を100度/秒、最大5度先行。
+       実角が許容域に入った時点で補正・積分とも消去する。 */
+    else if(fabsf(error)<8.f && fabsf(speed)<20.f && stuck>=8U)
+      p->center_target=direction*fminf(5.f,fabsf(p->center_target)+.05f);
+    p->center_error=p->center_target+error;
+    p->position_active=true;
+    return 0;
+  }
   /* 公称無負荷速度4500度/秒でDutyに換算。速度不足を24 msで積算し、
      減速時は直ちに余裕を返す。停止後に積算して端を押し込まない。 */
   float v=speed*direction;
-  float target=center?fminf(400.f,fmaxf(60.f,10.f*fabsf(error))):400.f;
-  if(p->resume_phase)target=200.f;
+  float target=p->resume_phase?200.f:400.f;
   if(fabsf(speed)>500.f) { p->load*=.9f;return 0; }
   float base=target/4500.f;
   float delta=(target-v)/(4500.f*48.f);
-  if(p->running && stuck>=8U) {
-    /* 端探索では上積みを凍結。全幅確認後の中立復帰だけは、
-       低速で止まったら始動時と同じ勾配で摩擦を越える。 */
-    if(!center)delta=fminf(delta,0);
-    else if(fabsf(speed)<20.f)delta=400.f/(4500.f*48.f);
-  }
+  if(p->running && stuck>=8U)delta=fminf(delta,0);
   p->load=fminf(.35f-base,fmaxf(-base,p->load+fminf(.002f,delta)));
   /* 持続する走行抵抗への補助。毎周期失効が既定で、停止や反転へ持ち越さない。 */
   float duty=base+p->load;
@@ -189,7 +200,7 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
       if(now-p->start_assist_at<40U)p->loaded_ticks=loaded<40U?loaded+1U:40U;
       else p->start_spent=true;
     } else if(p->start_assist)p->start_spent=true;
-  } else if(p->running && (!center || fabsf(error)>40.f) && stuck<8U &&
+  } else if(p->running && stuck<8U &&
             v>20.f && v<target && loaded_now) {
     if(p->start_assist) { loaded=0;p->start_assist=false; }
     p->loaded_ticks=loaded<40U?loaded+1U:40U;

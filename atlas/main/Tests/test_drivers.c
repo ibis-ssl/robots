@@ -60,6 +60,7 @@ ADC_HandleTypeDef hadc1;
 static TIM_TypeDef timer;
 TIM_HandleTypeDef htim1 = {.Instance=&timer};
 static unsigned int can_free[2], can_sent_count[2], rx_count[2], rx_position[2];
+static unsigned drop_coast;
 static uint32_t latest_buffer[2], pending_buffers[2], cancelled_buffers[2];
 static bool fail_can_tx, fail_uart_tx, fail_uart_rx, fail_start;
 static board_can_frame_t sent[2][8192], incoming[2][64];
@@ -142,6 +143,19 @@ HAL_StatusTypeDef HAL_FDCAN_AddMessageToTxFifoQ(FDCAN_HandleTypeDef *h, const FD
     f->length = (uint8_t)header->DataLength;
     memcpy(f->data, data, f->length);
     latest_buffer[h->index] = 1U << (can_sent_count[h->index] % 3U);
+    h->Instance->TXBTO &= ~latest_buffer[h->index];
+    h->Instance->TXBCF &= ~latest_buffer[h->index];
+    if (f->id == 0x200U || f->id == 0x350U || f->id == 0x352U) {
+        unsigned mask = latest_buffer[h->index];
+        if (drop_coast && f->id == 0x352U && !f->data[0] && !f->data[1]) {
+            --drop_coast;
+            h->Instance->TXBTO &= ~mask;
+            h->Instance->TXBCF |= mask;
+        } else {
+            h->Instance->TXBTO |= mask;
+            h->Instance->TXBCF &= ~mask;
+        }
+    }
     can_free[h->index]--;
     return HAL_OK;
 }
@@ -768,6 +782,15 @@ static void test_reset_arbitration(void)
     assert(board_can_tracked_unsent(0));
     can_regs[0].TXBTO=mask;
     assert(!board_can_tracked_unsent(0));
+    board_can_receipt_t receipt;
+    assert(board_can_send_with_receipt(0,0x350U,data,2,&receipt));
+    can_regs[0].TXBRP=receipt.mask;
+    assert(!board_can_confirmed(receipt));
+    can_regs[0].TXBRP=0;
+    assert(board_can_confirmed(receipt));
+    can_free[0]=3;
+    for (unsigned i=0; i<3; ++i) { assert(board_can_send_immediate(0,0x200U,data,8)); }
+    assert(latest_buffer[0]==receipt.mask && !board_can_confirmed(receipt));
 }
 
 static void test_startup_reply(bool fault)
@@ -2243,6 +2266,13 @@ static void test_network_calibration(void)
             data[22] = run == 2 ? 0x18 : 8;
             assert(app_upper_input_accept(UPPER_CM4, data, 64, mock_tick));
             motor_ticks(3, 4095, true, 2);
+            assert(!app_motor_debug_idle()); /* 送信確認中は更新不可 */
+            assert_stop(0); assert_stop(1);
+            motor_ticks(25, 4095, true, 2);
+        }
+        if (run == 1) {
+            assert_stop(0); assert_stop(1);
+            motor_ticks(25, 4095, true, 2);
         }
         assert(app_motor_debug_idle());
         assert_stop(0); assert_stop(1);
@@ -2267,18 +2297,16 @@ static void test_rtt_init_expired_at_steer(void)
     motor_ticks(800, 4095, true, 3);
     const unsigned int from[2] = {can_sent_count[0], can_sent_count[1]};
     rtt_input = "init\n";
-    for (unsigned ms = 0; ms < 12039; ++ms) {
+    for (unsigned ms = 0; ms < 1100; ++ms) {
         if (ms && ms % 60 == 0) { rtt_input = "init_keep\n"; }
+        if (ms == 799) { drop_coast = 1; }
         motor_ticks(1, 4095, true, ms < 800 ? 2 : 1);
         if (!ms) { assert(strcmp(rtt_output, "OK init\n") == 0); }
     }
-    /* v54の現象再現。未校正への遷移を検出する対策時には早期停止を検証する。 */
-    assert(strcmp(app_motor_rtt_calibration(), "RUNNING") == 0);
-    rtt_input = "stop\n";
-    motor_ticks(36, 4095, true, 1);
-    assert(strcmp(app_motor_rtt_calibration(), "STOPPED") == 0);
+    assert(strcmp(app_motor_rtt_calibration(), "ABORTED") == 0);
+    assert(!drop_coast && app_motor_debug_idle());
     for (unsigned bus = 0; bus < 2; ++bus) {
-        unsigned n = 0, zeros = 0, start = 0;
+        unsigned n = 0, zeros = 0, start = 0, prev = 0;
         for (unsigned k = from[bus]; k < can_sent_count[bus]; ++k) {
             const board_can_frame_t *f = &sent[bus][k];
             if (f->id != 0x350U + 2U * bus) { continue; }
@@ -2288,13 +2316,42 @@ static void test_rtt_init_expired_at_steer(void)
                 assert(!zeros && f->received_ms - start == 100U * n);
                 ++n;
             } else {
-                assert(!f->data[0] && f->received_ms - start == 12039U + 10U * zeros);
+                assert(!f->data[0]);
+                if (!zeros) { assert(f->received_ms - start >= 800 && f->received_ms - start <= 810); }
+                else { assert(f->received_ms - prev == (bus && zeros == 1 ? 3U : 10U)); }
+                prev = f->received_ms;
                 ++zeros;
             }
         }
-        assert(n == 121 && zeros == 3);
+        assert((n == 8 || n == 9) && zeros == 3 + bus);
         assert_stop(bus);
     }
+    for (unsigned silent=0; silent<2; ++silent) {
+        motor_ticks(100,4095,true,1);
+        rtt_input="init\n";
+        for (unsigned ms=0; ms<1250; ++ms) {
+            if (ms && ms%60==0) { rtt_input="init_keep\n"; }
+            mock_slow_steer_can2_silent=silent && ms>=100;
+            motor_ticks(1,4095,true,silent?2:1);
+            if (ms==960) { assert(strcmp(app_motor_rtt_calibration(),"RUNNING")==0); }
+        }
+        mock_slow_steer_can2_silent=false;
+        assert(strcmp(app_motor_rtt_calibration(),"ABORTED")==0 && app_motor_debug_idle());
+        assert_stop(0); assert_stop(1);
+    }
+    motor_ticks(100,4095,true,1);
+    rtt_input="init\n";
+    motor_ticks(100,4095,true,2);
+    assert(app_motor_debug_status()==MOTOR_DEBUG_INIT);
+    drop_coast=500;
+    rtt_input="stop\n";
+    motor_ticks(550,4095,true,1);
+    assert(!app_motor_debug_idle() && app_motor_debug_status()==MOTOR_DEBUG_FAULT);
+    assert(drop_coast>300); /* 無限に毎周期再送しない */
+    drop_coast=0;
+    motor_ticks(400,4095,true,1);
+    assert(app_motor_debug_idle() && app_motor_debug_status()==MOTOR_DEBUG_FAULT);
+    assert_stop(0); assert_stop(1);
 }
 
 static void test_rtt_upper_calibration(void)
@@ -3354,7 +3411,7 @@ int main(int argc, char **argv)
     if (argc>2 && strcmp(argv[1],"field-yaw")==0) { test_field_yaw(argv[2][0]=='5', argc>3); puts("PASS: field yaw"); return 0; }
     if (argc>2 && strcmp(argv[1],"uart-polar")==0) { test_network_polar((unsigned int)(argv[2][0]-'0'), argc>3); puts("PASS: UART polar drive"); return 0; }
     if (argc>1 && strcmp(argv[1],"uart-cal")==0) { test_network_calibration(); puts("PASS: UART calibration"); return 0; }
-    if (argc>1 && strcmp(argv[1],"rtt-init-expired")==0) { test_rtt_init_expired_at_steer(); puts("PASS: RTT init after remote expiry and three coast submissions"); return 0; }
+    if (argc>1 && strcmp(argv[1],"rtt-init-expired")==0) { test_rtt_init_expired_at_steer(); puts("PASS: RTT calibration abort, missing start/report, confirmed COAST and retry"); return 0; }
     if (argc>1 && strcmp(argv[1],"rtt-upper-cal")==0) { test_rtt_upper_calibration(); puts("PASS: RTT calibration and keepalive in SW7 0-2"); return 0; }
     if (argc>1 && strcmp(argv[1],"power-fw")==0) { test_power_firmware(); puts("PASS: power firmware update, recovery after lost block ACK and boot verification"); return 0; }
     test_can(); test_uart(); test_adc_switch(); test_buzzer(); test_power();

@@ -8,7 +8,7 @@
 enum { NORMAL, JAM, REVERSE, DROPOUT, OVERCURRENT, STALE, RELEASE, OFF, OBSTACLE, WIDTH, DIRECTIONAL, CENTER_JAM, SLIP, OLD_ADC, OVERSPEED, SPI_LOSS, WEAK, BREAKAWAY, EDGE, STATIC_LOAD, FALSE_FIRST, DOUBLE_STOP, RETRY_OK, RETRY_BLOCKED };
 static float peak, seconds;
 enum { BOTH_SHORT=RETRY_BLOCKED+1, SECOND_SHORT, G1_RETURN, G1_PERSIST, BOTH_INTERIOR, BACK_JAM, BACK_OFFLINE, G1_CENTER, G1_CENTER_JAM, CENTER_FROM_HIGH };
-static bool saw_high, saw_mid;
+static bool saw_high, saw_mid, saw_position, saw_trim;
 static int simulate(float stroke,float start,float gain,float drag,float lag,unsigned fault,double first_travel) {
   dual_settings_t s;
   dualSettingsDefaults(&s);
@@ -62,6 +62,15 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
     float limit=c.axis[0].current_limit;
     assert(fabsf(duty)<=.35001f && limit<=1.5f && !c.axis[1].output);
     dual_debug_axis_t *axis=&c.gui.axis[0];
+    if(axis->seek.position_active) {
+      assert(axis->motion.state==3 && !axis->motion.paused);
+      assert(fabs(x)>1.9f);
+      saw_position=true;
+      if(axis->seek.center_target*x<0) {
+        assert(fabsf(axis->seek.center_target)<=5.f);
+        saw_trim=true;
+      }
+    }
     retraced|=axis->seek.retracing;
     backed|=axis->seek.resume_phase!=0;
     if(fault==BACK_OFFLINE && backed)request[0]=ATLAS_COAST;
@@ -340,5 +349,6 @@ int main(void) {
     assert(simulate(stroke,992.22f-stroke*.5f,4500,.1f,.012f,RETRY_OK,6.06));
     assert(simulate(stroke,977.61f-stroke*.5f,4500,.1f,.012f,RETRY_OK,5.83));
   }
+  assert(saw_position && saw_trim);
   assert(passed==total && peak<800 && (saw_mid!=DUAL_SEEK_FIXED_1500) && saw_high);
 }

@@ -223,6 +223,9 @@ void dualDebugTick(dual_control_t *c,const dual_settings_t *s,const dual_input_t
 #if DUAL_SEEK_WIDTH_DEG
       if(c->gui.source==DBG_ATLAS) {
         a->duty_command=dualSeekTick(g,&in[i],now,c->last_us);
+        if(g->seek.position_active) {
+          a->duty_command=steeringPosition(g,&s->steering[i],g->seek.center_error*DEG,.35f);
+        }
 #if DUAL_SEEK_FIXED_1500
         /* 初期校正の駆動中は失速時も同じ上限。待機・反転・停止時には残さない。 */
         a->current_limit=a->duty_command!=0.f?1.5f:DUAL_DEFAULT_CURRENT_A;

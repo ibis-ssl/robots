@@ -15,7 +15,8 @@
 typedef struct {
   uint32_t phase_start, progress_at, sequence, start_assist_at;
   int32_t previous[4], mark, min_count, max_count;
-  float load, previous_speed;
+  float load, previous_speed, center_target, center_error;
+  bool position_active;
   uint8_t phase, index, loaded_ticks, contacts, backed, resume_phase;
   bool running, sampled, near_center, retracing, start_assist, start_spent;
 } dual_seek_t;

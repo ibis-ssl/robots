@@ -797,7 +797,7 @@ class Console:
                     self.controls()
             elif event == "calibration_end":
                 self.calibrating = False
-                message = {"DONE": "完了", "STOPPED": "中止", "TIMEOUT": "タイムアウト"}.get(data, data)
+                message = {"DONE": "完了", "STOPPED": "中止", "ABORTED": "ステアの校正中断・応答なし", "TIMEOUT": "タイムアウト"}.get(data, data)
                 self.write_log(f"操舵初期校正 · {message}")
                 self.refresh()
                 self.controls()
