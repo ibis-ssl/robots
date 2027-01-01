@@ -489,6 +489,8 @@ void dualBoardAcquire(dual_input_t in[2], const dual_settings_t * s, uint32_t no
        Valid means fresh ADC data, not guaranteed winding-current accuracy. */
     in[i].current_raw = result.raw[i];
     in[i].adc_at = adc_last_at;
+    in[i].adc_sequence = sequence;
+    in[i].adc_us = frame_us;
     in[i].current_valid = current_adc_valid;
     in[i].current = current_adc_valid ? result.current[i] : NAN;
     in[i].current_display = current_adc_valid ? result.display[i] : NAN;

@@ -807,6 +807,16 @@ static void test_motor_debug(void)
 
     motor_ticks(35, 4095, true, 3);
     assert(app_motor_debug_status() == MOTOR_DEBUG_READY);
+    rtt_input = "obs 1 1 0000 17\n";
+    motor_ticks(1,4095,true,3);
+    assert(!strcmp(rtt_output,"REJECT obs\n"));
+    rtt_input = "obs 1 1 0000 02\n";
+    motor_ticks(6,4095,true,3);
+    assert(!strcmp(rtt_output,"OBS 1 0 0000000000000000\n"));
+    const board_can_frame_t *obs = latest_tx(0,0x5e0);
+    assert(obs && obs->data[1]==10 && obs->data[2]==0xf9 && obs->data[4]==1 &&
+           obs->data[6]==0x42 && obs->data[7]==0x4f);
+    assert_stop(0); assert_stop(1);
     motor_ticks(131, 501, true, 3);
     assert(app_motor_debug_status() == MOTOR_DEBUG_STEER);
     assert(angle_mrad(0, 0) == 157 && angle_mrad(1, 1) == 157);

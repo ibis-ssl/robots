@@ -84,23 +84,41 @@ def artifacts(args):
     return {k: paths[k].read_bytes() for k in names}
 
 
+def ssh_target(machine, host, path):
+    alias = f"atlas-{machine:02d}"
+    config = paramiko.SSHConfig.from_path(str(path)).lookup(alias) if path.is_file() else {}
+    if config.get("hostname", alias) == alias:
+        return "radxa", {}
+    if config["hostname"] != host or int(config.get("port", 22)) != 22:
+        raise ValueError(f"{alias} の接続先が {host}:22 と一致しません")
+    user = config["user"]
+    if user not in ("ibis", "radxa"):
+        raise ValueError(f"{alias} の配備ユーザーを確認してください")
+    keys = config.get("identityfile")
+    return user, ({"key_filename": keys} if keys else {})
+
+
 def sudo(client, password, command):
-    stdin, stdout, stderr = client.exec_command("sudo -S -p '' " + command, timeout=900)
-    stdin.write(password + "\n")
-    stdin.flush()
+    prefix = "sudo -n " if password is None else "sudo -S -p '' "
+    stdin, stdout, stderr = client.exec_command(prefix + command, timeout=900)
+    if password is not None:
+        stdin.write(password + "\n")
+        stdin.flush()
     stdin.channel.shutdown_write()
     output = stdout.read().decode(errors="replace")
     error = stderr.read().decode(errors="replace")
     return stdout.channel.recv_exit_status(), output, error
 
 
-def execute(client, password, action, images):
+def execute(client, password, action, images, user="radxa"):
+    if user not in ("ibis", "radxa"):
+        raise ValueError("unknown deployment user")
     if action not in ("info", "plan", "apply", "confirm", "recover") or set(images) - set(TARGETS["all"]):
         raise ValueError("操作または更新対象が不正です")
     if (action == "info") != (not images):
         raise ValueError("info以外は成果物が必要です")
     tag = "atlas-fw-" + secrets.token_hex(8)
-    work = "/home/radxa/" + tag
+    work = f"/home/{user}/" + tag
     files = {k+".py": (FIRMWARE/(k+".py")).read_bytes() for k in MODULES}
     files.update({k+".bin": v for k, v in images.items()})
     with client.open_sftp() as ftp:
@@ -117,7 +135,7 @@ systemctl stop atlas-spi
 trap 'systemctl start atlas-spi' EXIT
 sleep 0.7
 cd {work}
-runuser -u radxa -- /usr/bin/python3 -Bu atlas_spi_update.py {action}
+runuser -u {user} -- /usr/bin/python3 -Bu atlas_spi_update.py {action}
 """
     cmd = ("systemd-run --wait --collect --unit=atlas-sub-update "
            f"-p SyslogIdentifier={tag} /bin/bash -c " + shlex.quote(script))
@@ -197,9 +215,12 @@ def main():
     host, _ = subscribe_endpoint(args.machine_no)
     with paramiko.SSHClient() as client:
         client.load_host_keys(str(Path.home()/".ssh/known_hosts"))
-        password = getpass("radxa SSH/sudo password: ")
-        client.connect(host, username="radxa", password=password, timeout=8)
-        execute(client, password, action, images)
+        user, keys = ssh_target(args.machine_no, host, Path.home()/".ssh/config")
+        password = None if user == "ibis" else getpass("radxa SSH/sudo password: ")
+        client.connect(host, username=user, password=password, timeout=8, **keys)
+        if password is None and sudo(client, None, "true")[0]:
+            raise RuntimeError("更新には非対話sudoが必要です")
+        execute(client, password, action, images, user)
     verify_stop(args.machine_no)
 
 

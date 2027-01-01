@@ -1,6 +1,6 @@
 # Atlasの接地校正案 — 外乱推定による軸別出力制限
 
-**設計検討・未実装**　2027-01-02、基準 382014b。現行条件は[FW仕様](../fw_spec.md)。[検討記録](../../../../doc/work_log/active/2027-01-02-atlas-steer-observer.md)・[実装計画 MOT-04](../implementation_plan.md)。
+**一部実装**　[ステアv2で受動観測を検証](../../../../doc/work_log/active/2027-01-02-atlas00-steer-load.md)。接地判定と出力制限の変更は未実装。以下は設計案。　2027-01-02、基準 382014b。現行条件は[FW仕様](../fw_spec.md)。[検討記録](../../../../doc/work_log/active/2027-01-02-atlas-steer-observer.md)・[実装計画 MOT-04](../implementation_plan.md)。
 
 ## 1. 目的と成立条件
 

@@ -13,7 +13,7 @@ typedef struct
 {
   int32_t count;
   uint16_t raw, current_raw, temperature_raw;
-  uint32_t magnetic_at, adc_at, spi_errors;
+  uint32_t magnetic_at, adc_at, spi_errors, adc_sequence, adc_us;
   bool magnetic_valid, current_valid;
   float magnetic, current, current_display, temperature;
 } dual_input_t;

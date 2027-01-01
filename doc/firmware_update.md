@@ -22,7 +22,8 @@ PCからSSHでA7Zの0番機（192.168.20.100）に接続し、Main、Sub、ス�
 ### 準備
 
 - Mainは[Mainの更新手順](../atlas/main/doc/atlas_update.md) に従い、J15に対応したブートとA/B版を初回にST-Linkで導入する。各周辺基板にも対応ブートが必要となる。ブート自体はこのツールの更新対象に含まれない。
-- A7Zで `atlas-spi` が稼働し、radxaユーザーで `/dev/spidev2.0` とPython 3のpyserialが使えることを確認する。PCのSSHでホスト鍵を確認し、known_hostsに登録する。SSHとsudoにはradxaユーザーの同じパスワードを使う。
+- A7Zで `atlas-spi` が稼働し、配備ユーザーで `/dev/spidev2.0` とPython 3のpyserialが使えることを確認する。0番は[セットアップ](../SETUP.md)に合わせて `ssh atlas-00`（ibis、鍵認証）を使う。PCの `~/.ssh/config` で `Host atlas-00` に `HostName 192.168.20.100` と `User ibis` を設定し、接続先IPのホスト鍵を照合してknown_hostsに登録する。`ssh atlas-00 'hostname; whoami; sudo -n true && systemctl is-active atlas-spi'` で事前確認する。
+- 更新ツールは `atlas-NN` のHostNameと機番のIP、ポート22を照合し、UserとIdentityFileを参照する。ibisでは非対話sudoを使う。別名が未設定の旧構成またはUser radxaでは従来のSSH/sudo共通パスワード入力になる。0番でradxaの入力を求められた場合は接続設定を見直す。
 - 全輪を浮かせて固定し、GUI、走行指令、ドリブラー、充電、キック、RTT操作を終了する。更新が終わるまで全基板に給電する。照会だけの場合も中継が一時停止される。
 
 ### PCでの実行

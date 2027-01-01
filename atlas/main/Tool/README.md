@@ -14,6 +14,7 @@ GUI、個別診断、解析の実装を置く。FWのビルド・書き込み・
 
 | コマンド | 用途 |
 |---|---|
+| `uv run --locked read-steer-observer` | 停止後の[ステア負荷記録](../doc/atlas_bringup.md#ステアの負荷記録)。保存時は `--output` で新しいフォルダーを指定 |
 | `uv run main-rtt-gui` | ST-Linkが1台ならMainへ自動接続する。DualSenseを自動検出し、接続と入力状態を表示する。[接続・操作](../doc/atlas_bringup.md#rtt-gui) · [DualSenseの操作](../doc/atlas_bringup.md#dualsenseで手動操作) |
 | RTT GUIの「計測」 | IMU・マウス・車輪を選択し、計測中のデータをCSVに保存する。[表示と記録](../doc/peripherals.md#rtt-guiの計測とログ) |
 | `uv run --extra can-capture debug-motor-rtt` | RTT、両CAN、ID 0の軸診断を同時に記録。`--steer-repo` にステアFWのローカルパスを指定する。[試験手順](../doc/atlas_bringup.md#rttスクリプト試験) |

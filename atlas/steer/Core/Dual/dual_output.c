@@ -8,6 +8,7 @@
 
 #include "dual_build_config.h"
 #include "dual_pwm_config.h"
+int16_t dual_observed_duty[2];
 static uint32_t wake_at[2];
 static bool waking[2];
 static int32_t wiring_direction = 1;
@@ -47,6 +48,7 @@ void dualBoardOutput(const dual_control_t * c)
     if (!duty) waking[i] = false;
     bool brake_wake = (duty && now - wake_at[i] < 2) || (allow && !duty && dualDebugBrake(c,i,now));
     if (brake_wake) duty = 0;
+    dual_observed_duty[i] = duty ? (int16_t)(output*1000.0f) : 0;
     uint32_t ccr1 = DUAL_PWM_PERIOD_COUNTS, ccr2 = DUAL_PWM_PERIOD_COUNTS; /* PWM2: stopped pins are both low. */
     if (brake_wake) {
       ccr1 = ccr2 = 0; /* high/high, differential motor voltage is zero */

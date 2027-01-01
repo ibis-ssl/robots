@@ -1,6 +1,7 @@
 /* RTTからの全旧操作の拒否、LUT読出しとCAN保守操作の入口を検証する。 */
 #include "dual_service_test_hal.h"
 #include "dual_debug_control.h"
+#include "dual_observer.h"
 #include <assert.h>
 #include <float.h>
 #include <math.h>
@@ -21,7 +22,45 @@ bool rttTransportTakeEmergencyStop(void) { bool v=emergency;emergency=false;retu
 bool rttTransportWrite(const uint8_t *p,uint32_t n) { assert(n<sizeof output);memcpy(output,p,n);output[n]=0;return true; }
 bool rttTransportReadByte(uint8_t *v) { if(!input[position])return false;*v=(uint8_t)input[position++];return true; }
 static void request(const char *text) { input=text;position=0;output[0]=0;dualServiceProcess(); }
+static void testObserver(void) {
+  dual_control_t control={0};
+  dual_input_t in[2]={0};
+  int16_t applied[2]={150,-150};
+  control.gui.source=DBG_ATLAS;
+  for(unsigned i=0;i<2;i++) {
+    control.gui.axis[i].mode=DBG_ANGLE;
+    control.axis[i].rad_per_count=-6.28318530718f/360000.f;
+    control.axis[i].output=i?-.15f:.15f;
+    in[i].current_valid=true;
+    in[i].current=i?.2f:.5f;
+  }
+  dual_control_t before=control;
+  uint32_t value;
+  for(unsigned n=0;n<=4012;n++) {
+    for(unsigned i=0;i<2;i++) {
+      in[i].count=(int32_t)n*(i?40:-40);
+      in[i].adc_us=n*500;in[i].adc_sequence=n;
+    }
+    in[0].current_valid=n!=12;
+    dualObserverTick(&control,in,applied,24,n*500+10);
+    assert(!dualObserverRead(0,0,&value));
+    assert(memcmp(&control,&before,sizeof control)==0);
+  }
+  control.gui.source=DBG_NONE;
+  dualObserverTick(&control,in,applied,24,2010000);
+  assert(dualObserverRead(0,4,&value) && value==1003);
+  assert(dualObserverRead(0,5,&value) && value==1000);
+  assert(dualObserverRead(0,6,&value) && value==1);
+  assert(dualObserverRead(1,6,&value) && value==0);
+  assert(dualObserverRead(0,OBS_HEAD,&value) && value==8000);
+  assert(dualObserverRead(0,OBS_HEAD+3,&value) && value==0x80008000U);
+  assert(dualAppDebugRpc(DBG_CAN,124,DBG_AXIS,0,OBS_WORD_BASE+5010,&value)==DBG_OK);
+  assert((int16_t)value==800 && (int16_t)(value>>16)==340);
+  assert(dualObserverRead(1,5010,&value) && (int16_t)value==-800 && (int16_t)(value>>16)==40);
+  assert(!dualObserverRead(0,5012,&value) && !dualObserverRead(2,0,&value));
+}
 int main(void) {
+  testObserver();
   dualSettingsInit();dual_settings_t settings=*dualSettingsGet();settings.axis[0].lut[0]=1;
   assert(dualSettingsStage(&settings));dualControlInit(&dual_control,&settings,0);
   /* 読出し・不正コマンド・DOWN1が出力や設定を停止/変更しないことも検証する。 */

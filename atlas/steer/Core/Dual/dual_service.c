@@ -9,6 +9,7 @@
 #include "rtt_transport.h"
 #endif
 #include "dual_debug_control.h"
+#include "dual_observer.h"
 static char line[128];
 static unsigned used;
 static bool overflow;
@@ -129,6 +130,15 @@ uint8_t dualAppDebugRpc(uint8_t source,uint8_t token,unsigned op,unsigned axis,u
     dualAppRequestReset();*reply_value=0;return DBG_OK;
   }
   if(op!=DBG_INFO && op!=DBG_AXIS && op!=DBG_BOARD) return DBG_BAD_COMMAND;
+  if(op==DBG_AXIS && source==DBG_CAN && (value&0xffff0000U)==OBS_WORD_BASE) {
+    if(axis>=2 || dual_control.axis[0].output || dual_control.axis[1].output)return DBG_BUSY;
+    uint32_t index=value-OBS_WORD_BASE;
+    if(index==10 || index==11) {
+      *reply_value=index==10?dual_isr_max_cycles:dual_isr_overruns;
+      return DBG_OK;
+    }
+    return dualObserverRead(axis,index,reply_value)?DBG_OK:DBG_BAD_STATE;
+  }
   if(op==DBG_BOARD && value>=5) {
     switch(value) {
       case 20:*reply_value=dualSettingsBoardId();break;

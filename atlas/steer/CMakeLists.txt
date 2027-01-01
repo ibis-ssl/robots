@@ -50,7 +50,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Dual/dual_settings.c Core/Dual/dual_service.c Core/Dual/dual_debug_control.c
     Core/Dual/dual_output.c Core/Dual/dual_can_io.c Core/Dual/dual_diagnostics.c
     Core/Dual/dual_current_average.c
-    Core/Dual/dual_atlas.c
+    Core/Dual/dual_atlas.c Core/Dual/dual_observer.c
     Core/Src/calibration_motion.c Core/Src/rtt_transport.c
     Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_dac.c
     Drivers/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_dac_ex.c
@@ -101,4 +101,4 @@ set_source_files_properties(Core/Dual/dual_control.c Core/Dual/dual_board.c Core
 
 set_source_files_properties(Core/Dual/dual_main.c Core/Dual/dual_settings.c Core/Dual/dual_service.c Core/Dual/dual_debug_control.c Core/Dual/dual_diagnostics.c PROPERTIES COMPILE_OPTIONS "-Wextra;-Werror")
 set_source_files_properties(Core/Dual/dual_current_average.c PROPERTIES COMPILE_OPTIONS "-O2;-Wextra;-Werror")
-set_source_files_properties(Core/Dual/dual_atlas.c PROPERTIES COMPILE_OPTIONS "-O2;-Wextra;-Werror")
+set_source_files_properties(Core/Dual/dual_atlas.c Core/Dual/dual_observer.c PROPERTIES COMPILE_OPTIONS "-O2;-Wextra;-Werror")

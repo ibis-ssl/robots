@@ -13,6 +13,7 @@ extern dual_spi_diagnostic_t dual_spi_diagnostic[2];
 extern volatile uint32_t dual_isr_cycles, dual_isr_max_cycles, dual_isr_overruns;
 extern volatile uint32_t dual_led_status;
 extern float dual_battery;
+extern int16_t dual_observed_duty[2];
 extern volatile uint32_t dual_adc_frames, dual_adc_errors, dual_adc_discarded, dual_adc_skipped;
 extern volatile uint32_t dual_adc_period_us, dual_adc_min_period_us, dual_adc_max_period_us;
 extern volatile uint32_t dual_adc_max_cycles;

@@ -166,6 +166,28 @@ static float limit_target(float target, const steer_range_t *range)
     return fmaxf(range->lower_mrad, fminf(range->upper_mrad, target));
 }
 
+/* 停止中のステア観測記録だけを既存のAXIS読出しで回収する。 */
+enum { OBS_CHUNK = 16, OBS_END = 5012, OBS_TIMEOUT_MS = 40 };
+static struct {
+    uint32_t at, sent_at, words[OBS_CHUNK];
+    unsigned start, count, used, wheel;
+    uint8_t sequence, offset;
+    bool pending;
+} observation;
+
+static void accept_observation(board_can_bus_t bus, const board_can_frame_t *frame)
+{
+    if (!observation.pending || observation.wheel/2U != bus || frame->length != 8U ||
+        frame->id != 0x5d1U + observation.offset ||
+        !fresh(frame->received_ms, observation.at, OBS_TIMEOUT_MS)) { return; }
+    uint32_t value;
+    if (atlas_decode_rpc(frame->data, 10, 0xf8U | (observation.wheel & 1U),
+                         observation.sequence, &value)) {
+        observation.words[observation.used++] = value;
+        observation.pending = false;
+    }
+}
+
 static void accept_range(steering_t *board, const board_can_frame_t *frame)
 {
     if (!board->range_pending || frame->id != 0x5D1U + board->rpc_offset ||
@@ -232,6 +254,7 @@ bool app_motor_debug_accept(board_can_bus_t bus, const board_can_frame_t *frame)
     const uint32_t at = frame->received_ms;
     steering_t *board = &steering[bus];
     if (frame->id == 0x5D1U || frame->id == 0x5E1U) {
+        accept_observation(bus, frame);
         accept_range(board, frame);
         return true;
     }
@@ -1696,8 +1719,77 @@ static bool start_allowed(motor_debug_state_t action, uint32_t now, uint8_t sele
         allowed && !fault && !any_stop_pending() && !bench_trace && motion_ready(action, now, true);
 }
 
+static bool observation_idle(void)
+{
+    return app_motor_debug_idle() && !manual_active && !any_stop_pending() &&
+        !app_steer_update_locked() && !app_power_update_locked() &&
+        app_board_reset_status() == BOARD_RESET_READY;
+}
+
+static void observation_process(uint32_t now)
+{
+    if (!observation.count) { return; }
+    if (!observation_idle() || !fresh(now, observation.at, OBS_TIMEOUT_MS)) {
+        observation.pending = false;
+        observation.count = 0;
+        board_debug_rtt_write("REJECT obs\n");
+        return;
+    }
+    /* CAN仲裁負けでACKがない場合も同じ読出しだけを再送。期限を延長しない。 */
+    if (observation.pending && fresh(now, observation.sent_at, 3U)) { return; }
+    if (observation.used == observation.count) {
+        char line[180];
+        int len = snprintf(line, sizeof(line), "OBS %u %u ", observation.wheel, observation.start);
+        for (unsigned i=0; i<observation.used; ++i) {
+            len += snprintf(line+len, sizeof(line)-(size_t)len, "%08lX", (unsigned long)observation.words[i]);
+        }
+        line[len++] = '\n';
+        line[len] = 0;
+        board_debug_rtt_write(line);
+        observation.count = 0;
+        return;
+    }
+    uint8_t data[8];
+    uint32_t index = observation.start + observation.used;
+    if (!observation.pending) { ++observation.sequence; }
+    atlas_encode_rpc(data, 10, 0xf8U | (observation.wheel & 1U), observation.sequence, (uint8_t)index);
+    data[5] = (uint8_t)(index >> 8);
+    data[6] = 0x42;
+    data[7] = 0x4f;
+    if (board_can_send_immediate((board_can_bus_t)(observation.wheel/2U),
+                                 0x5d0U + observation.offset, data, 8)) {
+        if (!observation.pending) { observation.at = now; }
+        observation.pending = true;
+        observation.sent_at = now;
+    }
+}
+
+/* obs W O IIII NN: 0..3, offset/16, first word and length (decimal). */
+static void observation_request(const char *args, uint32_t now)
+{
+    if (strlen(args)!=11 || args[1]!=' ' || args[3]!=' ' || args[8]!=' ' ||
+        args[0]<'0' || args[0]>'3' || args[2]<'0' || args[2]>'1' ||
+        strspn(args+4,"0123456789")!=4 || strspn(args+9,"0123456789")!=2 ||
+        observation.count || !observation_idle()) {
+        board_debug_rtt_write("REJECT obs\n");
+        return;
+    }
+    unsigned first = (unsigned)atoi(args+4), count = (unsigned)atoi(args+9);
+    if (!count || count>OBS_CHUNK || first+count>OBS_END) {
+        board_debug_rtt_write("REJECT obs\n");
+        return;
+    }
+    observation.wheel = (unsigned)(args[0]-'0');
+    observation.offset = (uint8_t)((args[2]-'0')*16);
+    observation.start = first;
+    observation.count = count;
+    observation.used = 0;
+    observation.at = now;
+}
+
 void app_motor_debug_rtt_command(const char *command, uint32_t now, uint8_t selected)
 {
+    if (strncmp(command, "obs ", 4) == 0) { observation_request(command+4, now); return; }
     if (strcmp(command, "status") == 0) { rtt_status(now); return; }
     if (strcmp(command, "manual_ff") == 0) {
         char line[104];
@@ -1849,6 +1941,7 @@ int app_motor_manual_yaw_mrad(void)
 
 void app_motor_debug_process(uint32_t now, uint8_t selected, user_switch_t key, bool remote_button)
 {
+    observation_process(now);
     upper_input_t upper = app_upper_input_read(now);
     bool requested = upper.source == UPPER_CM4 && upper.steer_init && !upper.stop;
     bool rising = requested && !network_latched;

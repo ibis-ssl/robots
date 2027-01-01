@@ -38,7 +38,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "Atlas compile failed" }
   & ./build/dual_atlas_test.exe
   if ($LASTEXITCODE -ne 0) { throw "Atlas tests failed" }
-  & $Compiler -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS -DDUAL_HOST_TEST -DDUAL_SERVICE_HOST_TEST -I tests -I Core/Dual -I Core/Inc tests/dual_service_test.c Core/Dual/dual_service.c Core/Dual/dual_debug_control.c Core/Dual/dual_control.c Core/Dual/dual_settings.c Core/Src/calibration_motion.c -o build/dual_service_test.exe
+  & $Compiler -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS -DDUAL_HOST_TEST -DDUAL_SERVICE_HOST_TEST -I tests -I Core/Dual -I Core/Inc tests/dual_service_test.c Core/Dual/dual_observer.c Core/Dual/dual_service.c Core/Dual/dual_debug_control.c Core/Dual/dual_control.c Core/Dual/dual_settings.c Core/Src/calibration_motion.c -o build/dual_service_test.exe
   if ($LASTEXITCODE -ne 0) { throw "RTT read-only compile failed" }
   & ./build/dual_service_test.exe
   if ($LASTEXITCODE -ne 0) { throw "RTT read-only tests failed" }

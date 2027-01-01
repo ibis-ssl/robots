@@ -4,6 +4,7 @@
 
 #include "dual_app.h"
 #include "dual_atlas.h"
+#include "dual_observer.h"
 #include "dual_switches.h"
 #include "dual_debug_control.h"
 #include "dual_diagnostics.h"
@@ -177,6 +178,7 @@ void TIM6_DAC_IRQHandler(void)
   dualControlTick(&dual_control, dualSettingsGet(), dual_inputs, now, dualBoardMicros());
   if(dual_can_active) dualAtlasAfterTick(&atlas,&dual_control,dual_inputs,now);
   dualBoardOutput(&dual_control);
+  dualObserverTick(&dual_control,dual_inputs,dual_observed_duty,dual_battery,dual_control.last_us);
   dual_isr_cycles = DWT->CYCCNT - start;
   if (dual_isr_cycles > dual_isr_max_cycles) dual_isr_max_cycles = dual_isr_cycles;
   if (dual_isr_cycles > 21000U) dual_isr_overruns++;

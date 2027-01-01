@@ -9,6 +9,16 @@ from host.apps import atlas_update as app
 
 
 class TestAtlasUpdate(unittest.TestCase):
+    def test_alias(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/"config"
+            address = "192.168.20.100"
+            self.assertEqual(app.ssh_target(0, address, path), ("radxa", {}))
+            path.write_text("Host atlas-00\n HostName 192.168.20.100\n User ibis\n")
+            self.assertEqual(app.ssh_target(0, address, path), ("ibis", {}))
+            with self.assertRaises(ValueError):
+                app.ssh_target(0, "192.168.20.101", path)
+
     def test_select_apps_only(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

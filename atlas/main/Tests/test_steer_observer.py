@@ -1,0 +1,30 @@
+"""Verify read-only RTT requests, fragmented replies and trace conversions."""
+import struct
+import unittest
+from unittest.mock import Mock
+
+from main_diagnostics.read_steer_observer import decode, read_chunk
+
+
+class ObserverTests(unittest.TestCase):
+    def test_retry_partial_reply(self):
+        sock = Mock()
+        sock.recv.side_effect = [b"REJECT obs\n", b"OBS 3 15 ", b"FFFFFFFF12345678\n"]
+        self.assertEqual(read_chunk(sock, 3, 1, 15, 2), [0xffffffff, 0x12345678])
+        self.assertEqual(sock.sendall.call_count, 2)
+        sock.sendall.assert_called_with(b"obs 3 1 0015 02\n")
+
+    def test_decode_wrap_and_invalid(self):
+        header = [0]*12
+        header[8] = 0x7fffffff
+        header[9] = struct.unpack("<I", struct.pack("<f", -.001))[0]
+        first = [2000, 0x80000001, 0x8000FFFF, 0x80008000, 0]
+        second = [4000, 0x80000002, 0x00030001, 0xFFFEFFFC, 1 << 24]
+        a, b = list(decode(first + second, header))
+        self.assertAlmostEqual(a["deg"], -.002)
+        self.assertEqual(a["duty_permille"], -1)
+        self.assertIsNone(a["ma"])
+        self.assertIsNone(a["residual_ma"])
+        self.assertEqual((b["ma"], b["deg_s"], b["residual_ma"]), (3, -.4, -2))
+        with self.assertRaises(ValueError):
+            list(decode(second + first, header))
