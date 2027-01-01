@@ -22,9 +22,9 @@ static bool armed_remote, dribbler_remote;
 static bool pad_charge_used, pad_kick_held;
 static const char *block;
 static app_mouse_status_t mouse;
-/* Power v2（1600 CPI）。0番のVision実測に基づき床面距離だけをv50の2倍にする。 */
+/* Power v2（1600 CPI）。床面距離をOrion 7番と同じ0.375586 mm/countとし、取付位置はAtlasの値を保つ。 */
 #define MOUSE_COUNT_DIVISOR 80.0f
-#define MOUSE_FLOOR_SCALE_M (2.0f * (0.066f / 1.56f) / 3.0f)
+#define MOUSE_FLOOR_SCALE_M (0.000375586f * MOUSE_COUNT_DIVISOR)
 #define MOUSE_AXIS_X_M ((0.066f / 1.56f) / 3.0f)
 static struct { bool seen; uint32_t at; atlas_esc_t esc; } dribbler;
 static struct { bool seen, detected; uint32_t at; } ball;

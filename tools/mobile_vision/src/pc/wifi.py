@@ -6,7 +6,11 @@ import ssl
 import time
 from pathlib import Path
 
-folder = Path(os.environ["LOCALAPPDATA"]) / "HomeSSL"
+# Preserve existing USB-pinned pairings in place, without copying credentials.
+base = Path(os.environ["LOCALAPPDATA"])
+folder = base / "MobileVision"
+if not (folder / "wifi.pair").exists() and (base / "HomeSSL" / "wifi.pair").is_file():
+    folder = base / "HomeSSL"
 
 
 def address():

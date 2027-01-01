@@ -660,16 +660,43 @@ class TrackerTabTest(unittest.TestCase):
 
     def test_mobile_vision(self):
         with patch("host.lib.ssl_vision.VisionReceiver.start"):
-            window = self.console(vision_input="home-ssl")
+            window = self.console(vision_input="mobile-vision")
             self.assertEqual(window.tracker_team.currentText(), "yellow")
             self.assertFalse(window.tracker_team.isEnabled())
             self.assertEqual(window.tracker.port, 10006)
-            self.assertIn("Home SSL", window.windowTitle())
+            self.assertIn("MobileVision", window.windowTitle())
             self.assertEqual([window.read(k) for k in ("limit", "accel", "omega")], [3, 5, 2])
             window.inputs["limit"].setValue(.18)
             self.assertIn("0.18 m/s", window.windowTitle())
             window.show_status({})
             self.assertIn("Vision", window.tracker_state.text())
+            self.assertEqual(window.command(), neutral_command())
+
+    def test_cli_vision_default_and_overrides(self):
+        from host.apps import main_network_gui as gui
+        with patch.object(gui, "QApplication"), patch.object(gui, "machine_lock"), patch.object(gui, "Console") as cls:
+            for args, expected in [([], "auto"), (["--tracker"], "tracker"), (["--no-tracker"], "off"),
+                                   (["--mobile-vision"], "mobile-vision"), (["--ssl-vision"], "ssl-vision")]:
+                with patch("sys.argv", ["main-network-gui", *args]):
+                    gui.main()
+                self.assertEqual(cls.call_args.args[5], expected)
+
+    def test_auto_vision(self):
+        from host.lib.test_ssl_vision import packet
+        import time
+        with patch("host.lib.auto_vision.AutoVisionReceiver.start"):
+            window = self.console(vision_input="auto")
+            rx = window.tracker
+            self.assertEqual(window.source_box.currentText(), "自動")
+            rx.mobile.handle(packet(1, .1), time.monotonic())
+            window.update_tracker({})
+            self.assertIn("MobileVision", window.windowTitle())
+            self.assertEqual(window.tracker_team.currentText(), "yellow")
+            self.assertEqual(window.field_team, "blue")
+            window.tracker_id.setValue(1)
+            window.update_tracker({})
+            self.assertEqual(window.tracker_team.currentText(), "blue")
+            self.assertIn("観測待ち", window.windowTitle())
             self.assertEqual(window.command(), neutral_command())
 
     def test_switch_vision_and_tracker(self):
@@ -682,7 +709,7 @@ class TrackerTabTest(unittest.TestCase):
             self.assertEqual((window.tracker.camera_id, window.tracker.port), (7, 10007))
             window.camera_id.setValue(-1)
             self.assertIsNone(window.tracker.camera_id)
-            window.source_box.setCurrentIndex(window.source_box.findData("home-ssl"))
+            window.source_box.setCurrentIndex(window.source_box.findData("mobile-vision"))
             self.assertEqual((window.tracker.team, window.tracker.port), ("yellow", 10006))
             window.source_box.setCurrentIndex(window.source_box.findData("tracker"))
             self.assertEqual((window.tracker.team, window.tracker.port), ("blue", 10011))

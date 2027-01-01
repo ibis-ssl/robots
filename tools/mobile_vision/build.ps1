@@ -22,9 +22,9 @@ Push-Location $PSScriptRoot
 try {
     $out = (New-Item -ItemType Directory -Force build/android).FullName
     $files = @("classes.dex")
-    $name = "HomeSSL"
+    $name = "MobileVision"
     if ($WithProcessor) {
-        $name = "HomeSSL-VP"
+        $name = "MobileVision-VP"
         wsl --exec sh src/native/build.sh $WslNdk
         Check-BuildStep
         $files += "lib/arm64-v8a/libhomevp.so"
@@ -64,7 +64,7 @@ try {
         Check-BuildStep
         if (($activities -match 'ResumedActivity.*local[.]ssl[.]home/') -or
             ($camera -match 'Client Package Name: local[.]ssl[.]home(?:,|$)')) {
-            throw "Close Home SSL and wait for the camera to stop before installing the APK."
+            throw "Close MobileVision and wait for the camera to stop before installing the APK."
         }
         & $adb install -r -g "$name.apk"
         Check-BuildStep

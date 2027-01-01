@@ -30,7 +30,7 @@ struct Kernel {
 static Kernel code[] = {
 #include "sources.h"
 };
-#define LOG(...) __android_log_print(ANDROID_LOG_INFO, "HomeVP", __VA_ARGS__)
+#define LOG(...) __android_log_print(ANDROID_LOG_INFO, "MobileVisionVP", __VA_ARGS__)
 #define OK(x)                                      \
   do {                                             \
     cl_int status = (x);                           \

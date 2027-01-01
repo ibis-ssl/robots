@@ -25,7 +25,7 @@ DIM = "#9eb5c5"
 TEAL = "#6ce3c4"
 YELLOW = "#ffd661"
 root = tk.Tk()
-root.title("Home SSL   /   Android   •   Global coordinates")
+root.title("MobileVision   /   Android   •   Global coordinates")
 root.geometry("1180x730")
 root.minsize(1080, 630)
 root.configure(bg=BG)
@@ -35,12 +35,12 @@ initial_mode = 240 if fast_vp or "--crop" in sys.argv else 120
 if wireless:
     from wifi import Wireless, folder
 
-    root.title("Home SSL   /   Wi-Fi   •   Global coordinates")
+    root.title("MobileVision   /   Wi-Fi   •   Global coordinates")
     try:
         s = Wireless()
     except (OSError, ValueError):
         messagebox.showerror(
-            "Home SSL",
+            "MobileVision",
             "USB pairing needed. Run uv run src/pc/pair_wifi.py with the phone app open.",
         )
         sys.exit()
@@ -49,7 +49,7 @@ try:
     if not wireless:
         s = server()
 except OSError:
-    messagebox.showinfo("Home SSL", "Already running or port 19540 is in use.")
+    messagebox.showinfo("MobileVision", "Already running or port 19540 is in use.")
     sys.exit()
 mode = tk.IntVar(value=initial_mode)
 bar = tk.Frame(root, bg=BG)
@@ -60,7 +60,7 @@ def label(parent, txt, size=10, color=WHITE):
     return tk.Label(parent, text=txt, bg=BG, fg=color, font=("Segoe UI", size, "bold"))
 
 
-label(bar, "HOME  /  SSL", 17).pack(side="left")
+label(bar, "MobileVision", 17).pack(side="left")
 live = label(bar, "Wi-Fi" if wireless else "USB", 11, TEAL)
 live.pack(side="left", padx=12)
 if wireless:
@@ -69,7 +69,7 @@ if wireless:
         import ipaddress
         from tkinter.simpledialog import askstring
 
-        value = askstring("Home SSL", "Phone Wi-Fi IPv4", initialvalue=s.peer)
+        value = askstring("MobileVision", "Phone Wi-Fi IPv4", initialvalue=s.peer)
         if not value:
             return
         try:
@@ -107,7 +107,7 @@ def change_engine():
     events.clear()
 
 
-for index, title in enumerate(("Home SSL", "Vision Processor")):
+for index, title in enumerate(("MobileVision", "Vision Processor")):
     tk.Radiobutton(
         engbar,
         text=title,
@@ -256,7 +256,7 @@ def receive():
                             r.x,
                             r.y,
                             r.orientation,
-                            ("VP" if stream.actual_engine == 1 else "Home"),
+                            ("VP" if stream.actual_engine == 1 else "MobileVision"),
                             r.confidence,
                         ]
                     )
@@ -465,10 +465,10 @@ def draw():
         times.popleft()
     ok = last and now - last[0] < 0.25 and stream.actual_engine == engine.get()
     if stream.actual_engine == 2:
-        engine_status.configure(text="VP unavailable  /  select Home SSL", fg="#ff917c")
+        engine_status.configure(text="VP unavailable  /  select MobileVision", fg="#ff917c")
     elif ok:
         engine_status.configure(
-            text=("OpenCL  /  VP active" if engine.get() else "Home SSL active"),
+            text=("OpenCL  /  VP active" if engine.get() else "MobileVision active"),
             fg=TEAL,
         )
     else:
@@ -594,7 +594,7 @@ def draw():
             ox,
             oy + 34,
             (
-                "Open Home SSL WiFi on phone"
+                "Open MobileVision WiFi on phone"
                 if wireless
                 else "Check USB and unlock phone"
             ),

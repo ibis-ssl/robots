@@ -29,6 +29,9 @@ class Viewer(unittest.TestCase):
         cls.v = module["draw"].__globals__
         cls.addClassCleanup(cls.v["root"].destroy)
 
+    def test_mobilevision_title(self):
+        self.assertIn("MobileVision", self.v["root"].title())
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

@@ -1,4 +1,4 @@
-"""SSL-Vision、Vision Processor、Home SSLの検出をTrackerと同じ単位で比較する。"""
+"""SSL-Vision、Vision Processor、MobileVisionの検出をTrackerと同じ単位で比較する。"""
 
 from collections import deque
 import math
@@ -50,13 +50,13 @@ def decode_detection(data):
 
 
 class VisionReceiver(TrackerReceiver):
-    """group=NoneはHome SSLのローカルUDP。観測は表示・記録専用。"""
+    """group=NoneはMobileVisionのローカルUDP。観測は表示・記録専用。"""
 
     def __init__(self, *, robot_id, team="yellow", recorder=None, port=VISION_PORT, group=None,
                  interface_ip="0.0.0.0", camera_id=None):
         super().__init__(group=group, interface_ip=interface_ip, team=team, robot_id=robot_id,
                          port=port, recorder=recorder)
-        self.input_name = "ssl-vision" if group is not None else "home-ssl"
+        self.input_name = "ssl-vision" if group is not None else "mobile-vision"
         self.camera_id = camera_id
         self.stream = None
         self.window = deque(maxlen=64)
@@ -104,7 +104,7 @@ class VisionReceiver(TrackerReceiver):
         return status
 
     def handle(self, data, now, peer=None):
-        # Windowsのワイルドカードbindには同じポートのHome SSLユニキャストも届く。
+        # Windowsのワイルドカードbindには同じポートのMobileVisionユニキャストも届く。
         if (self.group is not None and peer and peer[0].startswith("127.")
                 and not self.interface_ip.startswith("127.")):
             return

@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-02 | [Atlas 0番のMain v52更新とMobileVisionへの改名・観測入力の自動選択](work_log/active/2027-01-02-atlas00-mobilevision.md) |
 | 2027-01-02 | [Atlas 0番のMain v50・v51でマウス距離と実加速度を比較](work_log/active/2027-01-02-atlas00-mouse-validation.md) |
 | 2027-01-02 | [Atlas 0番の加速度別手動走行とMain v51のマウス距離換算2倍補正](work_log/active/2027-01-02-atlas00-mouse-scale.md) |
 | 2027-01-02 | [Atlas 0番のMain v50・Power v2更新と手動走行用Vision・マウス同時計測](work_log/active/2027-01-02-atlas00-manual-vision.md) |

@@ -1,6 +1,8 @@
-# Mobile Vision
+# MobileVision
 
 Android端末1台を真上に固定し、黄色チームのマーカーを認識して、PCに位置と向きを表示します。家庭で機体の走行を観察するための独立した開発ツールです。機体への指令は送りません。robots本体のセットアップ、ROS、Duck、specsの取得は不要です。
+
+[手動走行GUI](../../doc/host_tools.md#手動走行の観測入力を選ぶ)と組み合わせる場合は、PCビューアーを起動し対象IDを選んでおきます。GUIの「自動」で対象の黄色マーカーが認識されると、タイトルに「自動 / MobileVision」と表示されます。競技用の入力もある場合は「MobileVision」に固定できます。
 
 ## 初回の準備
 
@@ -15,21 +17,21 @@ uv sync --locked
 powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Install
 ~~~
 
-更新時はビューアーと端末の Home SSL を閉じ、カメラの使用が終了してから -Install を実行します。高速撮影中に APK を上書きするとカメラサービスが異常終了する場合があります。ビルドスクリプトは端末で Home SSL が前面または撮影中と判定した場合にインストールを中止します。
+更新時はビューアーと端末の MobileVision を閉じ、カメラの使用が終了してから -Install を実行します。高速撮影中に APK を上書きするとカメラサービスが異常終了する場合があります。ビルドスクリプトは端末で MobileVision が前面または撮影中と判定した場合にインストールを中止します。
 
-標準版は Home SSL のみを含み、WSL や NDK は不要です。-Install を外すと build/android/HomeSSL.apk の作成と署名検証だけを行います。署名はユーザーの Android デバッグ鍵を使用し、未作成の場合は生成します。同じパッケージ local.ssl.home のアプリが別の鍵で署名されている場合は上書きできません。
+標準版は MobileVision のみを含み、WSL や NDK は不要です。-Install を外すと build/android/MobileVision.apk の作成と署名検証だけを行います。署名はユーザーの Android デバッグ鍵を使用し、未作成の場合は生成します。同じパッケージ local.ssl.home のアプリが別の鍵で署名されている場合は上書きできません。
 
 ## 接続と起動
 
 | 起動ファイル | 接続 | 起動時の撮影モード |
 |---|---|---|
-| [HomeSSL.cmd](HomeSSL.cmd) | USB / ADB | 120 |
-| [HomeSSL-WiFi.cmd](HomeSSL-WiFi.cmd) | Wi-Fi | 120 |
-| [HomeSSL-Fast.cmd](HomeSSL-Fast.cmd) | Wi-Fi | 240 |
+| [MobileVision.cmd](MobileVision.cmd) | USB / ADB | 120 |
+| [MobileVision-WiFi.cmd](MobileVision-WiFi.cmd) | Wi-Fi | 120 |
+| [MobileVision-Fast.cmd](MobileVision-Fast.cmd) | Wi-Fi | 240 |
 
 USB では PC の起動ファイルが端末アプリを起動します。映像が出ない場合はカメラ権限とロック状態を確認してください。ビューアーは一つだけ起動します。
 
-Wi-Fi の初回は PC と端末を同じ信頼できる LAN に接続し、USB をつないだまま端末で **Home SSL WiFi** を開きます。端末に IPv4 アドレスが表示されたら PC で実行します。
+Wi-Fi の初回は PC と端末を同じ信頼できる LAN に接続し、USB をつないだまま端末で **MobileVision WiFi** を開きます。端末に IPv4 アドレスが表示されたら PC で実行します。
 
 ~~~powershell
 uv run --locked src/pc/pair_wifi.py
@@ -37,20 +39,20 @@ uv run --locked src/pc/pair_wifi.py
 
 USB を外して Wi-Fi 用の起動ファイルを開きます。次回からは端末アプリを開いてから PC 側を起動するだけです。無線 ADB は不要です。端末のアドレスが変わったら IP ボタンで変更します。
 
-ペアリングでは証明書の指紋と共有鍵を USB 経由で %LOCALAPPDATA%\HomeSSL に保存します。ペアリング鍵が変わると旧設定は同じ場所の backup-日時 フォルダに保存されます。端末の再インストール後は再ペアリングしてください。開発用 APK は adb の run-as を使うためデバッグ可能です。鍵やペアリングファイルを共有せず、端末の TCP 19540 は外部公開しないでください。終了時はビューアーを閉じます。
+ペアリングでは証明書の指紋と共有鍵を USB 経由で %LOCALAPPDATA%\MobileVision に保存します。旧版でペアリング済みの場合は従来の保存先をそのまま使用します。ペアリング鍵が変わると旧設定は同じ場所の backup-日時 フォルダに保存されます。端末の再インストール後は再ペアリングしてください。開発用 APK は adb の run-as を使うためデバッグ可能です。鍵やペアリングファイルを共有せず、端末の TCP 19540 は外部公開しないでください。終了時はビューアーを閉じます。
 
 ## Pixel 8 Pro での運用
 
-1. USB 接続で HomeSSL.cmd を開き、120 と Home SSL を選びます。Camera と Overlay をオンにして、画角・ID・向きを確認します。計測する機体の ID だけを選択します。
+1. USB 接続で MobileVision.cmd を開き、120 と MobileVision を選びます。Camera と Overlay をオンにして、画角・ID・向きを確認します。計測する機体の ID だけを選択します。
 2. Camera をオフにして、LIVE（PC 受信頻度）と All selected IDs（直近1秒間の受信フレームのうち全選択 ID が揃った割合）を確認します。照明の映り込みや色の白飛びがあれば、照明・端末の位置を調整してください。動作確認の目安は静止状態で99%以上です。機体の位置精度とは別の指標です。
-3. 短い通信断では再接続を待ちます。USB では起動時と同じ端末へ転送を復元します。撮影中に通信が切れ、切断検知から約30秒経っても復帰しなければ端末は撮影を終了します。再開には USB で Reconnect、Wi-Fi で端末の Home SSL WiFi を使います。初回の接続待ちは USB で30秒、Wi-Fi で3分です。すぐに止めたい場合は端末で戻る操作をしてください。
+3. 短い通信断では再接続を待ちます。USB では起動時と同じ端末へ転送を復元します。撮影中に通信が切れ、切断検知から約30秒経っても復帰しなければ端末は撮影を終了します。再開には USB で Reconnect、Wi-Fi で端末の MobileVision WiFi を使います。初回の接続待ちは USB で30秒、Wi-Fi で3分です。すぐに止めたい場合は端末で戻る操作をしてください。
 4. 記録は CSV で開始し STOP で閉じます。書き込み失敗時は画面下のエラーを確認し、保存先と空き容量を確認して記録を再開してください。失敗中のデータは復元できません。
 
 Pixel 8 Pro の 240 では室内での白飛びを抑えるため露出を約0.83段下げます。120 では Vision Processor のみ0.5段下げます。切り替え直後は明るさが落ち着くまで待ってください。Pixel 8 Pro の Vision Processor では推定 ID と現在の画像の配色が明確に矛盾すると検出を破棄して再探索します。暗所や強い反射のある環境での検出は保証されません。
 
 ## 走行実験
 
-- 既定は Home SSL です。SSL のマーカー配置を使う独自実装です。中央が黄色の ID 0〜15 に対応し、青チーム、ボール、フィールド線は検出しません。
+- 既定は MobileVision です。SSL のマーカー配置を使う独自実装です。中央が黄色の ID 0〜15 に対応し、青チーム、ボール、フィールド線は検出しません。
 - Camera で映像を確認し、Overlay で ID と向きを重ねます。計測時は Camera をオフにすると認識結果だけが届きます。ID の選択は表示、CSV、UDP に反映し、runtime/selected.json に保存します。
 - 30、120、240 は撮影要求値です。240 では P20 Pro の画角の幅・高さが通常の約69%になります。Pixel 8 Pro の 240 は 120 とほぼ同じ画角で、120 より受信頻度が低く、照明によっては検出が途切れます。LIVE は PC の受信頻度です。モード変更時は一時的に出力が止まります。
 - X は画像右、Y は上、原点は画像中心。位置は mm、角度は右向きを 0 とする反時計回りの rad です。画面の角度表示は度です。表示範囲は 2000 × 1100 mm。既定では端末のレンズ高 1540 mm、マーカー高は 0 番 100 mm、7 番 90 mm、ほか 30 mm を仮定しています。pixel_x と pixel_y は表示中の画角を 1280 × 720 に換算した座標です。自動校正はありません。設置ごとに既知の位置・距離・向きで確認してください。
@@ -61,7 +63,7 @@ Pixel 8 Pro の 240 では室内での白飛びを抑えるため露出を約0.8
 
 Pixel 8 Pro では 120 の入力を 1280 × 720 にして処理と転送の待ちを減らします。240 は受信頻度との兼ね合いで、撮影から受信までの時間を優先するときの候補です。[今回の実測と限界](../../doc/work_log/active/2027-01-01-pixel8-metrology.md)を参照してください。
 
-ビューアーを終了し、更新した APK で計測します。Wi-Fi のときは端末で Home SSL WiFi を起動し、計測コマンドに `--wifi` を付けます。通常の USB 起動は自動です。
+ビューアーを終了し、更新した APK で計測します。Wi-Fi のときは端末で MobileVision WiFi を起動し、計測コマンドに `--wifi` を付けます。通常の USB 起動は自動です。
 
 ~~~powershell
 uv run --locked tests/measure.py --mode 120 --seconds 20 --save runtime/120.json
@@ -70,8 +72,8 @@ uv run --locked tests/measure.py --mode 30 --seconds 10 --save runtime/30.json
 ~~~
 
 - 先頭2秒を除外します。時刻の単位は表示が ms、保存する単調時計が ns です。sensor → rx は撮影時刻から PC 受信、t3 → rx は端末の書き込み直前から PC 受信です。30 と時刻基準が不明な端末では sensor を省略します。画面描画や PC からの UDP 転送は含みません。片道は往復の対称性を仮定した推定値です。
-- 診断時のみ制御ビット19で計測を要求し、負の制御値で同期番号を送ります。応答には時刻、通常のパケット、Home SSL では色円の中心を含めます。PC の UDP 転送は停止します。保存する座標は補正前です。標準出力の位置と静止ばらつきは有効な補正を使います。`--vp` は遅延の測定用です。
-- 設置ごとの補正には、固定した端末、床面のメジャー、静止した ID 0・2・3・7 を使います。同じ配置で背面の高解像度静止画と上記の Home SSL の記録を用意します。[入力例](tests/still.example.json)の値を今回の静止画に合わせて置き換え、`runtime/still.json` に保存します。画像左上原点の px で、cx・cy は基準中心、focal は静止画の焦点距離、ticks は印刷された0から1100 mmまで100 mm刻みの12点、markers は中心・前左・前右・後左・後右の順です。入力例を別の設置に流用しないでください。
+- 診断時のみ制御ビット19で計測を要求し、負の制御値で同期番号を送ります。応答には時刻、通常のパケット、MobileVision では色円の中心を含めます。PC の UDP 転送は停止します。保存する座標は補正前です。標準出力の位置と静止ばらつきは有効な補正を使います。`--vp` は遅延の測定用です。
+- 設置ごとの補正には、固定した端末、床面のメジャー、静止した ID 0・2・3・7 を使います。同じ配置で背面の高解像度静止画と上記の MobileVision の記録を用意します。[入力例](tests/still.example.json)の値を今回の静止画に合わせて置き換え、`runtime/still.json` に保存します。画像左上原点の px で、cx・cy は基準中心、focal は静止画の焦点距離、ticks は印刷された0から1100 mmまで100 mm刻みの12点、markers は中心・前左・前右・後左・後右の順です。入力例を別の設置に流用しないでください。
 
 USB で端末を接続してビューアーと撮影を終了し、更新済み APK で `uv run --locked tests/still.py runtime/x.jpg` を実行すると、背面カメラの最大静止画サイズで1枚撮影します。メジャーを縦に置き直し、保存名を `runtime/y.jpg` に変えて繰り返します。端末内の一時写真は PC に保存後に削除します。
 
@@ -89,7 +91,7 @@ uv run --locked --with numpy tests/calibrate.py runtime/still.json --capture 120
 
 ## P20 Pro の画角とオドメトリ比較
 
-P20 Pro では Home SSL の120を基本とし、受信遅延を優先する場合は240も使えます。240は画角が狭く、検出処理内の座標と表示画素の倍率が違います。計測 JSON の同じ検出の座標対から倍率を取得し、補正時に吸収します。Vision Processor の240では、画面端の色円を十分に確認できない候補を棄却します。4つの色円が端にかかる場合は120に戻してください。
+P20 Pro では MobileVision の120を基本とし、受信遅延を優先する場合は240も使えます。240は画角が狭く、検出処理内の座標と表示画素の倍率が違います。計測 JSON の同じ検出の座標対から倍率を取得し、補正時に吸収します。Vision Processor の240では、画面端の色円を十分に確認できない候補を棄却します。4つの色円が端にかかる場合は120に戻してください。
 
 [Orion 7番の実測記録](../../doc/work_log/active/2027-01-01-p20-odometry.md)のように停止を挟んだ走行ログがあれば、次のコマンドで比較できます。走行指令は送りません。
 
@@ -143,7 +145,7 @@ uv run --locked --with numpy python tests/compare_firmware.py --before "$d/wide/
 
 ## Vision Processor を使う場合
 
-標準版で Vision Processor を選ぶと VP unavailable になり、出力が停止します。Home SSL を選ぶと復帰します。両方式を切り替える場合は以下の APK を使用します。
+標準版で Vision Processor を選ぶと VP unavailable になり、出力が停止します。MobileVision を選ぶと復帰します。両方式を切り替える場合は以下の APK を使用します。
 
 WSL Ubuntu 24.04 で Git、uv、Python 3、libeigen3-dev、opencl-headers、Linux x86_64 用 Android NDK r27d を用意します。端末側は arm64 と利用可能な OpenCL ランタイムが必要です。NDK は WSL 内の ANDROID_NDK_HOME または ~/android-ndk-r27d を参照します。別の配置なら -WslNdk に WSL 内の絶対パスを指定します。
 
@@ -151,7 +153,7 @@ WSL Ubuntu 24.04 で Git、uv、Python 3、libeigen3-dev、opencl-headers、Linu
 powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -WithProcessor -Install
 ~~~
 
-ビルド時に [SSL Vision Processor の固定コミット](https://github.com/RoboCup-SSL/ssl-vision-processor/tree/5157610ed2a8512f78f7759aa3b5dfe3227c86f8) を一時取得します。インターネット接続が必要です。出力は build/android/HomeSSL-VP.apk。上流の OpenCL カーネルとロボット認識処理を使用し、入力、候補探索、追跡を単眼の Android 環境に合わせています。[上流ライセンス](src/native/LICENSE-processor.md) を APK に含めます。通常の端末アプリと同じ署名・パッケージで更新します。
+ビルド時に [SSL Vision Processor の固定コミット](https://github.com/RoboCup-SSL/ssl-vision-processor/tree/5157610ed2a8512f78f7759aa3b5dfe3227c86f8) を一時取得します。インターネット接続が必要です。出力は build/android/MobileVision-VP.apk。上流の OpenCL カーネルとロボット認識処理を使用し、入力、候補探索、追跡を単眼の Android 環境に合わせています。[上流ライセンス](src/native/LICENSE-processor.md) を APK に含めます。通常の端末アプリと同じ署名・パッケージで更新します。
 
 ## 実機テスト
 
@@ -163,7 +165,7 @@ uv run --locked tests/phone.py --modes 120 240 30 --repeat 2 --seconds 10
 uv run --locked tests/phone.py --wifi --vp --modes 120 120 --seconds 20
 ~~~
 
-Wi-Fi 試験の前に端末で Home SSL WiFi を開きます。--vp は同梱版、--preview は映像付きです。同じモードを連続指定すると途中で接続を切って復帰を試します。各区間の最初の約2秒を除いて集計します。期待した ID 集合との一致率（既定99%）、最大受信間隔（既定250 ms）、指定した最低受信頻度を満たさない場合や、想定外の ID が出た場合は終了コードが非ゼロになります。p99_ms は受信間隔の99パーセンタイル、skipped は受信したフレーム番号の欠番数で、撮影から表示までの遅延は測りません。
+Wi-Fi 試験の前に端末で MobileVision WiFi を開きます。--vp は同梱版、--preview は映像付きです。同じモードを連続指定すると途中で接続を切って復帰を試します。各区間の最初の約2秒を除いて集計します。期待した ID 集合との一致率（既定99%）、最大受信間隔（既定250 ms）、指定した最低受信頻度を満たさない場合や、想定外の ID が出た場合は終了コードが非ゼロになります。p99_ms は受信間隔の99パーセンタイル、skipped は受信したフレーム番号の欠番数で、撮影から表示までの遅延は測りません。
 
 ## オフラインテスト
 

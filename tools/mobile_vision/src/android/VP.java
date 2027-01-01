@@ -159,7 +159,7 @@ class VP {
         }
       v.bits = bits & ~rejected;
     } catch (LinkageError | RuntimeException e) {
-      Log.e("HomeVP", "engine unavailable", e);
+      Log.e("MobileVisionVP", "engine unavailable", e);
       v.engine = 2;
       close();
     }

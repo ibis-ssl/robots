@@ -37,16 +37,16 @@ public class Main extends Activity implements SurfaceHolder.Callback, Camera.Pre
       link.start();
       cam = Camera.open(0);
       Camera.Parameters p = cam.getParameters();
-      for (Camera.Size s : p.getSupportedPreviewSizes()) Log.i("HomeSSL", s.width + "x" + s.height);
+      for (Camera.Size s : p.getSupportedPreviewSizes()) Log.i("MobileVision", s.width + "x" + s.height);
       w = 1280;
       h = 720;
       p.setPreviewSize(w, h);
       p.setPreviewFormat(17);
       for (int[] f : p.getSupportedPreviewFpsRange())
-        Log.i("HomeSSL", "range " + java.util.Arrays.toString(f));
+        Log.i("MobileVision", "range " + java.util.Arrays.toString(f));
       p.setFocusMode("continuous-video");
       cam.setParameters(p);
-      Log.i("HomeSSL", "fov " + p.getHorizontalViewAngle() + " " + p.getVerticalViewAngle());
+      Log.i("MobileVision", "fov " + p.getHorizontalViewAngle() + " " + p.getVerticalViewAngle());
       cam.setPreviewDisplay(holder);
       cam.setPreviewCallbackWithBuffer(this);
       for (int i = 0; i < 3; i++) cam.addCallbackBuffer(new byte[w * h * 3 / 2]);
@@ -54,7 +54,7 @@ public class Main extends Activity implements SurfaceHolder.Callback, Camera.Pre
       start = SystemClock.elapsedRealtime();
     } catch (Exception e) {
       status.setText(e.toString());
-      Log.e("HomeSSL", "camera", e);
+      Log.e("MobileVision", "camera", e);
       releaseCamera();
       finish();
     }
@@ -80,13 +80,13 @@ public class Main extends Activity implements SurfaceHolder.Callback, Camera.Pre
           try (FileOutputStream out = openFileOutput("still.jpg", MODE_PRIVATE)) {
             out.write(data);
           } catch (IOException e) {
-            Log.e("HomeSSL", "still", e);
+            Log.e("MobileVision", "still", e);
           } finally {
             finish();
           }
         });
       } catch (RuntimeException e) {
-        Log.e("HomeSSL", "capture", e);
+        Log.e("MobileVision", "capture", e);
         finish();
       }
     }, 2500);
@@ -149,7 +149,7 @@ public class Main extends Activity implements SurfaceHolder.Callback, Camera.Pre
       sent++;
     } catch (Exception e) {
       if (i == 0)
-        Log.e("HomeSSL", "send", e);
+        Log.e("MobileVision", "send", e);
     }
     us[i] = (System.nanoTime() - t) / 1000;
     total += us[i];
@@ -170,11 +170,11 @@ public class Main extends Activity implements SurfaceHolder.Callback, Camera.Pre
           n, 150000. / (now - start), total / 150., us[142], us[149], gaps[142], gaps[149], zero,
           seven, both, sent, bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW), v.x[0],
           v.y[0], Math.toDegrees(v.angle[0]), v.x[7], v.y[7], Math.toDegrees(v.angle[7]));
-      Log.i("HomeSSL", msg);
+      Log.i("MobileVision", msg);
       status.setText(link.prefix
           + (v.engine == 1        ? "Vision Processor "
                   : v.engine == 2 ? "VP ERROR "
-                                  : "Home SSL ")
+                                  : "MobileVision ")
           + msg);
       total = both = zero = seven = sent = 0;
       start = now;

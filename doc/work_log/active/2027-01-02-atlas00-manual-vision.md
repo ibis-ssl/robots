@@ -3,7 +3,7 @@
 - 作業日　2027-01-02
 - セットアップ　robots 40c33cf、Windows、Python 3.13、uv、PySide6、NumPy。Atlas 0番、Cubie A7Z atlas-00（ibis、192.168.20.100）、J15 SPI2、CAN1 Sub・Steer 0、CAN2 Steer 1・Power。約25 V。P20 Pro（Home SSL WiFi、120モード）、黄色ID 0、DualSense。
 
-[作業ログ一覧](../../work_log.md)・[前回の更新](2026-12-27-atlas-00-fw49.md)・[1600 CPIの変更点](2026-12-28-mouse-fw.md)・[FW更新手順](../../firmware_update.md)・[手動計測](../../host_tools.md#home-sslで手動走行の実加速度とマウスを測る)
+[作業ログ一覧](../../work_log.md)・[前回の更新](2026-12-27-atlas-00-fw49.md)・[1600 CPIの変更点](2026-12-28-mouse-fw.md)・[FW更新手順](../../firmware_update.md)・[手動計測](../../host_tools.md#mobilevisionで手動走行の実加速度とマウスを測る)
 
 ## 機体更新
 

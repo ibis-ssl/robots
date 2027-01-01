@@ -1,4 +1,4 @@
-"""SSL-Vision、Vision Processor、Home SSLの復号、時間窓、記録を検証する。"""
+"""SSL-Vision、Vision Processor、MobileVisionの復号、時間窓、記録を検証する。"""
 
 import csv
 import math
@@ -89,10 +89,10 @@ class TestSSLVision(unittest.TestCase):
             with (log.path / "tracker.csv").open(encoding="utf-8-sig") as f:
                 derived = list(csv.DictReader(f))
             self.assertEqual(len(raw), 48)
-            self.assertEqual((raw[0]["input"], raw[0]["camera_id"]), ("home-ssl", "0"))
+            self.assertEqual((raw[0]["input"], raw[0]["camera_id"]), ("mobile-vision", "0"))
             self.assertGreater(len(derived), 20)
             for r in derived:
-                self.assertEqual((r["input"], r["camera_id"]), ("home-ssl", "0"))
+                self.assertEqual((r["input"], r["camera_id"]), ("mobile-vision", "0"))
                 self.assertEqual(r["rx_s"], raw[int(r["frame_number"])]["rx_s"])
                 self.assertAlmostEqual(float(r["ax"]), 2, places=4)
                 self.assertAlmostEqual(float(r["ay"]), -1, places=4)

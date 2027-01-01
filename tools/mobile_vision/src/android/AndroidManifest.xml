@@ -5,9 +5,9 @@
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.WAKE_LOCK"/>
   <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
-  <application android:label="Home SSL" android:allowBackup="false" android:debuggable="true" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+  <application android:label="MobileVision" android:allowBackup="false" android:debuggable="true" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
     <uses-native-library android:name="libOpenCL.so" android:required="false"/>
-    <activity android:name=".Wireless" android:label="Home SSL WiFi" android:exported="true">
+    <activity android:name=".Wireless" android:label="MobileVision WiFi" android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>

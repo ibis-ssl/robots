@@ -279,7 +279,7 @@ public class Fast extends Activity {
       }
     }, h);
   }
-  // Pixel 8 Pro uses 1/6 EV steps. Leave the default Home SSL 120 exposure
+  // Pixel 8 Pro uses 1/6 EV steps. Leave the default MobileVision 120 exposure
   // unchanged and reduce clipping on the lighter patches in VP and at 240 fps.
   int targetExposure() {
     if (!"husky".equals(Build.DEVICE))
@@ -390,7 +390,7 @@ public class Fast extends Activity {
       log("engine=" + v.engine + " mask=" + v.bits);
       log((v.engine == 1          ? "Vision Processor "
                   : v.engine == 2 ? "VP ERROR "
-                                  : "Home SSL ")
+                                  : "MobileVision ")
           + String.format(Locale.US,
               "mode=%d fps=%.2f frames=%d both=%d ms=%.2f 0=(%.1f,%.1f) 7=(%.1f,%.1f)", fps,
               frames * 1e9 / elapsed, frames, both, work / 1e6 / frames, v.x[0], v.y[0], v.x[7],

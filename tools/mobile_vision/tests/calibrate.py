@@ -1,4 +1,4 @@
-"""Fit a fixed mount from a reference still and static Home SSL diagnostic captures."""
+"""Fit a fixed mount from a reference still and static MobileVision diagnostic captures."""
 
 import argparse
 import json

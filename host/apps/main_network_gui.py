@@ -9,7 +9,7 @@ import time
 from collections import deque
 from queue import Empty
 
-from PySide6.QtCore import QDir, QLockFile, QPointF, Qt, QTimer
+from PySide6.QtCore import QDir, QLockFile, QPointF, QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QColor, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
 from cm4.bridge.packet_codec import PAD_POLAR_BIT, build_packet, encode_two_byte
 from host.apps.main_motion_plot import ODOMETRY, TRACKER, MotionPlot
 from host.lib.atlas_motion import CORNERS, PROFILES, encode_motion
+from host.lib.auto_vision import SOURCES, AutoVisionReceiver
 from host.lib.feedback.receiver import subscribe_endpoint
 from host.lib.main_dualsense import DualSense, Intent, PadControl
 from host.lib.main_network import Link, neutral_command
@@ -126,6 +127,7 @@ class Console(QWidget):
         self.tracker_config = tracker or {}
         self.vision_config = vision or {}
         self.source = vision_input or ("tracker" if tracker is not None else "off")
+        self.detected = None
         self.field_team = self.tracker_config.get("team", "blue")
         self.link = self.worker = self.tracker = None
         self.waiting_since = None
@@ -433,8 +435,7 @@ class Console(QWidget):
         self.tracker_id = spin(0, 15, 0)
         self.tracker_delay = spin(-500, 500, 0, 0, " ms")
         self.source_box = QComboBox()
-        for key, label in (("tracker", "SSL Tracker"), ("ssl-vision", "SSL-Vision / Vision Processor"),
-                           ("home-ssl", "Home SSL"), ("off", "受信なし")):
+        for key, label in (("auto", "自動"), *SOURCES.items(), ("off", "受信なし")):
             self.source_box.addItem(label, key)
         self.source_box.setCurrentIndex(self.source_box.findData(self.source))
         camera = self.vision_config.get("camera_id")
@@ -463,16 +464,18 @@ class Console(QWidget):
             self.tracker.close()
             self.tracker = None
         self.source = self.source_box.currentData()
-        home = self.source == "home-ssl"
-        raw = self.source in ("home-ssl", "ssl-vision")
-        self.camera_id.setEnabled(self.source == "ssl-vision")
-        self.tracker_team.setEnabled(not home)
-        self.tracker_team.setCurrentText("yellow" if home else self.field_team)
+        self.detected = None
+        mobile = self.source == "mobile-vision"
+        raw = self.source in ("mobile-vision", "ssl-vision", "auto")
+        self.camera_id.setEnabled(self.source in ("auto", "ssl-vision"))
+        self.tracker_team.setEnabled(not mobile)
+        self.tracker_team.setCurrentText("yellow" if mobile else self.field_team)
         target = dict(team=self.tracker_team.currentText(), robot_id=self.tracker_id.value())
-        if raw:
-            config = {} if home else {**self.vision_config, "group": self.vision_config.get("group", DEFAULT_GROUP),
-                                      "camera_id": self.selected_camera()}
-            self.tracker = VisionReceiver(**config, **target, recorder=self.recorder)
+        config = {"group": DEFAULT_GROUP, **self.vision_config, "camera_id": self.selected_camera()}
+        if self.source == "auto":
+            self.tracker = AutoVisionReceiver({**self.tracker_config, **target}, config, self.recorder)
+        elif raw:
+            self.tracker = VisionReceiver(**({} if mobile else config), **target, recorder=self.recorder)
         elif self.source == "tracker":
             self.tracker = TrackerReceiver(**{**self.tracker_config, **target}, recorder=self.recorder)
         if self.tracker:
@@ -485,6 +488,8 @@ class Console(QWidget):
         self.tracker_plot.setToolTip(
             "検出位置を約150 msの窓で二次回帰し、中央の速度と加速度を表示。機体への送信なし。" if raw else
             "Trackerの世界座標の速度を機体向きで機体座標へ回して比較。加速度は約50 ms間隔の速度差。")
+        if self.source == "auto":
+            self.tracker_plot.setToolTip("SSL Trackerは速度差、SSL-VisionとMobileVisionは位置の二次回帰で加速度を推定。")
         self.tracker_plot.set_samples(())
         self.tracker_metrics.setText("—")
         self.tracker_last = 0
@@ -494,15 +499,15 @@ class Console(QWidget):
         return self.camera_id.value() if self.camera_id.value() >= 0 else None
 
     def camera_selected(self):
-        if self.source == "ssl-vision" and self.tracker:
+        if self.source in ("auto", "ssl-vision") and self.tracker:
             self.tracker.select_camera(self.selected_camera())
 
     def tracker_selected(self, *_):
         team = self.tracker_team.currentText()
-        if self.source != "home-ssl":
+        if self.source != "mobile-vision" and self.detected != "mobile-vision":
             self.field_team = team
         if self.tracker:
-            self.tracker.select(team, self.tracker_id.value())
+            self.tracker.select("yellow" if self.source == "mobile-vision" else self.field_team, self.tracker_id.value())
 
     def update_tracker(self, data):
         """Trackerの有無に関わらず例外を出さず、比較グラフと指標を更新する。"""
@@ -511,6 +516,16 @@ class Console(QWidget):
             self.tracker_state.setText("Tracker 無効")
             self.tracker_plot.set_samples(())
             return
+        if self.source == "auto":
+            current = self.tracker.current(now)
+            if self.detected != current:
+                self.detected = current
+                mobile = current == "mobile-vision"
+                with QSignalBlocker(self.tracker_team):
+                    self.tracker_team.setCurrentText("yellow" if mobile else self.field_team)
+                self.tracker_team.setEnabled(not mobile)
+                self.show_limits()
+                self.tracker_last = 0
         self.tracker_state.setText(self.tracker.status(now))
         rows = compare(data.get("samples", ()), data.get("clock", ()), self.tracker.history.snapshot(),
                        self.tracker_delay.value() / 1000, self.read("accel") if "accel" in self.inputs else math.nan)
@@ -526,7 +541,7 @@ class Console(QWidget):
         self.tracker_metrics.setText(
             f"追従誤差 RMS  {show('tracking_rms', 2, 'm/s')}　　遅れ  {show('lag_ms', 0, 'ms')}　　"
             f"最大加速度  {show('peak_accel', 2, 'm/s²')}（上限比 {ratio}）　　"
-            f"{'Vision' if self.source in ('home-ssl', 'ssl-vision') else 'Tracker'}−Main速度 RMS  {show('odom_rms', 2, 'm/s')}")
+            f"{'Vision' if self.source in ('auto', 'mobile-vision', 'ssl-vision') else 'Tracker'}−Main速度 RMS  {show('odom_rms', 2, 'm/s')}")
 
     def pad_panel(self):
         panel = QGroupBox("コントローラー入力")
@@ -550,6 +565,8 @@ class Console(QWidget):
 
     def show_limits(self):
         source = " ・ " + self.source_box.currentText()
+        if self.source == "auto":
+            source += " / " + SOURCES.get(self.detected, "観測待ち")
         self.setWindowTitle(
             f"4WS Main ・ ネットワークデバッグ ・ {self.machine}番{source}　"
             f"上限 {self.read('limit'):.2f} m/s　{self.read('accel'):.2f} m/s²　{self.read('omega'):.2f} rad/s")
@@ -942,15 +959,18 @@ def main():
     parser.add_argument("--interface-ip", default="auto")
     parser.add_argument("--udp-port", type=int, default=12345)
     source = parser.add_mutually_exclusive_group()
-    source.add_argument("--mobile-vision", action="store_true",
-                        help="Home SSLの黄色ロボットを127.0.0.1:10006で受信し位置と実加速度を記録")
-    source.add_argument("--ssl-vision", action="store_true",
-                        help="SSL-Vision / Vision ProcessorのSSL_WrapperPacketを受信")
+    parser.set_defaults(vision_input="auto")
+    for option, key, description in [
+            ("--auto-vision", "auto", "対象機の観測を自動選択（既定）"),
+            ("--tracker", "tracker", "SSL Trackerに固定"),
+            ("--mobile-vision", "mobile-vision", "MobileVisionの黄色ロボットを127.0.0.1:10006で受信"),
+            ("--ssl-vision", "ssl-vision", "SSL-Vision / Vision Processorの検出に固定"),
+            ("--no-tracker", "off", "すべての観測入力を無効にする")]:
+        source.add_argument(option, dest="vision_input", action="store_const", const=key, help=description)
     parser.add_argument("--vision-group", default=DEFAULT_GROUP)
     parser.add_argument("--vision-port", type=int, default=VISION_PORT)
     parser.add_argument("--vision-interface-ip", default="0.0.0.0")
     parser.add_argument("--vision-camera", type=int, help="カメラID（既定は自動）")
-    source.add_argument("--no-tracker", action="store_true", help="SSL Trackerを受信しない")
     parser.add_argument("--tracker-group", default=DEFAULT_GROUP)
     parser.add_argument("--tracker-port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--tracker-interface-ip", default="0.0.0.0")
@@ -977,9 +997,7 @@ def main():
         robot_id=args.machine_no if args.tracker_id is None else args.tracker_id)
     vision = dict(group=args.vision_group, port=args.vision_port, interface_ip=args.vision_interface_ip,
                   camera_id=args.vision_camera)
-    selected = ("off" if args.no_tracker else "home-ssl" if args.mobile_vision else
-                "ssl-vision" if args.ssl_vision else "tracker")
-    window = Console(args.machine_no, args.interface_ip, args.udp_port, args.log_dir, tracker, selected, vision)
+    window = Console(args.machine_no, args.interface_ip, args.udp_port, args.log_dir, tracker, args.vision_input, vision)
     window.show()
     return app.exec()
 

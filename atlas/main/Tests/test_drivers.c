@@ -1370,14 +1370,14 @@ static void test_oled_groups(void)
                 f.received_ms=mock_tick;
                 assert(app_power_features_accept(BOARD_CAN_2,&f));
                 motor_ticks(150,4095,true,3);
-                assert_oled_row(3,"X 28.21 MM");
+                assert_oled_row(3,"X 30.05 MM");
                 app_yaw_init();
                 imu.sampled_ms=mock_tick;
                 app_yaw_sample(&imu,mock_tick);
                 f.received_ms=mock_tick;
                 assert(app_power_features_accept(BOARD_CAN_2,&f));
                 motor_ticks(150,4095,true,3);
-                assert_oled_row(7,"DY -14.10 MM");
+                assert_oled_row(7,"DY -15.02 MM");
                 motor_ticks(300,4095,true,3);
                 assert_oled_row(1,"241 STALE");
             }
@@ -3045,10 +3045,11 @@ static void test_sbc_spi(void)
     const float k = .066f/1.56f/3;
     float motion[4];
     memcpy(motion,cm4_tx+36,sizeof motion);
-    /* X方向80 countはv50の2倍、1度の旋回に伴う取付位置補正は等倍。 */
+    /* 80 countは30.04688 mm。1度の旋回に伴う取付位置補正は従来のまま。 */
+    const float d = 0.03004688f;
     const float c = cosf(.017453293f), s = sinf(.017453293f);
-    assert(fabsf(motion[0]-k*(1-3*c))<1e-6f);
-    assert(fabsf(motion[1]+3*k*s)<1e-6f);
+    assert(fabsf(motion[0] - (k*(1-c) - d*c))<1e-6f);
+    assert(fabsf(motion[1] + (k+d)*s)<1e-6f);
     assert(motion[2]==motion[0] && motion[3]==motion[1]);
     mouse.data[0] = 0;
     mouse.data[2] = 80;
@@ -3057,7 +3058,7 @@ static void test_sbc_spi(void)
     assert(app_power_features_mouse(32, &measured));
     assert(measured.x_counts == -80 && measured.y_counts == -80);
     assert(fabsf(measured.x_mm + 1.27f)<1e-6f && fabsf(measured.y_mm + 1.27f)<1e-6f);
-    assert(fabsf(measured.step[0]-2*k*s)<1e-6f && fabsf(measured.step[1]+2*k*c)<1e-6f);
+    assert(fabsf(measured.step[0]-d*s)<1e-6f && fabsf(measured.step[1]+d*c)<1e-6f);
     assert(fabsf(measured.odom[0]-motion[0]-measured.step[0])<1e-6f);
     assert(fabsf(measured.odom[1]-motion[1]-measured.step[1])<1e-6f);
     const uint8_t *prefix=cm4_tx-SBC_SPI_MOTION_SIZE;

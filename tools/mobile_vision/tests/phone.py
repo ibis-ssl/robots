@@ -68,7 +68,7 @@ def run(args):
         if not args.wifi and not stream.launch(stream.capture_mode):
             raise RuntimeError("ADB launch failed")
         for index, mode in enumerate(args.modes * args.repeat):
-            print(f"mode={mode} engine={'VP' if args.vp else 'Home'}", flush=True)
+            print(f"mode={mode} engine={'VP' if args.vp else 'MobileVision'}", flush=True)
             old = stream.active
             if mode != stream.capture_mode:
                 stream.capture_mode = mode

@@ -1,17 +1,16 @@
 import datetime
-import os
 import re
 import shutil
 import subprocess
-from pathlib import Path
 
-folder = Path(os.environ["LOCALAPPDATA"]) / "HomeSSL"
+from wifi import folder
+
 folder.mkdir(exist_ok=True)
 data = subprocess.check_output(
     ["adb", "exec-out", "run-as", "local.ssl.home", "cat", "files/wifi.pair"]
 )
 if len(data) != 64:
-    raise RuntimeError("Start Home SSL WiFi on the paired phone first")
+    raise RuntimeError("Start MobileVision WiFi on the paired phone first")
 addr = re.search(
     r"inet ([0-9.]+)/",
     subprocess.check_output(

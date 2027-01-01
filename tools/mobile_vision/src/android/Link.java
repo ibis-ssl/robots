@@ -150,7 +150,7 @@ class Link extends Thread {
           try (Wireless.Endpoint ep = new Wireless.Endpoint(owner)) {
             endpoint = ep;
             prefix = "Wi-Fi " + ep.listener.getInetAddress().getHostAddress() + "   ";
-            android.util.Log.i("HomeWifi", prefix);
+            android.util.Log.i("MobileVisionWiFi", prefix);
             while (!done) {
               try (javax.net.ssl.SSLSocket s = (javax.net.ssl.SSLSocket) ep.listener.accept()) {
                 socket = s;
@@ -158,7 +158,7 @@ class Link extends Thread {
                 serve(s, s.getInputStream(), s.getOutputStream());
               } catch (Exception e) {
                 if (!done)
-                  android.util.Log.i("HomeWifi", e.toString());
+                  android.util.Log.i("MobileVisionWiFi", e.toString());
               }
             }
           }
@@ -172,7 +172,7 @@ class Link extends Thread {
           }
       } catch (Exception e) {
         if (wifi && !done) {
-          android.util.Log.e("HomeWifi", "setup", e);
+          android.util.Log.e("MobileVisionWiFi", "setup", e);
           prefix = "Wi-Fi unavailable   ";
         }
         if (!done)

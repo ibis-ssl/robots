@@ -69,7 +69,7 @@ public class Wireless extends Activity {
       WifiManager wm = (WifiManager) app.getApplicationContext().getSystemService(WIFI_SERVICE);
       // WIFI_MODE_FULL_LOW_LATENCY (API 29). We also build with android-28.
       int mode = android.os.Build.VERSION.SDK_INT >= 29 ? 4 : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
-      lock = wm.createWifiLock(mode, "HomeSSL");
+      lock = wm.createWifiLock(mode, "MobileVision");
       lock.acquire();
     }
     void authenticate(SSLSocket s) throws Exception {
