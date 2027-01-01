@@ -1,0 +1,210 @@
+{
+  "date": "2027-01-02",
+  "setup": "Atlas 0 SW7=0, Main B v53 2AE11CAC, Steer v5 0F075B4D, 1015 deg. Green carpet. Drive current command zero.",
+  "path": "runtime/2027-01-02/atlas00/observer/seek/v5",
+  "notes": "12 ms samples, AB relative to start, speed deg/s, limit mA (start_limit=0 if no start assistance sampled). No direct contact force measurement. Sampled travel is a lower bound from 12 ms readings, not the firmware counter.",
+  "runs": {
+    "ground": [
+      {
+        "axis": 0,
+        "rows": 419,
+        "saved": 419,
+        "missed": 0,
+        "cycles": 10375,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "f57953079c12533ad6af2e6b61b3af703f6552a0de41f7e3331d2679ca17d5de",
+          ".json": "92a86ffe780dbb5978fbecc353fde8f6220711badb50149ef3e31bec18482c40"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 228,
+            "end_deg": 16.29,
+            "peak_ma": 754,
+            "peak_speed": 300.9,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 2,
+            "until_ms": 3312,
+            "end_deg": -997.9,
+            "peak_ma": 800,
+            "peak_speed": 472.9,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 3,
+            "until_ms": 5028,
+            "end_deg": -491.91,
+            "peak_ma": 771,
+            "peak_speed": 477.8,
+            "start_limit": 0,
+            "limit": 1500
+          }
+        ],
+        "sampled_travel_deg": 1537.5
+      },
+      {
+        "axis": 1,
+        "rows": 587,
+        "saved": 587,
+        "missed": 0,
+        "cycles": 10375,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "10929192456a56e8fbc583005a3abaa22f48874ef30bced776d99875b3f867f2",
+          ".json": "710b0a22ec71c4c11c11c4235ae1783b214d6e0bbaa27815f55b4ec74c28ac4a"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 3264,
+            "end_deg": 1010.46,
+            "peak_ma": 743,
+            "peak_speed": 441.3,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 2,
+            "until_ms": 5772,
+            "end_deg": 197.31,
+            "peak_ma": 718,
+            "peak_speed": 441.8,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 1,
+            "until_ms": 7044,
+            "end_deg": 562.37,
+            "peak_ma": 783,
+            "peak_speed": 457.3,
+            "start_limit": 0,
+            "limit": 1500
+          }
+        ],
+        "sampled_travel_deg": 2189.0
+      },
+      {
+        "axis": 2,
+        "rows": 501,
+        "saved": 501,
+        "missed": 0,
+        "cycles": 10380,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "0456df443ef9f37a44deaa755e9804ed0430a6cc5807d34549bc894d29aef32f",
+          ".json": "1c4fd571670f0484c1b7377a7c6ade04784ab3e38450d94c3b3b4829fe6a32ce"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 1500,
+            "end_deg": 509.23,
+            "peak_ma": 580,
+            "peak_speed": 466.2,
+            "start_limit": 0,
+            "limit": 1250
+          },
+          {
+            "phase": 2,
+            "until_ms": 4308,
+            "end_deg": -507.02,
+            "peak_ma": 732,
+            "peak_speed": 481.3,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 3,
+            "until_ms": 6012,
+            "end_deg": -0.0,
+            "peak_ma": 572,
+            "peak_speed": 473.6,
+            "start_limit": 0,
+            "limit": 1250
+          }
+        ],
+        "sampled_travel_deg": 2033.5
+      },
+      {
+        "axis": 3,
+        "rows": 579,
+        "saved": 579,
+        "missed": 0,
+        "cycles": 10380,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "808122ea33036e20608c40e294d20c9c05164d8203c40b466aeb8ec4213a9681",
+          ".json": "6d2138bce241c589674b5730848ed444fab841380ca62af67f9a595a6fe33372"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 204,
+            "end_deg": 5.95,
+            "peak_ma": 544,
+            "peak_speed": 142.9,
+            "start_limit": 1250,
+            "limit": 1250
+          },
+          {
+            "phase": 2,
+            "until_ms": 2532,
+            "end_deg": -651.5,
+            "peak_ma": 780,
+            "peak_speed": 430.8,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 1,
+            "until_ms": 5904,
+            "end_deg": 361.03,
+            "peak_ma": 765,
+            "peak_speed": 470.6,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 3,
+            "until_ms": 6948,
+            "end_deg": 75.33,
+            "peak_ma": 752,
+            "peak_speed": 430.1,
+            "start_limit": 0,
+            "limit": 1500
+          }
+        ],
+        "sampled_travel_deg": 1962.13
+      }
+    ]
+  },
+  "main_monitor": {
+    "ground": {
+      "log_sha256": "d96fb55c4093dd5b40aef8a1c8945064e09df728bba925a2f1e069d2169c0a27",
+      "samples": 125,
+      "peak_abs_rpm": [
+        80,
+        235,
+        213,
+        162
+      ],
+      "peak_sum_rpm": 392,
+      "drive_ma": [
+        "0,0,0,0"
+      ],
+      "cal_masks": [
+        "0",
+        "1",
+        "5",
+        "4"
+      ],
+      "last": "MAIN ms=26795 mode=0 state=7 cal=4 esc=F range=0 target=0 rpm=-4,0,0,0 ma=0,0,0,0 boot=1"
+    }
+  }
+}

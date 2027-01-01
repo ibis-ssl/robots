@@ -55,8 +55,9 @@ static sound_t select_sound(uint32_t now, uint8_t mode)
         ready_at = now;
     }
     sound_t vision = vision_warning(now);
+    bool quiet = app_motor_rtt_home_fault_quiet();
     if (boot == BOARD_RESET_FAILED || power_board_supply_fault() ||
-        app_motor_debug_status() == MOTOR_DEBUG_FAULT) { return FAULT; }
+        (app_motor_debug_status() == MOTOR_DEBUG_FAULT && !quiet)) { return FAULT; }
     power_board_status_t p;
     if (power_board_get_status(POWER_BOARD_CAN_BUS, &p) && p.temperature_valid &&
         now - p.temperature_ms < 200U && (p.fet_temp > 70U || p.coil_temp[0] > 70U || p.coil_temp[1] > 70U)) {
@@ -65,6 +66,8 @@ static sound_t select_sound(uint32_t now, uint8_t mode)
     float battery = app_battery_voltage(now);
     if (battery <= 21.0f) { return CRITICAL_BATTERY; }
     if (battery < 22.5f) { return LOW_BATTERY; }
+    /* Fault停止で周辺給電が切れた後のCAN途絶や未校正も鳴らさない。 */
+    if (quiet) { return SILENT; }
     if (mode <= 2 && ready && now - ready_at >= 200U) {
         if (!power_board_battery_fresh(now) || !app_motor_links_fresh(now)) { return CAN_LOST; }
         if (vision != SILENT) { return vision; }

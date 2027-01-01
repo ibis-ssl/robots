@@ -8,6 +8,8 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-02 | [Atlas 0番のRTT初期校正エラー音と通常更新手順](work_log/active/2027-01-02-atlas-rtt-quiet.md) |
+| 2027-01-02 | [Atlas 0番の逆方向からの再探索と累積移動上限](work_log/active/2027-01-02-atlas-reseek-travel.md) |
 | 2027-01-02 | [Atlas 0番の始動補助と逆方向からの再探索](work_log/active/2027-01-02-atlas-reseek.md) |
 | 2027-01-02 | [Atlasの負荷追従式初期校正と0番機での検証](work_log/active/2027-01-02-atlas-seek.md) |
 | 2027-01-02 | [Atlas 0番のステア受動負荷観測と浮上・接地比較](work_log/active/2027-01-02-atlas00-steer-load.md) |

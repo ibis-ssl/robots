@@ -1,10 +1,11 @@
 /* 2 kHzで実際のCAN受理・端探索・時間枠を通す。摩擦と慣性は合成入力。 */
 #include "dual_atlas.h"
+#include "dual_debug_control.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
 
-enum { NORMAL, JAM, REVERSE, DROPOUT, OVERCURRENT, STALE, RELEASE, OFF, OBSTACLE, WIDTH, DIRECTIONAL, CENTER_JAM, SLIP, OLD_ADC, OVERSPEED, SPI_LOSS, WEAK, BREAKAWAY, EDGE, STATIC_LOAD, FALSE_FIRST, DOUBLE_STOP, SHORT_RUN, SHORT_BLOCK, LONG_RUN };
+enum { NORMAL, JAM, REVERSE, DROPOUT, OVERCURRENT, STALE, RELEASE, OFF, OBSTACLE, WIDTH, DIRECTIONAL, CENTER_JAM, SLIP, OLD_ADC, OVERSPEED, SPI_LOSS, WEAK, BREAKAWAY, EDGE, STATIC_LOAD, FALSE_FIRST, DOUBLE_STOP, RETRY_OK, RETRY_BLOCKED };
 static float peak, seconds;
 static bool saw_high, saw_mid;
 static int simulate(float stroke,float start,float gain,float drag,float lag,unsigned fault,double first_travel) {
@@ -72,8 +73,7 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
     }
     if(c.error || (fault==OFF && k>=500) || (fault==STALE && k>=1400)) {
       assert(!duty && !c.axis[0].reference_valid);
-      if(fault==DOUBLE_STOP || fault==SHORT_BLOCK)assert(retraced);
-      if(fault==LONG_RUN)assert(!retraced);
+      if(fault==DOUBLE_STOP || fault==RETRY_BLOCKED)assert(retraced);
       if(fault==JAM)assert(started_high && !retraced);
       if(fault==NORMAL || fault==RELEASE || fault==DIRECTIONAL)printf("FAIL x %.1f gain %.0f drag %.2f lag %.3f at %.3f x %.2f speed %.1f\n",start,gain,drag,lag,k*.0005,x,v);
       return 0;
@@ -81,7 +81,7 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
     if(c.gui.axis[0].initialised) {
       assert(!duty && fabs(x)<=2.01 && c.axis[0].reference_valid);
       if(fault==FALSE_FIRST)assert(retraced && started_high);
-      if(fault==SHORT_RUN)assert(retraced);
+      if(fault==RETRY_OK)assert(retraced);
       if(fault==STATIC_LOAD)assert(!retraced && started_high);
       seconds=fmaxf(seconds,k*.0005f);
       return 1;
@@ -110,7 +110,7 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
     x+=(fault==REVERSE?-1:1)*v*.0005;
     /* 指定距離で一度止まる場合と、同じ場所に障害物が残る場合。 */
     if(fault>=FALSE_FIRST && x>=candidate &&
-       (fault==DOUBLE_STOP || fault==SHORT_BLOCK || !retraced)) { x=candidate;v=0; }
+       (fault==DOUBLE_STOP || fault==RETRY_BLOCKED || !retraced)) { x=candidate;v=0; }
     if(fault==JAM || x>=hi || x<=-stroke*.5) {
       x=fmax(-stroke*.5,fmin(hi,x));
       if(fault==JAM)x=start;
@@ -156,7 +156,24 @@ static void currentStep(void) {
     if(k<=200 || k>=434)assert(c.axis[0].current_limit==1.f);
   }
 }
+/* 1度1024 count。区間の停止中も累積上限の直前は許可し、境界で打ち切る。 */
+static void travelLimits(void) {
+  for(int retry=0;retry<2;retry++) {
+    dual_debug_axis_t g={0};
+    dual_input_t in={.current_valid=true};
+    uint32_t limit=2700U+(retry?DUAL_SEEK_WIDTH_DEG+12U:0U);
+    g.motion.counts_per_turn=360.f*1024;
+    g.motion.state=3;
+    g.motion.paused=true;
+    g.motion.total_travel=limit*1024-1;
+    g.seek.retracing=retry!=0;
+    assert(dualSeekTick(&g,&in,0,0)==0 && g.motion.state==3);
+    in.count=-1;in.adc_sequence++;
+    assert(dualSeekTick(&g,&in,0,500)==0 && g.motion.state==9 && g.motion.reason==4);
+  }
+}
 int main(void) {
+  travelLimits();
   currentStep();
   setvbuf(stdout,NULL,_IONBF,0);
   unsigned passed=0,total=0;
@@ -180,14 +197,15 @@ int main(void) {
   assert(run(stroke,55,4500,.1f,.012f,FALSE_FIRST));
   assert(!run(stroke,55,4500,.1f,.012f,DOUBLE_STOP));
   /* 0番で観測した約203度の短幅も、第2候補から1回だけ確認する。 */
-  assert(simulate(stroke,5.22f-stroke*.5f,4500,.1f,.012f,SHORT_RUN,197.55));
-  assert(!simulate(stroke,5.22f-stroke*.5f,4500,.1f,.012f,SHORT_BLOCK,197.55));
+  assert(simulate(stroke,5.22f-stroke*.5f,4500,.1f,.012f,RETRY_OK,197.55));
+  assert(!simulate(stroke,5.22f-stroke*.5f,4500,.1f,.012f,RETRY_BLOCKED,197.55));
   if(stroke==1015.f) {
-    /* 第2候補を真の端と仮定。G1は2回とも予算不足、G0/G3は単独なら復帰可能。 */
-    assert(!simulate(stroke,4.53f-stroke*.5f,4500,.1f,.012f,LONG_RUN,921.85));
-    assert(!simulate(stroke,32.21f-stroke*.5f,4500,.1f,.012f,LONG_RUN,894.88));
-    assert(simulate(stroke,992.22f-stroke*.5f,4500,.1f,.012f,SHORT_RUN,6.06));
-    assert(simulate(stroke,977.61f-stroke*.5f,4500,.1f,.012f,SHORT_RUN,5.83));
+    /* 第2候補を真の端と仮定。長い初回往復後も再探索し、中立まで復帰する。 */
+    assert(simulate(stroke,4.53f-stroke*.5f,4500,.1f,.012f,RETRY_OK,921.85));
+    assert(simulate(stroke,32.21f-stroke*.5f,4500,.1f,.012f,RETRY_OK,894.88));
+    assert(!simulate(stroke,32.21f-stroke*.5f,4500,.1f,.012f,RETRY_BLOCKED,894.88));
+    assert(simulate(stroke,992.22f-stroke*.5f,4500,.1f,.012f,RETRY_OK,6.06));
+    assert(simulate(stroke,977.61f-stroke*.5f,4500,.1f,.012f,RETRY_OK,5.83));
   }
   assert(passed==total && peak<800 && saw_mid && saw_high);
 }

@@ -30,6 +30,7 @@ void app_motor_debug_rtt_command(const char *command, uint32_t now, uint8_t sele
 const char *app_motor_rtt_calibration(void);
 bool app_motor_debug_idle(void);
 void app_motor_debug_latch_fault(void);
+bool app_motor_rtt_home_fault_quiet(void);
 void app_motor_debug_process(uint32_t now, uint8_t selected, user_switch_t key, bool remote_button);
 motor_debug_state_t app_motor_debug_status(void);
 typedef enum {

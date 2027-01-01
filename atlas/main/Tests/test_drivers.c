@@ -2797,6 +2797,39 @@ static void test_yaw(void)
     assert(isnan(app_yaw_deg(204)));
 }
 
+static void test_home_alarm(bool rtt)
+{
+    assert(app_init());
+    motor_ticks(1200,4095,true,3);
+    if (rtt) {
+        rtt_input = "init\n";
+        motor_ticks(2,4095,true,3);
+        assert(strcmp(rtt_output,"OK init\n")==0);
+    }
+    board_can_frame_t home = {.id=0,.length=8,.received_ms=mock_tick,.data={1,0,4}};
+    assert(app_motor_debug_accept(0,&home));
+    motor_ticks(1,4095,true,3);
+    assert(app_motor_debug_status()==MOTOR_DEBUG_FAULT);
+    assert_stop(0); assert_stop(1);
+    assert_tone(rtt ? 0 : 2200);
+    if (!rtt) { return; }
+    /* Fault保持中の停止指令、帰還途絶、低電圧、別の共通エラー。 */
+    rtt_input = "stop\n";
+    for (unsigned i=0;i<500;i++) {
+        motor_ticks(1,4095,false,3);
+        assert_tone(0);
+    }
+    board_can_frame_t low = {.id=0x290,.length=6,.received_ms=mock_tick,.data={0,0,0,0,0xf0,0x55}};
+    assert(app_motor_debug_accept_temperature(0,&low));
+    motor_ticks(1,4095,true,3);
+    assert_tone(2000);
+    board_can_frame_t sensor = {.id=0,.length=8,.received_ms=mock_tick,.data={2,0,1}};
+    assert(app_motor_debug_accept(1,&sensor));
+    motor_ticks(1,4095,true,3);
+    assert_tone(2200);
+    assert(app_motor_debug_status()==MOTOR_DEBUG_FAULT);
+}
+
 static void test_alarm(void)
 {
     assert(app_init());
@@ -3242,6 +3275,8 @@ int main(int argc, char **argv)
     void test_peripherals(void);
     if (argc>1 && strcmp(argv[1],"peripherals")==0) { test_peripherals(); return 0; }
     if (argc>1 && strcmp(argv[1],"alarm")==0) { test_alarm(); puts("PASS: buzzer patterns and priority"); return 0; }
+    if (argc>1 && strcmp(argv[1],"home-alarm")==0) { test_home_alarm(false); puts("PASS: home alarm"); return 0; }
+    if (argc>1 && strcmp(argv[1],"rtt-home-alarm")==0) { test_home_alarm(true); puts("PASS: quiet RTT home fault and alarm override"); return 0; }
     if (argc>1 && strcmp(argv[1],"led")==0) { test_led(); puts("PASS: LED"); return 0; }
     if (argc>1 && strcmp(argv[1],"app")==0) { test_app_periodic(); puts("PASS: 500 Hz ISR and 10 Hz main logging"); return 0; }
     if (argc>1 && strcmp(argv[1],"motor")==0) { test_motor_debug(); puts("PASS: Atlas/C610 motor debug, bus routing and stops"); return 0; }

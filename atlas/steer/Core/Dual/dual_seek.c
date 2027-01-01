@@ -4,6 +4,10 @@
 #if DUAL_SEEK_WIDTH_DEG
 #include <math.h>
 
+/* 逆方向から取り直す軸だけ、許容全幅1回分を追加。中立復帰まで同じ累積値で監視。 */
+#define SEEK_MAX_WIDTH_DEG (DUAL_SEEK_WIDTH_DEG+12.f)
+#define RESEEK_TOTAL_MAX_DEG (CALIBRATION_TOTAL_MAX_DEG+SEEK_MAX_WIDTH_DEG)
+
 static int32_t diff(int32_t a,int32_t b) {
   return (int32_t)((uint32_t)a-(uint32_t)b);
 }
@@ -26,10 +30,10 @@ static float contact(dual_debug_axis_t *g,int32_t count,float scale) {
       m->state=3;
     } else {
       /* 短い幅だけ、第2候補を起点に第1候補を取り直す。往復予算は戻さない。 */
-      float remaining=1.5f*(DUAL_SEEK_WIDTH_DEG+12.f);
+      float remaining=1.5f*SEEK_MAX_WIDTH_DEG;
       if(p->retracing || degrees>=DUAL_SEEK_WIDTH_DEG ||
          !p->running || degrees<5.f ||
-         m->total_travel*scale+remaining>=CALIBRATION_TOTAL_MAX_DEG)return fail(m,5);
+         m->total_travel*scale+remaining>=RESEEK_TOTAL_MAX_DEG)return fail(m,5);
       p->retracing=true;
       m->state=1;
     }
@@ -57,9 +61,10 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
   m->count=count;
   m->travel+=(uint32_t)step;
   m->total_travel+=(uint32_t)step;
-  if((m->state<3 && fabsf((float)diff(count,m->origin))*scale>DUAL_SEEK_WIDTH_DEG+12.f) ||
+  float total_max=p->retracing?RESEEK_TOTAL_MAX_DEG:CALIBRATION_TOTAL_MAX_DEG;
+  if((m->state<3 && fabsf((float)diff(count,m->origin))*scale>SEEK_MAX_WIDTH_DEG) ||
      m->travel*scale>=CALIBRATION_RANGE_MAX_DEG ||
-     m->total_travel*scale>=CALIBRATION_TOTAL_MAX_DEG)return fail(m,4);
+     m->total_travel*scale>=total_max)return fail(m,4);
   if(p->phase!=m->state) {
     p->phase=m->state;
     p->phase_start=now;

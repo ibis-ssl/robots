@@ -70,6 +70,7 @@ static user_switch_t raw_key, running_key;
 static bool raw_mode, mode_active, neutral_seen;
 static bool network_init, network_latched;
 static bool fault, fault_handled, interrupted, rtt_motion, remote_button_motion;
+static bool quiet_home_fault;
 static bool agile_active;
 static bool polar_active;
 static float plan_gate, plan_linear;
@@ -247,7 +248,18 @@ bool app_motor_debug_accept(board_can_bus_t bus, const board_can_frame_t *frame)
 {
     if (frame->id == 0x000U && frame->length == 8U) {
         /* 共通エラーは両バスの出力を止める。既存の電源・ステア契約に従い反射送信しない。 */
-        fault = true;
+        /* ステアの共通エラーはLE16の軸番号、エラー番号。RTT校正中の
+         * DUAL_ERR_HOMEだけ音を抑える。先に発生した他の異常を隠さない。 */
+        const uint8_t *d = frame->data;
+        bool home = d[0] / 2U == (unsigned)bus && d[0] < WHEEL_COUNT &&
+                    d[1] == 0 && d[2] == 4U && d[3] == 0 &&
+                    !(d[4] | d[5] | d[6] | d[7]);
+        if (home && (quiet_home_fault || (!fault && rtt_motion && motion == MOTOR_DEBUG_INIT))) {
+            quiet_home_fault = true;
+            fault = true;
+        } else {
+            app_motor_debug_latch_fault();
+        }
         return true;
     }
     const unsigned int first = 2U * bus;
@@ -404,7 +416,7 @@ bool app_motor_debug_accept_temperature(board_can_bus_t bus, const board_can_fra
                     heat.first_decic = t >= STEER_HOT_DECIC ? t : drive;
                 }
                 heat.mask |= 1U << axis;
-                fault = true;
+                app_motor_debug_latch_fault();
             }
         }
     }
@@ -1670,8 +1682,11 @@ bool app_motor_debug_idle(void)
 
 void app_motor_debug_latch_fault(void)
 {
+    quiet_home_fault = false;
     fault = true;
 }
+
+bool app_motor_rtt_home_fault_quiet(void) { return quiet_home_fault; }
 
 static void start_bench(const char *argument, uint32_t now)
 {
@@ -1979,7 +1994,9 @@ void app_motor_debug_process(uint32_t now, uint8_t selected, user_switch_t key, 
 
     for (unsigned int bus = 0; bus < BOARD_CAN_COUNT; ++bus) {
         board_can_stats_t stats;
-        if (board_can_get_stats((board_can_bus_t)bus, &stats) && stats.bus_off_events != 0U) { fault = true; }
+        if (board_can_get_stats((board_can_bus_t)bus, &stats) && stats.bus_off_events != 0U) {
+            app_motor_debug_latch_fault();
+        }
     }
     if (fault && !fault_handled) {
         if (manual_active || manual_armed) { manual_reason = "FAULT"; }
