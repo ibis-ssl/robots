@@ -7,6 +7,7 @@
 
 enum { NORMAL, JAM, REVERSE, DROPOUT, OVERCURRENT, STALE, RELEASE, OFF, OBSTACLE, WIDTH, DIRECTIONAL, CENTER_JAM, SLIP, OLD_ADC, OVERSPEED, SPI_LOSS, WEAK, BREAKAWAY, EDGE, STATIC_LOAD, FALSE_FIRST, DOUBLE_STOP, RETRY_OK, RETRY_BLOCKED };
 static float peak, seconds;
+enum { BOTH_SHORT=RETRY_BLOCKED+1, SECOND_SHORT, G1_RETURN, G1_PERSIST, BOTH_INTERIOR, BACK_JAM, BACK_OFFLINE, G1_CENTER, G1_CENTER_JAM, CENTER_FROM_HIGH };
 static bool saw_high, saw_mid;
 static int simulate(float stroke,float start,float gain,float drag,float lag,unsigned fault,double first_travel) {
   dual_settings_t s;
@@ -19,7 +20,9 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
   dual_input_t in[2]={0};
   double x=start,v=0;
   double candidate=start+first_travel;
-  bool interrupted=false, retraced=false, started_high=false;
+  bool center_hit=false, center_released=false;
+  bool interrupted=false, retraced=false, started_high=false, backed=false;
+  bool returned=false, reached_low=false, crossed=false, second_hit=false, released=false;
   unsigned start_ticks=0, high_ticks=0, last_phase=0;
   unsigned blocked=0, max_blocked=0,wake=0;
   uint8_t request[2]={ATLAS_INITIALIZE,ATLAS_COAST};
@@ -60,6 +63,9 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
     assert(fabsf(duty)<=.35001f && limit<=1.5f && !c.axis[1].output);
     dual_debug_axis_t *axis=&c.gui.axis[0];
     retraced|=axis->seek.retracing;
+    backed|=axis->seek.resume_phase!=0;
+    if(fault==BACK_OFFLINE && backed)request[0]=ATLAS_COAST;
+    assert(axis->seek.contacts<=4);
     if(last_phase!=axis->motion.state) { last_phase=axis->motion.state;start_ticks=high_ticks=0; }
     if(limit>1.001f && !c.error) {
       assert(axis->mode==DBG_INITIALISE && fabsf(duty)>=.22f);
@@ -71,10 +77,13 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
       if(limit==1.5f)saw_high=true;
       else {assert(limit==1.25f);saw_mid=true;}
     }
-    if(c.error || (fault==OFF && k>=500) || (fault==STALE && k>=1400)) {
+    if(c.error || (fault==OFF && k>=500) || (fault==STALE && k>=1400) ||
+       (fault==BACK_OFFLINE && backed && !a.axis[0].init_consumed)) {
       assert(!duty && !c.axis[0].reference_valid);
       if(fault==DOUBLE_STOP || fault==RETRY_BLOCKED)assert(retraced);
       if(fault==JAM)assert(started_high && !retraced);
+      if(fault==G1_CENTER_JAM)assert(center_hit && center_released);
+      if(fault==G1_PERSIST || fault==BACK_JAM || fault==BACK_OFFLINE)assert(backed);
       if(fault==NORMAL || fault==RELEASE || fault==DIRECTIONAL)printf("FAIL x %.1f gain %.0f drag %.2f lag %.3f at %.3f x %.2f speed %.1f\n",start,gain,drag,lag,k*.0005,x,v);
       return 0;
     }
@@ -83,6 +92,13 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
       if(fault==FALSE_FIRST)assert(retraced && started_high);
       if(fault==RETRY_OK)assert(retraced);
       if(fault==STATIC_LOAD)assert(!retraced && started_high);
+      if(fault==G1_RETURN)assert(backed && axis->seek.backed==2 && axis->seek.contacts==2);
+      if(fault==BOTH_SHORT || fault==SECOND_SHORT)assert(axis->seek.contacts==4);
+      if(fault==BOTH_INTERIOR)assert(axis->seek.backed==3);
+      if(fault==G1_CENTER)assert(center_released && axis->seek.backed==6 && axis->seek.contacts==2);
+      if(fault==CENTER_FROM_HIGH)assert(center_released && axis->seek.backed==4 && axis->seek.contacts==3);
+      if(fault>=BOTH_SHORT)printf("retry case %u: %.3f s, contacts %u, backoff mask %u\n",
+                                  fault,k*.0005,axis->seek.contacts,axis->seek.backed);
       seconds=fmaxf(seconds,k*.0005f);
       return 1;
     }
@@ -109,8 +125,34 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
     double hi=fault==OBSTACLE?stroke*.25:stroke*.5;
     x+=(fault==REVERSE?-1:1)*v*.0005;
     /* 指定距離で一度止まる場合と、同じ場所に障害物が残る場合。 */
-    if(fault>=FALSE_FIRST && x>=candidate &&
+    if(fault>=FALSE_FIRST && fault<=RETRY_BLOCKED && x>=candidate &&
        (fault==DOUBLE_STOP || fault==RETRY_BLOCKED || !retraced)) { x=candidate;v=0; }
+    /* 左右とも仮の端で止まる場合と、第2方向だけが途中で止まる場合。 */
+    if(fault==BOTH_SHORT && x>80 && !retraced) { x=80;v=0; }
+    if((fault==BOTH_SHORT || fault==SECOND_SHORT) && x< -240 && !retraced) { x=-240;v=0; }
+    if(fault==CENTER_FROM_HIGH && x>80 && !retraced) { x=80;v=0; }
+    if(fault>=G1_CENTER) {
+      double sign=fault==CENTER_FROM_HIGH?-1.:1.;
+      if(axis->motion.state==3 && sign*x>=-302.98 && (!center_released || fault==G1_CENTER_JAM)) {
+        x=-302.98*sign;v=0;center_hit=true;
+      }
+      if(center_hit && sign*x< -313)center_released=true;
+    }
+    if(fault>=G1_RETURN && fault!=CENTER_FROM_HIGH) {
+      /* G1の戻りの失速を再現。10度離れるまで再通過できない。 */
+      if(fault==BOTH_INTERIOR && !reached_low && x>300) { x=300;v=0; }
+      if(x>start+300)interrupted=true;
+      if(interrupted && x<=start+197.31 && (!returned || fault==G1_PERSIST)) {
+        x=start+197.31;v=0;crossed=true;
+      }
+      if(crossed && x>start+207.31)returned=true;
+      if(fault==BACK_JAM && crossed) { x=start+197.31;v=0; }
+      if(fault==BOTH_INTERIOR) {
+        if(crossed && x< -490)reached_low=true;
+        if(reached_low && x>59 && !released) { x=59;v=0;second_hit=true; }
+        if(second_hit && x<49)released=true;
+      }
+    }
     if(fault==JAM || x>=hi || x<=-stroke*.5) {
       x=fmax(-stroke*.5,fmin(hi,x));
       if(fault==JAM)x=start;
@@ -200,6 +242,16 @@ int main(void) {
   assert(simulate(stroke,5.22f-stroke*.5f,4500,.1f,.012f,RETRY_OK,197.55));
   assert(!simulate(stroke,5.22f-stroke*.5f,4500,.1f,.012f,RETRY_BLOCKED,197.55));
   if(stroke==1015.f) {
+    assert(run(stroke,0,4500,.1f,.012f,BOTH_SHORT));
+    assert(run(stroke,0,4500,.1f,.012f,SECOND_SHORT));
+    assert(run(stroke,-503,4500,.1f,.012f,G1_RETURN));
+    assert(run(stroke,-503,4500,.1f,.012f,BOTH_INTERIOR));
+    assert(run(stroke,-503,4500,.1f,.012f,G1_CENTER));
+    assert(!run(stroke,-503,4500,.1f,.012f,G1_CENTER_JAM));
+    assert(run(stroke,0,4500,.1f,.012f,CENTER_FROM_HIGH));
+    assert(!run(stroke,-503,4500,.1f,.012f,G1_PERSIST));
+    assert(!run(stroke,-503,4500,.1f,.012f,BACK_JAM));
+    assert(!run(stroke,-503,4500,.1f,.012f,BACK_OFFLINE));
     /* 第2候補を真の端と仮定。長い初回往復後も再探索し、中立まで復帰する。 */
     assert(simulate(stroke,4.53f-stroke*.5f,4500,.1f,.012f,RETRY_OK,921.85));
     assert(simulate(stroke,32.21f-stroke*.5f,4500,.1f,.012f,RETRY_OK,894.88));
