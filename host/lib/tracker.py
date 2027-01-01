@@ -146,29 +146,35 @@ class TrackerHistory:
         self.samples = deque(maxlen=1500)
         self.times = deque(maxlen=200)
 
-    def add(self, mono, frame, stamp, robot):
+    def add(self, mono, frame, stamp, robot, *, acceleration=None):
         """有効な速度を持つロボットだけ追加し、追加したSampleを返す。"""
-        values = (robot.vx, robot.vy, robot.orientation)
+        # SSL_DetectionRobotでは向きが省略される場合がある。機体座標の速度だけを欠測にする。
+        values = (robot.vx, robot.vy) if acceleration is not None else (robot.vx, robot.vy, robot.orientation)
         if (not all(math.isfinite(v) for v in values) or robot.visibility < MIN_VISIBILITY
                 or not math.isfinite(stamp)):
             return None
-        cos, sin = math.cos(robot.orientation), math.sin(robot.orientation)
-        bvx = cos * robot.vx + sin * robot.vy
-        bvy = -sin * robot.vx + cos * robot.vy
-        ax = ay = accel = NAN
+        bvx = bvy = NAN
+        if math.isfinite(robot.orientation):
+            cos, sin = math.cos(robot.orientation), math.sin(robot.orientation)
+            bvx = cos * robot.vx + sin * robot.vy
+            bvy = -sin * robot.vx + cos * robot.vy
+        ax = ay = NAN
         with self.lock:
             if self.samples and stamp == self.samples[-1].stamp:
                 # ER-Forceなどは同じフレームを複数回送る。重複は保持・保存しない。
                 return None
             if self.samples and (stamp < self.samples[-1].stamp or mono - self.samples[-1].mono > 1):
                 self.samples.clear()
-            for old in reversed(self.samples):
-                span = stamp - old.stamp
-                if span >= ACCEL_SPAN:
-                    if span < 4 * ACCEL_SPAN:
-                        ax, ay = (robot.vx - old.vx) / span, (robot.vy - old.vy) / span
-                        accel = math.hypot(ax, ay)
-                    break
+            if acceleration is not None:
+                ax, ay = acceleration
+            else:
+                for old in reversed(self.samples):
+                    span = stamp - old.stamp
+                    if span >= ACCEL_SPAN:
+                        if span < 4 * ACCEL_SPAN:
+                            ax, ay = (robot.vx - old.vx) / span, (robot.vy - old.vy) / span
+                        break
+            accel = math.hypot(ax, ay)
             sample = Sample(mono, stamp, frame, robot.x, robot.y, robot.orientation, robot.vx,
                             robot.vy, robot.omega, robot.visibility, bvx, bvy,
                             math.hypot(robot.vx, robot.vy), ax, ay, accel)
@@ -231,7 +237,7 @@ class TrackerReceiver:
     def _open(self):
         try:
             sock = open_multicast_socket(self.group, self.port, self.interface_ip)
-            sock.settimeout(0.2)
+            sock.settimeout(.05)
         except (OSError, ValueError) as exc:
             self.error = str(exc)
             return None
@@ -248,7 +254,7 @@ class TrackerReceiver:
                         self.closed.wait(2)
                         continue
                 try:
-                    data, _ = sock.recvfrom(65535)
+                    data, peer = sock.recvfrom(65535)
                 except socket.timeout:
                     continue
                 except OSError as exc:
@@ -256,14 +262,14 @@ class TrackerReceiver:
                     sock.close()
                     sock = None
                     continue
-                self.handle(data, time.monotonic())
+                self.handle(data, time.monotonic(), peer)
         except Exception as exc:  # 受信の不具合を通信側へ波及させない。
             self.error = f"{type(exc).__name__}: {exc}"
         finally:
             if sock is not None:
                 sock.close()
 
-    def handle(self, data, now):
+    def handle(self, data, now, peer=None):
         frame, stamp, robots = decode_tracker_packet(data)
         if stamp is None:
             return

@@ -9,7 +9,7 @@ import time
 from collections import deque
 from queue import Empty
 
-from PySide6.QtCore import QPointF, Qt, QTimer
+from PySide6.QtCore import QDir, QLockFile, QPointF, Qt, QTimer
 from PySide6.QtGui import QColor, QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
@@ -42,6 +43,7 @@ from host.lib.feedback.receiver import subscribe_endpoint
 from host.lib.main_dualsense import DualSense, Intent, PadControl
 from host.lib.main_network import Link, neutral_command
 from host.lib.main_network_log import SessionLog, diagnostic_fields
+from host.lib.ssl_vision import VISION_PORT, VisionReceiver
 from host.lib.tracker import DEFAULT_GROUP, DEFAULT_PORT, TrackerReceiver, compare, metrics
 
 
@@ -118,10 +120,13 @@ class Pad(QWidget):
 
 
 class Console(QWidget):
-    def __init__(self, machine=0, interface="auto", port=12345, log_dir=None, tracker=None):
-        """trackerはTracker受信の設定(dict)。Noneなら受信せず、Tracker比較タブは未受信表示になる。"""
+    def __init__(self, machine=0, interface="auto", port=12345, log_dir=None, tracker=None,
+                 vision_input=None, vision=None):
         super().__init__()
-        self.setWindowTitle("4WS Main ・ ネットワークデバッグ")
+        self.tracker_config = tracker or {}
+        self.vision_config = vision or {}
+        self.source = vision_input or ("tracker" if tracker is not None else "off")
+        self.field_team = self.tracker_config.get("team", "blue")
         self.link = self.worker = self.tracker = None
         self.waiting_since = None
         self.machine, self.interface, self.port = machine, interface, port
@@ -190,6 +195,8 @@ class Console(QWidget):
         layout.addLayout(row(f"機体 {machine}　192.168.20.{100+machine}:{port}", self.state,
                              None, "常時送信  50 Hz", self.operation), 0, 0, 1, 2)
         layout.addWidget(self.command_panel(), 1, 0, 2, 1)
+        for key in ("limit", "accel", "omega"):
+            self.inputs[key].valueChanged.connect(self.show_limits)
         layout.addWidget(self.feedback_panel(), 1, 1)
         layout.addWidget(self.pad_panel(), 2, 1)
         self.hex_view = QLabel()
@@ -226,11 +233,9 @@ class Console(QWidget):
         except (ImportError, RuntimeError, OSError) as exc:
             self.write(f"DualSense 初期化失敗  {exc}")
         self.recorder = SessionLog(machine, log_dir)
-        if tracker is not None:
-            self.tracker = TrackerReceiver(recorder=self.recorder, **tracker)
-            self.tracker.start()
-            self.tracker_team.setCurrentText(tracker["team"])
-            self.tracker_id.setValue(tracker["robot_id"])
+        self.tracker_id.setValue(self.tracker_config.get("robot_id", machine))
+        self.switch_source()
+        self.source_box.currentIndexChanged.connect(self.switch_source)
         self.csv_state = None
         self.timer = QTimer(self)
         self.timer.setTimerType(Qt.PreciseTimer)
@@ -427,16 +432,23 @@ class Console(QWidget):
         self.tracker_team.addItems(["blue", "yellow"])
         self.tracker_id = spin(0, 15, 0)
         self.tracker_delay = spin(-500, 500, 0, 0, " ms")
-        for widget in (self.tracker_team, self.tracker_id, self.tracker_delay):
-            widget.setToolTip("Trackerの受信時刻をずらして帰還と合わせる。正の値でTrackerを遅れとして扱う。")
+        self.source_box = QComboBox()
+        for key, label in (("tracker", "SSL Tracker"), ("ssl-vision", "SSL-Vision / Vision Processor"),
+                           ("home-ssl", "Home SSL"), ("off", "受信なし")):
+            self.source_box.addItem(label, key)
+        self.source_box.setCurrentIndex(self.source_box.findData(self.source))
+        camera = self.vision_config.get("camera_id")
+        self.camera_id = spin(-1, 65535, -1 if camera is None else camera)
+        self.camera_id.setSpecialValueText("自動")
+        self.camera_id.setToolTip("自動では対象を最初に捉えたカメラを使い、250 ms途絶したら切り替えます。")
+        self.camera_id.valueChanged.connect(self.camera_selected)
+        self.tracker_delay.setToolTip("受信時刻をずらして帰還と合わせます。正の値で観測の遅れを補正します。")
+        layout.addLayout(row("入力", self.source_box, "カメラ", self.camera_id, None))
         layout.addLayout(row("チーム", self.tracker_team, "ID", self.tracker_id,
-                             "Tracker遅延補正", self.tracker_delay, None))
+                             "遅延補正", self.tracker_delay, None))
         self.tracker_plot = MotionPlot(TRACKER)
-        self.tracker_plot.setToolTip(
-            "Trackerの世界座標の速度を機体向きで機体座標へ回して比較。加速度は約50 ms間隔の速度差。"
-            "上限は画面の加速度設定。Trackerが無い場合は線を描かない。")
         layout.addWidget(self.tracker_plot)
-        self.tracker_state = QLabel("Tracker 未受信")
+        self.tracker_state = QLabel("未受信")
         self.tracker_metrics = QLabel("—")
         layout.addWidget(self.tracker_state)
         layout.addWidget(self.tracker_metrics)
@@ -446,9 +458,51 @@ class Console(QWidget):
         self.tracker_last = 0
         return panel
 
-    def tracker_selected(self, *_):
+    def switch_source(self):
         if self.tracker:
-            self.tracker.select(self.tracker_team.currentText(), self.tracker_id.value())
+            self.tracker.close()
+            self.tracker = None
+        self.source = self.source_box.currentData()
+        home = self.source == "home-ssl"
+        raw = self.source in ("home-ssl", "ssl-vision")
+        self.camera_id.setEnabled(self.source == "ssl-vision")
+        self.tracker_team.setEnabled(not home)
+        self.tracker_team.setCurrentText("yellow" if home else self.field_team)
+        target = dict(team=self.tracker_team.currentText(), robot_id=self.tracker_id.value())
+        if raw:
+            config = {} if home else {**self.vision_config, "group": self.vision_config.get("group", DEFAULT_GROUP),
+                                      "camera_id": self.selected_camera()}
+            self.tracker = VisionReceiver(**config, **target, recorder=self.recorder)
+        elif self.source == "tracker":
+            self.tracker = TrackerReceiver(**{**self.tracker_config, **target}, recorder=self.recorder)
+        if self.tracker:
+            self.tracker.start()
+        label = "Vision" if raw else "Tracker"
+        self.views.setTabText(self.views.indexOf(self.tracker_plot.parentWidget()), label + "比較  5秒")
+        self.tracker_plot.panels = tuple(
+            (title, tuple(s.replace("Tracker", label) for s in names), step)
+            for title, names, step in TRACKER)
+        self.tracker_plot.setToolTip(
+            "検出位置を約150 msの窓で二次回帰し、中央の速度と加速度を表示。機体への送信なし。" if raw else
+            "Trackerの世界座標の速度を機体向きで機体座標へ回して比較。加速度は約50 ms間隔の速度差。")
+        self.tracker_plot.set_samples(())
+        self.tracker_metrics.setText("—")
+        self.tracker_last = 0
+        self.show_limits()
+
+    def selected_camera(self):
+        return self.camera_id.value() if self.camera_id.value() >= 0 else None
+
+    def camera_selected(self):
+        if self.source == "ssl-vision" and self.tracker:
+            self.tracker.select_camera(self.selected_camera())
+
+    def tracker_selected(self, *_):
+        team = self.tracker_team.currentText()
+        if self.source != "home-ssl":
+            self.field_team = team
+        if self.tracker:
+            self.tracker.select(team, self.tracker_id.value())
 
     def update_tracker(self, data):
         """Trackerの有無に関わらず例外を出さず、比較グラフと指標を更新する。"""
@@ -472,7 +526,7 @@ class Console(QWidget):
         self.tracker_metrics.setText(
             f"追従誤差 RMS  {show('tracking_rms', 2, 'm/s')}　　遅れ  {show('lag_ms', 0, 'ms')}　　"
             f"最大加速度  {show('peak_accel', 2, 'm/s²')}（上限比 {ratio}）　　"
-            f"Tracker−Main速度 RMS  {show('odom_rms', 2, 'm/s')}")
+            f"{'Vision' if self.source in ('home-ssl', 'ssl-vision') else 'Tracker'}−Main速度 RMS  {show('odom_rms', 2, 'm/s')}")
 
     def pad_panel(self):
         panel = QGroupBox("コントローラー入力")
@@ -493,6 +547,12 @@ class Console(QWidget):
             key.setAlignment(Qt.AlignCenter)
         layout.addLayout(row(*self.keys))
         return panel
+
+    def show_limits(self):
+        source = " ・ " + self.source_box.currentText()
+        self.setWindowTitle(
+            f"4WS Main ・ ネットワークデバッグ ・ {self.machine}番{source}　"
+            f"上限 {self.read('limit'):.2f} m/s　{self.read('accel'):.2f} m/s²　{self.read('omega'):.2f} rad/s")
 
     def read(self, key):
         return self.inputs[key].value()
@@ -766,6 +826,7 @@ class Console(QWidget):
         ready = focused and self.fresh and self.link is not None
         self.intent = self.controller.update(sample, can_drive=ready or (focused and self.mode == 6),
                                              can_calibrate=ready, now=now)
+        self.source_box.setEnabled(not (self.intent.enabled or self.intent.calibrate))
         self.update_profile()
         if not ready or not sample:
             self.kicker.setChecked(False)
@@ -800,15 +861,18 @@ class Console(QWidget):
     def poll(self):
         now = time.monotonic()
         log = self.recorder
-        state = (log.ready, log.error, log.dropped)
+        state = (log.ready, log.error, log.dropped, log.sensor_error)
         if self.csv_state != state:
             self.csv_state = state
-            self.csv_status.setToolTip(log.error or str(log.path))
-            if log.error or log.dropped:
+            self.csv_status.setToolTip(log.error or log.sensor_error or str(log.path))
+            if log.error or log.sensor_error or log.dropped:
                 self.csv_status.setStyleSheet("color:#b42318")
             if log.error:
                 self.csv_status.setText("CSV 保存失敗")
                 self.write(f"CSV 保存失敗  {log.error}")
+            elif log.sensor_error:
+                self.csv_status.setText("センサーCSV 保存失敗")
+                self.write(f"センサーCSV 保存失敗  {log.sensor_error}")
             elif log.ready:
                 warning = f"  欠落 {log.dropped}件" if log.dropped else ""
                 self.csv_status.setText(f"CSV 保存中  {log.path.name}{warning}")
@@ -865,12 +929,28 @@ class Console(QWidget):
         super().closeEvent(event)
 
 
+def machine_lock(machine):
+    # 同じ機体への指令が複数のGUIから送られないよう、通信開始前に確保する。
+    lock = QLockFile(QDir.temp().filePath(f"robots-main-network-{machine}.lock"))
+    lock.setStaleLockTime(0)
+    return lock
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--machine-no", type=int, choices=range(11), default=0)
     parser.add_argument("--interface-ip", default="auto")
     parser.add_argument("--udp-port", type=int, default=12345)
-    parser.add_argument("--no-tracker", action="store_true", help="SSL Trackerを受信しない")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--mobile-vision", action="store_true",
+                        help="Home SSLの黄色ロボットを127.0.0.1:10006で受信し位置と実加速度を記録")
+    source.add_argument("--ssl-vision", action="store_true",
+                        help="SSL-Vision / Vision ProcessorのSSL_WrapperPacketを受信")
+    parser.add_argument("--vision-group", default=DEFAULT_GROUP)
+    parser.add_argument("--vision-port", type=int, default=VISION_PORT)
+    parser.add_argument("--vision-interface-ip", default="0.0.0.0")
+    parser.add_argument("--vision-camera", type=int, help="カメラID（既定は自動）")
+    source.add_argument("--no-tracker", action="store_true", help="SSL Trackerを受信しない")
     parser.add_argument("--tracker-group", default=DEFAULT_GROUP)
     parser.add_argument("--tracker-port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--tracker-interface-ip", default="0.0.0.0")
@@ -880,15 +960,29 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.udp_port <= 65535:
         parser.error("UDP ポートは1～65535で指定してください")
+    if not 1 <= args.vision_port <= 65535:
+        parser.error("Visionポートは1～65535で指定してください")
+    if args.vision_camera is not None and not 0 <= args.vision_camera <= 65535:
+        parser.error("カメラIDは0～65535で指定してください")
     app = QApplication(sys.argv[:1])
-    tracker = None if args.no_tracker else dict(
+    lock = machine_lock(args.machine_no)
+    if not lock.tryLock(0):
+        reason = ("同じ機体のGUIがすでに起動しています。" if lock.error() == QLockFile.LockError.LockFailedError
+                  else "一時フォルダーのロックを取得できません。")
+        QMessageBox.warning(None, "ネットワークデバッグ", f"{args.machine_no}番　{reason}指令は送信しません。")
+        return 1
+    tracker = dict(
         group=args.tracker_group, port=args.tracker_port, interface_ip=args.tracker_interface_ip,
         team=args.tracker_team,
         robot_id=args.machine_no if args.tracker_id is None else args.tracker_id)
-    window = Console(args.machine_no, args.interface_ip, args.udp_port, args.log_dir, tracker)
+    vision = dict(group=args.vision_group, port=args.vision_port, interface_ip=args.vision_interface_ip,
+                  camera_id=args.vision_camera)
+    selected = ("off" if args.no_tracker else "home-ssl" if args.mobile_vision else
+                "ssl-vision" if args.ssl_vision else "tracker")
+    window = Console(args.machine_no, args.interface_ip, args.udp_port, args.log_dir, tracker, selected, vision)
     window.show()
-    sys.exit(app.exec())
+    return app.exec()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

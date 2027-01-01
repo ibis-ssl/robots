@@ -247,6 +247,7 @@ class NetworkGuiTest(unittest.TestCase):
             now = log.start
             body = neutral_command()
             body[22] = 32
+            struct.pack_into(">3H", body, 12, 32767+500, 32767+180, 32767+500)
             struct.pack_into(">H", body, 24, 32867)
             self.link.context = (3, True, Sample(left_y=-32768, r1=True))
             self.link.send(body, now)
@@ -256,6 +257,7 @@ class NetworkGuiTest(unittest.TestCase):
                 data[4] = cycle = (255+i) % 256
                 struct.pack_into("<f", data, 13, 179.9 if i == 0 else -179.9)
                 struct.pack_into("<f", data, 72, -2.5)
+                struct.pack_into("<5f", data, 36, .125, -.25, .001, 0, 117)
                 data[108] = 26
                 data[2] = calc_feedback_crc8(data)
                 state = bytearray([171, 236, 0, 1, 235, cycle, 2, 1])
@@ -278,11 +280,16 @@ class NetworkGuiTest(unittest.TestCase):
             self.assertEqual(float(rows[1]["rpm_0"]), -150)
             self.assertEqual(rows[0]["steer_deg_0"], "")
             self.assertEqual(rows[0]["steer_temp_c_0"], "26")
+            self.assertEqual(float(rows[0]["mouse_quality"]), 117)
+            self.assertAlmostEqual(float(rows[0]["mouse_x"]), .125)
             self.assertAlmostEqual(float(rows[0]["speed_m_s"]), .1)
             self.assertEqual(rows[-1]["tx_s"], "")
             with (log.path / "commands.csv").open(encoding="utf-8-sig", newline="") as f:
                 tx, = csv.DictReader(f)
             self.assertEqual(tx["packet_hex"], self.link.last_packet.hex())
+            self.assertAlmostEqual(float(tx["speed_limit_m_s"]), .18)
+            self.assertAlmostEqual(float(tx["accel_limit_m_s2"]), .5)
+            self.assertAlmostEqual(float(tx["omega_limit_rad_s"]), .5)
             self.assertEqual(tx["left_y"], "-32768")
             self.assertEqual(tx["r1"], "1")
             self.assertEqual(tx["tx_s"], rows[0]["tx_s"])
@@ -634,6 +641,53 @@ class TrackerTabTest(unittest.TestCase):
         window.timer.stop()
         self.addCleanup(window.close)
         return window
+
+    def test_machine_lock(self):
+        from host.apps.main_network_gui import machine_lock
+        with tempfile.TemporaryDirectory() as folder, patch("host.apps.main_network_gui.QDir.temp") as temp:
+            temp.return_value.filePath.side_effect = lambda name: str(Path(folder) / name)
+            first, second, other = machine_lock(0), machine_lock(0), machine_lock(1)
+            try:
+                self.assertTrue(first.tryLock(0))
+                self.assertFalse(second.tryLock(0))
+                self.assertTrue(other.tryLock(0))
+                first.unlock()
+                self.assertTrue(second.tryLock(0))
+            finally:
+                for lock in (first, second, other):
+                    if lock.isLocked():
+                        lock.unlock()
+
+    def test_mobile_vision(self):
+        with patch("host.lib.ssl_vision.VisionReceiver.start"):
+            window = self.console(vision_input="home-ssl")
+            self.assertEqual(window.tracker_team.currentText(), "yellow")
+            self.assertFalse(window.tracker_team.isEnabled())
+            self.assertEqual(window.tracker.port, 10006)
+            self.assertIn("Home SSL", window.windowTitle())
+            self.assertEqual([window.read(k) for k in ("limit", "accel", "omega")], [3, 5, 2])
+            window.inputs["limit"].setValue(.18)
+            self.assertIn("0.18 m/s", window.windowTitle())
+            window.show_status({})
+            self.assertIn("Vision", window.tracker_state.text())
+            self.assertEqual(window.command(), neutral_command())
+
+    def test_switch_vision_and_tracker(self):
+        with patch("host.lib.tracker.TrackerReceiver.start"):
+            window = self.console(tracker=dict(team="blue", robot_id=3, port=10011),
+                                  vision=dict(camera_id=7, port=10007))
+            self.assertEqual(window.tracker.port, 10011)
+            window.source_box.setCurrentIndex(window.source_box.findData("ssl-vision"))
+            self.assertEqual((window.tracker.team, window.tracker.robot_id), ("blue", 3))
+            self.assertEqual((window.tracker.camera_id, window.tracker.port), (7, 10007))
+            window.camera_id.setValue(-1)
+            self.assertIsNone(window.tracker.camera_id)
+            window.source_box.setCurrentIndex(window.source_box.findData("home-ssl"))
+            self.assertEqual((window.tracker.team, window.tracker.port), ("yellow", 10006))
+            window.source_box.setCurrentIndex(window.source_box.findData("tracker"))
+            self.assertEqual((window.tracker.team, window.tracker.port), ("blue", 10011))
+            window.source_box.setCurrentIndex(window.source_box.findData("off"))
+            self.assertIsNone(window.tracker)
 
     def test_disabled(self):
         window = self.console()
