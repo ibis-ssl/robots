@@ -1,0 +1,611 @@
+{
+  "date": "2027-01-02",
+  "setup": "Atlas 0 SW7=0, Main B v53 2AE11CAC, Steer v4, 1015 deg. Green carpet. Drive current command zero.",
+  "path": "runtime/2027-01-02/atlas00/observer/seek/v4",
+  "notes": "12 ms samples, AB relative to start, speed deg/s, limit mA (start_limit=0 if no start assistance sampled). No direct contact force measurement.",
+  "runs": {
+    "ground": [
+      {
+        "axis": 0,
+        "rows": 459,
+        "saved": 459,
+        "missed": 0,
+        "cycles": 10361,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "3c055dccba50724f79e09129514c59634585a8c257592dcaab9b708bb3d5bfad",
+          ".json": "383fff6ab446a967579d5a52edc8cd2b746c911c60336c07794bb3a3e6f13394"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 888,
+            "end_deg": 234.38,
+            "peak_ma": 812,
+            "peak_speed": 429.0,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 2,
+            "until_ms": 3852,
+            "end_deg": -779.84,
+            "peak_ma": 777,
+            "peak_speed": 494.3,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 3,
+            "until_ms": 5508,
+            "end_deg": -272.73,
+            "peak_ma": 758,
+            "peak_speed": 483.6,
+            "start_limit": 0,
+            "limit": 1500
+          }
+        ]
+      },
+      {
+        "axis": 1,
+        "rows": 533,
+        "saved": 533,
+        "missed": 0,
+        "cycles": 10361,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "4449baaa868e1b16cae87aa4c9a1fe34c6787be0f063513a44dff76dd7528b8e",
+          ".json": "f1855ebf93d5a8fd929ee17660e96e5ff22c997ed4e823ed7f0808f6660925a0"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 3276,
+            "end_deg": 921.85,
+            "peak_ma": 767,
+            "peak_speed": 436.4,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 2,
+            "until_ms": 6396,
+            "end_deg": -4.53,
+            "peak_ma": 740,
+            "peak_speed": 447.1,
+            "start_limit": 0,
+            "limit": 1500
+          }
+        ]
+      },
+      {
+        "axis": 2,
+        "rows": 503,
+        "saved": 503,
+        "missed": 0,
+        "cycles": 10356,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "67955aea5132b47257a6e8787607c4e18ae6cc9173ac30c8f40cc6514b090ec8",
+          ".json": "6d9f7cf82f37d34c1f48eec7a9c471b6f6e2dff5635a6cc4f758ef69c18a58cf"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 1536,
+            "end_deg": 514.21,
+            "peak_ma": 733,
+            "peak_speed": 481.7,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 2,
+            "until_ms": 4332,
+            "end_deg": -501.83,
+            "peak_ma": 725,
+            "peak_speed": 515.0,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 3,
+            "until_ms": 6036,
+            "end_deg": 4.83,
+            "peak_ma": 552,
+            "peak_speed": 478.9,
+            "start_limit": 0,
+            "limit": 1250
+          }
+        ]
+      },
+      {
+        "axis": 3,
+        "rows": 477,
+        "saved": 477,
+        "missed": 0,
+        "cycles": 10356,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "05b40c25d80ebdac993b255ac0ea9620c2d19837d8b209c1cb6ccd1cc4f98f0d",
+          ".json": "18f7327eabe67fffa9d642c6b22a70e6c5372bb85cb1376dc66bc79e11fc65c6"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 264,
+            "end_deg": 33.57,
+            "peak_ma": 751,
+            "peak_speed": 376.7,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 2,
+            "until_ms": 3816,
+            "end_deg": -978.86,
+            "peak_ma": 820,
+            "peak_speed": 438.7,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 3,
+            "until_ms": 5724,
+            "end_deg": -473.29,
+            "peak_ma": 762,
+            "peak_speed": 427.4,
+            "start_limit": 0,
+            "limit": 1500
+          }
+        ]
+      }
+    ],
+    "repeat": [
+      {
+        "axis": 0,
+        "rows": 129,
+        "saved": 129,
+        "missed": 0,
+        "cycles": 10539,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "0190df0aa8fcb9367221ef65c010da85a37a26386738f97a5312babc103bc8dd",
+          ".json": "ff87220292c8069fbb8ea016c9ebf2950a6e9cec9af96d54ce852eaf11603fc9"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 1548,
+            "end_deg": 472.57,
+            "peak_ma": 796,
+            "peak_speed": 496.8,
+            "start_limit": 0,
+            "limit": 1500
+          }
+        ]
+      },
+      {
+        "axis": 1,
+        "rows": 129,
+        "saved": 129,
+        "missed": 0,
+        "cycles": 10539,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "6352755a64d6735a0d181a80a65cf447df22cfbd3f07c83b1eb483b596bbd2dd",
+          ".json": "14d87803b8f5b0b8dd6bdb9cebc4db525c56bdc62f7ddb1ca756457e34427a36"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 756,
+            "end_deg": 197.55,
+            "peak_ma": 712,
+            "peak_speed": 466.4,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 2,
+            "until_ms": 1548,
+            "end_deg": -5.22,
+            "peak_ma": 736,
+            "peak_speed": 419.7,
+            "start_limit": 0,
+            "limit": 1500
+          }
+        ]
+      },
+      {
+        "axis": 2,
+        "rows": 150,
+        "saved": 150,
+        "missed": 0,
+        "cycles": 10356,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "18807c64f7a33aa0b908957536d2626255ec4e4f85de4a627cbaa2017640c6bb",
+          ".json": "256844bf193d1b9985db36954f42f115cadb1c5aedb1ebc7bf88d87d42ba0a74"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 1536,
+            "end_deg": 509.57,
+            "peak_ma": 729,
+            "peak_speed": 486.6,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 2,
+            "until_ms": 1800,
+            "end_deg": 452.08,
+            "peak_ma": 410,
+            "peak_speed": 489.4,
+            "start_limit": 0,
+            "limit": 1000
+          }
+        ]
+      },
+      {
+        "axis": 3,
+        "rows": 150,
+        "saved": 150,
+        "missed": 0,
+        "cycles": 10356,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "29651e75c3d31c84265904dfd2a757aae16a4759240275989041b358bd19d13d",
+          ".json": "92bd9f429cda879047053a203fa26b60d96cd490d58cc1c571a7ab2f0bbcaea7"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 1800,
+            "end_deg": 469.86,
+            "peak_ma": 774,
+            "peak_speed": 412.7,
+            "start_limit": 0,
+            "limit": 1500
+          }
+        ]
+      }
+    ],
+    "final": [
+      {
+        "axis": 0,
+        "rows": 15,
+        "saved": 15,
+        "missed": 0,
+        "cycles": 10354,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "e5289143f58f06878681ceffd8282dd112a1040f0929a0fb9f08af10749c57da",
+          ".json": "f1b20a9253328be069d30fb863a4d64171c0eb5a0af0fddee1f56b908755f278"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 180,
+            "end_deg": 10.72,
+            "peak_ma": 643,
+            "peak_speed": 280.5,
+            "start_limit": 0,
+            "limit": 1250
+          }
+        ]
+      },
+      {
+        "axis": 1,
+        "rows": 15,
+        "saved": 15,
+        "missed": 0,
+        "cycles": 10354,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "8d3ea4100165809068cbb9c8751cf34f15200b0afeee45c9332b2a696d69d63a",
+          ".json": "96c5cd4db3ff3f3e5d0e394c2bd860e1b56615daced95a953dc97ad88d140166"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 180,
+            "end_deg": 25.48,
+            "peak_ma": 418,
+            "peak_speed": 437.4,
+            "start_limit": 0,
+            "limit": 1000
+          }
+        ]
+      },
+      {
+        "axis": 2,
+        "rows": 14,
+        "saved": 14,
+        "missed": 0,
+        "cycles": 10356,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "c88664ca5e3c48bf8a180cca4364205661f9d095b186a303822369c42768d7bd",
+          ".json": "1491cded766ee76abbd0b7cb638ce8f07287316036190bb058af18b4ef7871b0"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 168,
+            "end_deg": 24.35,
+            "peak_ma": 360,
+            "peak_speed": 459.2,
+            "start_limit": 0,
+            "limit": 1000
+          }
+        ]
+      },
+      {
+        "axis": 3,
+        "rows": 14,
+        "saved": 14,
+        "missed": 0,
+        "cycles": 10356,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "203809b3c758dc187c1c220641fd6cc5ffcd435cfa8cf7100f204fcb54345541",
+          ".json": "bfb4583e8031b3a66343e42b01b4c3b2a6e86d61923a72e477c31ba87be48c47"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 168,
+            "end_deg": 3.35,
+            "peak_ma": 646,
+            "peak_speed": 94.6,
+            "start_limit": 1250,
+            "limit": 1250
+          }
+        ]
+      }
+    ],
+    "check": [
+      {
+        "axis": 0,
+        "rows": 503,
+        "saved": 503,
+        "missed": 0,
+        "cycles": 10548,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "3813aa882fc2d157803fe8a3a4cca64ae3a2d7f3fd23c3219d1cea52ae2a0b14",
+          ".json": "ba313fc83657638b5669f74dc5e2ef2f87aed11013a0d3145cba7e641d575b5a"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 180,
+            "end_deg": 6.06,
+            "peak_ma": 557,
+            "peak_speed": 172.7,
+            "start_limit": 0,
+            "limit": 1000
+          },
+          {
+            "phase": 2,
+            "until_ms": 3204,
+            "end_deg": -992.22,
+            "peak_ma": 785,
+            "peak_speed": 477.8,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 1,
+            "until_ms": 6036,
+            "end_deg": 2.31,
+            "peak_ma": 759,
+            "peak_speed": 505.9,
+            "start_limit": 0,
+            "limit": 1500
+          }
+        ]
+      },
+      {
+        "axis": 1,
+        "rows": 503,
+        "saved": 503,
+        "missed": 0,
+        "cycles": 10548,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "0a53e097fb6b8e59374d1acb806e8a93aa0b9bc08810a3fa4f3defff9d9fe338",
+          ".json": "b082c7ab458ed1ded13f0a70f8619352e4894eff80623681d146f82dc8f0d7e5"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 3060,
+            "end_deg": 894.88,
+            "peak_ma": 730,
+            "peak_speed": 437.6,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 2,
+            "until_ms": 6036,
+            "end_deg": -32.21,
+            "peak_ma": 759,
+            "peak_speed": 454.3,
+            "start_limit": 0,
+            "limit": 1500
+          }
+        ]
+      },
+      {
+        "axis": 2,
+        "rows": 391,
+        "saved": 391,
+        "missed": 0,
+        "cycles": 10356,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "4263da96c9db98447fed4dc85d41c246a1842ccc48008b5d04ec5b5b593086b1",
+          ".json": "ce1895e6fddfa7edf064c84646c154f54a27676551c3fd4bc839a2a0633239cc"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 228,
+            "end_deg": 32.87,
+            "peak_ma": 538,
+            "peak_speed": 453.9,
+            "start_limit": 0,
+            "limit": 1000
+          },
+          {
+            "phase": 2,
+            "until_ms": 3024,
+            "end_deg": -983.19,
+            "peak_ma": 578,
+            "peak_speed": 509.6,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 3,
+            "until_ms": 4692,
+            "end_deg": -476.21,
+            "peak_ma": 509,
+            "peak_speed": 481.3,
+            "start_limit": 0,
+            "limit": 1000
+          }
+        ]
+      },
+      {
+        "axis": 3,
+        "rows": 505,
+        "saved": 505,
+        "missed": 0,
+        "cycles": 10356,
+        "overruns": 0,
+        "sha256": {
+          ".csv": "088f6f2384f1fd410fe0fa9adc4890e81f4a7f3e0fe2490e72205e26afed810b",
+          ".json": "82b59878807b3438640a91ead29bbb6f2e2822ee5d6be1236b72eedeab519724"
+        },
+        "segments": [
+          {
+            "phase": 1,
+            "until_ms": 264,
+            "end_deg": 5.83,
+            "peak_ma": 654,
+            "peak_speed": 81.6,
+            "start_limit": 1250,
+            "limit": 1250
+          },
+          {
+            "phase": 2,
+            "until_ms": 3816,
+            "end_deg": -977.61,
+            "peak_ma": 783,
+            "peak_speed": 455.5,
+            "start_limit": 0,
+            "limit": 1500
+          },
+          {
+            "phase": 1,
+            "until_ms": 6060,
+            "end_deg": -327.66,
+            "peak_ma": 772,
+            "peak_speed": 463.1,
+            "start_limit": 0,
+            "limit": 1500
+          }
+        ]
+      }
+    ]
+  },
+  "main_monitor": {
+    "ground": {
+      "steer_crc32c": "954AACAB",
+      "log_sha256": "809789073fc09b0eedc6804aec9ef64f29a4be92eac66828df42c7ac63a8ac21",
+      "samples": 114,
+      "peak_abs_rpm": [
+        252,
+        173,
+        219,
+        153
+      ],
+      "peak_sum_rpm": 494,
+      "drive_ma": [
+        "0,0,0,0"
+      ],
+      "cal_masks": [
+        "0",
+        "1",
+        "9",
+        "D",
+        "C"
+      ],
+      "result": "Fault"
+    },
+    "repeat": {
+      "steer_crc32c": "954AACAB",
+      "log_sha256": "1bf398b731f20db77a5a7ff7399d9e86b5f1f41945e6df3765ece9f83419da54",
+      "samples": 29,
+      "peak_abs_rpm": [
+        176,
+        194,
+        217,
+        147
+      ],
+      "peak_sum_rpm": 400,
+      "drive_ma": [
+        "0,0,0,0"
+      ],
+      "cal_masks": [
+        "0"
+      ],
+      "result": "Fault"
+    },
+    "final": {
+      "steer_crc32c": "793BCFA9",
+      "log_sha256": "d2ea11d6f5c09242a4c2847f6cc9afd97edf983730aa1dfed59c352e02c2005d",
+      "samples": 4,
+      "peak_abs_rpm": [
+        21,
+        443,
+        22,
+        11
+      ],
+      "peak_sum_rpm": 489,
+      "drive_ma": [
+        "0,0,0,0"
+      ],
+      "cal_masks": [
+        "0"
+      ],
+      "result": "PC stop, wheel 1 exceeded 350 rpm"
+    },
+    "check": {
+      "steer_crc32c": "793BCFA9",
+      "log_sha256": "5793cc3cfdc74d1fd859495f3f6d780c948308b0dae4e507b45e81fb88aae1f6",
+      "samples": 108,
+      "peak_abs_rpm": [
+        146,
+        202,
+        197,
+        157
+      ],
+      "peak_sum_rpm": 358,
+      "drive_ma": [
+        "0,0,0,0"
+      ],
+      "cal_masks": [
+        "0",
+        "4"
+      ],
+      "result": "Fault"
+    }
+  }
+}

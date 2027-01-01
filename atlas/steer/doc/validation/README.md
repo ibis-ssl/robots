@@ -2,6 +2,7 @@
 
 ここは小さい検証要約・重要なログ抜粋をGitで保管する場所。試験全体の説明は [履歴記録](../records/README.md) に置く。
 
+- [2027-01-02 Atlas 0番の始動補助と再探索](20270102_atlas00_reseek.json)に各相の計測値と原本ハッシュを収録。[接地試験](../../../../doc/work_log/active/2027-01-02-atlas-reseek.md)。
 - [2027-01-02 Atlas 0番の初期校正](20270102_atlas00_seek.json)に試験版の条件・計測値・原本ハッシュを収録。[実機試験](../../../../doc/work_log/active/2027-01-02-atlas-seek.md)。
 - [2027-01-02 Atlas 0番の受動負荷観測](20270102_atlas00_load.json)に各試験の原本ハッシュと角度区間別の集計を収録。[計測条件と評価](../../../../doc/work_log/active/2027-01-02-atlas00-steer-load.md)。
 - [2026-11-14区切りサマリー](20261114_checkpoint.json)：SPI修正前後、初回Fault行、故障注入、M0短時間駆動、元ログのSHA256。

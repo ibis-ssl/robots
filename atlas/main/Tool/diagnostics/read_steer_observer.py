@@ -29,7 +29,7 @@ def decode(words, header):
                    residual_ma=signed(model >> 16) if valid else None,
                    mv=state & 65535, pwm_mask=state >> 16 & 7, phase=state >> 20 & 3,
                    init_limit_ma=1000+250*(state >> 22 & 3) if header[2]==2 else None,
-                   invalid_mod128=state >> 25)
+                   invalid_mod128=state >> 25, start_assist=(state >> 19) & 1)
 
 
 def read_chunk(sock, wheel, offset, first, length):

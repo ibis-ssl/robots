@@ -11,16 +11,29 @@ static float fail(calibration_motion_t *m,uint8_t reason) {
   calibrationMotionAbort(m,reason);
   return 0;
 }
-static float contact(calibration_motion_t *m,int32_t count,float scale) {
-  if(m->state==1) {
-    m->first=count;
+static float contact(dual_debug_axis_t *g,int32_t count,float scale) {
+  calibration_motion_t *m=&g->motion;
+  dual_seek_t *p=&g->seek;
+  if(m->state==1)m->first=count;
+  else m->second=count;
+  if(m->state==1 && !p->retracing) {
+    m->state=2;
   } else {
-    m->second=count;
-    int32_t width=diff(count,m->first);
-    if(fabsf(width*scale-DUAL_SEEK_WIDTH_DEG)>12.f)return fail(m,5);
-    m->neutral=.5f*width;
+    int32_t width=diff(m->second,m->first);
+    float degrees=width*scale;
+    if(fabsf(degrees-DUAL_SEEK_WIDTH_DEG)<=12.f) {
+      m->neutral=.5f*width;
+      m->state=3;
+    } else {
+      /* 短い幅だけ、第2候補を起点に第1候補を取り直す。往復予算は戻さない。 */
+      float remaining=1.5f*(DUAL_SEEK_WIDTH_DEG+12.f);
+      if(p->retracing || degrees>=DUAL_SEEK_WIDTH_DEG ||
+         !p->running || degrees<5.f ||
+         m->total_travel*scale+remaining>=CALIBRATION_TOTAL_MAX_DEG)return fail(m,5);
+      p->retracing=true;
+      m->state=1;
+    }
   }
-  m->state++;
   m->travel=0;
   m->origin=count;
   calibrationMotionPause(m,3);
@@ -51,6 +64,7 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
     p->phase=m->state;
     p->phase_start=now;
     p->running=false;
+    p->start_assist=p->start_spent=false;
     p->mark=count;
     p->load=0;
     for(unsigned j=0;j<4;j++)p->previous[j]=count;
@@ -63,6 +77,7 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
   if(fabsf(speed)>800.f)return fail(m,4);
   /* 3秒区間の再開で押付け時間・移動量を復活させない。 */
   if(m->paused) {
+    p->start_spent=true;
     p->load=fminf(p->load,.30f-400.f/4500.f);
     return 0;
   }
@@ -102,7 +117,7 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
   uint32_t stuck=now-p->progress_at;
   if(stuck>=(!center && p->running?40U:100U)) {
     if(center || fabsf(speed)>20.f)return fail(m,5);
-    return contact(m,count,scale);
+    return contact(g,count,scale);
   }
   /* 公称無負荷速度4500度/秒でDutyに換算。速度不足を24 msで積算し、
      減速時は直ちに余裕を返す。停止後に積算して端を押し込まない。 */
@@ -120,9 +135,22 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
   p->load=fminf(.35f-base,fmaxf(-base,p->load+fminf(.002f,delta)));
   /* 持続する走行抵抗への補助。毎周期失効が既定で、停止や反転へ持ち越さない。 */
   float duty=base+p->load;
-  if(p->running && (!center || fabsf(error)>40.f) && stuck<8U &&
-     v>20.f && v<target && rise<15.f && duty>=.22f && in->current>=.3f)
+  bool loaded_now=duty>=.22f && in->current>=.3f && rise<15.f;
+  if(!p->running && !p->start_spent && now-p->phase_start<200U) {
+    /* 各方向の始動だけに使える単発の40 ms。動き出し・逆行・除荷で終了。 */
+    if(loaded_now && v>=-5.f && v<100.f) {
+      if(!p->start_assist) {
+        p->start_assist=true;
+        p->start_assist_at=now;
+      }
+      if(now-p->start_assist_at<40U)p->loaded_ticks=loaded<40U?loaded+1U:40U;
+      else p->start_spent=true;
+    } else if(p->start_assist)p->start_spent=true;
+  } else if(p->running && (!center || fabsf(error)>40.f) && stuck<8U &&
+            v>20.f && v<target && loaded_now) {
+    if(p->start_assist) { loaded=0;p->start_assist=false; }
     p->loaded_ticks=loaded<40U?loaded+1U:40U;
+  }
   return direction*duty;
 }
 #endif

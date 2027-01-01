@@ -25,7 +25,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Script/build.ps1 -Configurat
 
 ## 負荷追従式初期校正の試験ビルド
 
-標準プリセットは `DUAL_SEEK_WIDTH_DEG=0`。試験版は[FW仕様](../fw_spec.md#試験用の負荷追従式初期校正アプリv3)を確認し、機構の左右端間の公称全幅を整数度で指定する。Atlas 0番は浮上実測に基づき1015を使用。下記は `atlas/steer/` での例。通常のRelease成果物とは分ける。
+標準プリセットは `DUAL_SEEK_WIDTH_DEG=0`。試験版は[FW仕様](../fw_spec.md#試験用の負荷追従式初期校正アプリv4)を確認し、機構の左右端間の公称全幅を整数度で指定する。Atlas 0番は浮上実測に基づき1015を使用。下記は `atlas/steer/` での例。通常のRelease成果物とは分ける。
 
 ~~~powershell
 cmake --preset Release -B build/Seek -DDUAL_SEEK_WIDTH_DEG=1015

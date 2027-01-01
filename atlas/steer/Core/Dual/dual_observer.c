@@ -26,11 +26,12 @@ static uint32_t pair(int16_t lo,int16_t hi) {
   return (uint16_t)lo|((uint32_t)(uint16_t)hi<<16);
 }
 static void sample(trace_t *t,const dual_axis_t *a,const dual_input_t *in,
-                   unsigned kind,unsigned phase,int16_t duty,float battery,uint32_t us) {
+                   unsigned kind,unsigned phase,int16_t duty,float battery,uint32_t us,bool starting) {
   if(!kind) { t->active=false;return; }
   if(!t->active || t->kind!=kind) {
     t->generation++;t->total=t->missed=0;t->kind=kind;t->active=true;
-    t->period=kind==DBG_INITIALISE?16U:4U;
+    /* 再探索を含む12秒間を記録できるようにする。 */
+    t->period=kind==DBG_INITIALISE?(DUAL_SEEK_WIDTH_DEG?24U:16U):4U;
     t->first=us;t->ticks=0;t->previous_us=us;
     t->previous_count=t->start_count=in->count;
     t->sequence=in->adc_sequence;t->adc_us=in->adc_us;
@@ -78,7 +79,7 @@ static void sample(trace_t *t,const dual_axis_t *a,const dual_input_t *in,
     w[1]=(uint32_t)in->count;
     w[2]=pair(t->duty,ok?scaled(in->current*1000):INT16_MIN);
     w[3]=t->valid>=8?pair(scaled(t->speed*10),scaled(t->residual*1000)):0x80008000U;
-    w[4]=(uint16_t)scaled(battery*1000)|((uint32_t)flags<<16)|((phase&15U)<<20)|
+    w[4]=(uint16_t)scaled(battery*1000)|((uint32_t)flags<<16)|((uint32_t)starting<<19)|((phase&15U)<<20)|
           ((uint32_t)(t->valid>=8?1:0)<<24)|((t->missed&127U)<<25);
 #if DUAL_SEEK_WIDTH_DEG
     /* 初期化のphaseは1〜3。上位2 bitにその時点の設定電流段を保存。 */
@@ -95,8 +96,12 @@ void dualObserverTick(const dual_control_t *c,const dual_input_t in[2],
     const dual_debug_axis_t *g=&c->gui.axis[i];
     unsigned mode=g->mode==DBG_PAUSED?DBG_INITIALISE:g->mode;
     if(c->gui.source!=DBG_ATLAS || (mode!=DBG_INITIALISE && mode!=DBG_ANGLE))mode=0;
+    bool starting=false;
+#if DUAL_SEEK_WIDTH_DEG
+    starting=mode==DBG_INITIALISE && !g->seek.running && g->seek.loaded_ticks>=20;
+#endif
     sample(&trace[i],&c->axis[i],&in[i],mode,mode==DBG_INITIALISE?g->motion.state:0,
-           applied[i],battery,us);
+           applied[i],battery,us,starting);
   }
 }
 /* Called under the existing debug RPC lock. Read only when both axes are idle. */

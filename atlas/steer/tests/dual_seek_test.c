@@ -4,10 +4,10 @@
 #include <math.h>
 #include <stdio.h>
 
-enum { NORMAL, JAM, REVERSE, DROPOUT, OVERCURRENT, STALE, RELEASE, OFF, OBSTACLE, WIDTH, DIRECTIONAL, CENTER_JAM, SLIP, OLD_ADC, OVERSPEED, SPI_LOSS, WEAK, BREAKAWAY, EDGE };
+enum { NORMAL, JAM, REVERSE, DROPOUT, OVERCURRENT, STALE, RELEASE, OFF, OBSTACLE, WIDTH, DIRECTIONAL, CENTER_JAM, SLIP, OLD_ADC, OVERSPEED, SPI_LOSS, WEAK, BREAKAWAY, EDGE, STATIC_LOAD, FALSE_FIRST, DOUBLE_STOP, SHORT_RUN, SHORT_BLOCK, LONG_RUN };
 static float peak, seconds;
 static bool saw_high, saw_mid;
-static int run(float stroke,float start,float gain,float drag,float lag,unsigned fault) {
+static int simulate(float stroke,float start,float gain,float drag,float lag,unsigned fault,double first_travel) {
   dual_settings_t s;
   dualSettingsDefaults(&s);
   s.board_id=0;
@@ -17,7 +17,9 @@ static int run(float stroke,float start,float gain,float drag,float lag,unsigned
   dualAtlasInit(&a);
   dual_input_t in[2]={0};
   double x=start,v=0;
-  bool interrupted=false;
+  double candidate=start+first_travel;
+  bool interrupted=false, retraced=false, started_high=false;
+  unsigned start_ticks=0, high_ticks=0, last_phase=0;
   unsigned blocked=0, max_blocked=0,wake=0;
   uint8_t request[2]={ATLAS_INITIALIZE,ATLAS_COAST};
   for(unsigned k=0;k<61000;k++) {
@@ -55,19 +57,32 @@ static int run(float stroke,float start,float gain,float drag,float lag,unsigned
     float duty=c.axis[0].output;
     float limit=c.axis[0].current_limit;
     assert(fabsf(duty)<=.35001f && limit<=1.5f && !c.axis[1].output);
+    dual_debug_axis_t *axis=&c.gui.axis[0];
+    retraced|=axis->seek.retracing;
+    if(last_phase!=axis->motion.state) { last_phase=axis->motion.state;start_ticks=high_ticks=0; }
     if(limit>1.001f && !c.error) {
-      assert(c.gui.axis[0].mode==DBG_INITIALISE && c.gui.axis[0].seek.running);
-      assert(fabsf(duty)>=.22f && fabsf(c.gui.axis[0].seek.previous_speed)>20.f);
+      assert(axis->mode==DBG_INITIALISE && fabsf(duty)>=.22f);
+      if(axis->seek.running)assert(fabsf(axis->seek.previous_speed)>20.f);
+      else {
+        assert(axis->seek.start_assist && !axis->seek.start_spent && ++start_ticks<=62);
+        if(limit==1.5f) { started_high=true;assert(++high_ticks<=42); }
+      }
       if(limit==1.5f)saw_high=true;
       else {assert(limit==1.25f);saw_mid=true;}
     }
     if(c.error || (fault==OFF && k>=500) || (fault==STALE && k>=1400)) {
       assert(!duty && !c.axis[0].reference_valid);
+      if(fault==DOUBLE_STOP || fault==SHORT_BLOCK)assert(retraced);
+      if(fault==LONG_RUN)assert(!retraced);
+      if(fault==JAM)assert(started_high && !retraced);
       if(fault==NORMAL || fault==RELEASE || fault==DIRECTIONAL)printf("FAIL x %.1f gain %.0f drag %.2f lag %.3f at %.3f x %.2f speed %.1f\n",start,gain,drag,lag,k*.0005,x,v);
       return 0;
     }
     if(c.gui.axis[0].initialised) {
       assert(!duty && fabs(x)<=2.01 && c.axis[0].reference_valid);
+      if(fault==FALSE_FIRST)assert(retraced && started_high);
+      if(fault==SHORT_RUN)assert(retraced);
+      if(fault==STATIC_LOAD)assert(!retraced && started_high);
       seconds=fmaxf(seconds,k*.0005f);
       return 1;
     }
@@ -84,6 +99,7 @@ static int run(float stroke,float start,float gain,float drag,float lag,unsigned
       interrupted=true;
     }
     double threshold=interrupted?fmax(.08,load*1.25):load*1.25;
+    if(fault==STATIC_LOAD && v==0 && k<400 && limit<1.5f)threshold=1;
     if(v!=0 || fabs(duty)>threshold) {
       double before=v;
       v+=((duty-copysign(load,v==0?duty:v))*gain-v)*.0005/lag;
@@ -92,6 +108,9 @@ static int run(float stroke,float start,float gain,float drag,float lag,unsigned
     peak=fmaxf(peak,(float)fabs(v));
     double hi=fault==OBSTACLE?stroke*.25:stroke*.5;
     x+=(fault==REVERSE?-1:1)*v*.0005;
+    /* 指定距離で一度止まる場合と、同じ場所に障害物が残る場合。 */
+    if(fault>=FALSE_FIRST && x>=candidate &&
+       (fault==DOUBLE_STOP || fault==SHORT_BLOCK || !retraced)) { x=candidate;v=0; }
     if(fault==JAM || x>=hi || x<=-stroke*.5) {
       x=fmax(-stroke*.5,fmin(hi,x));
       if(fault==JAM)x=start;
@@ -103,6 +122,9 @@ static int run(float stroke,float start,float gain,float drag,float lag,unsigned
   }
   assert(0 && "timeout");
   return 0;
+}
+static int run(float stroke,float start,float gain,float drag,float lag,unsigned fault) {
+  return simulate(stroke,start,gain,drag,lag,fault,2.25);
 }
 /* 負荷を模擬した一定速から急停止し、2 msの速度窓以内に1 Aへ戻る。 */
 static void currentStep(void) {
@@ -154,5 +176,18 @@ int main(void) {
   assert(run(stroke,0,4500,.02f,.012f,BREAKAWAY));
   assert(run(stroke,0,4500,.18f,.012f,BREAKAWAY));
   assert(run(stroke,0,4500,.02f,.012f,EDGE));
+  assert(run(stroke,0,4500,.1f,.012f,STATIC_LOAD));
+  assert(run(stroke,55,4500,.1f,.012f,FALSE_FIRST));
+  assert(!run(stroke,55,4500,.1f,.012f,DOUBLE_STOP));
+  /* 0番で観測した約203度の短幅も、第2候補から1回だけ確認する。 */
+  assert(simulate(stroke,5.22f-stroke*.5f,4500,.1f,.012f,SHORT_RUN,197.55));
+  assert(!simulate(stroke,5.22f-stroke*.5f,4500,.1f,.012f,SHORT_BLOCK,197.55));
+  if(stroke==1015.f) {
+    /* 第2候補を真の端と仮定。G1は2回とも予算不足、G0/G3は単独なら復帰可能。 */
+    assert(!simulate(stroke,4.53f-stroke*.5f,4500,.1f,.012f,LONG_RUN,921.85));
+    assert(!simulate(stroke,32.21f-stroke*.5f,4500,.1f,.012f,LONG_RUN,894.88));
+    assert(simulate(stroke,992.22f-stroke*.5f,4500,.1f,.012f,SHORT_RUN,6.06));
+    assert(simulate(stroke,977.61f-stroke*.5f,4500,.1f,.012f,SHORT_RUN,5.83));
+  }
   assert(passed==total && peak<800 && saw_mid && saw_high);
 }

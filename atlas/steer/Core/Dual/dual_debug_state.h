@@ -10,11 +10,11 @@
 #error Unsupported Atlas steering stroke
 #endif
 typedef struct {
-  uint32_t phase_start, progress_at, sequence;
+  uint32_t phase_start, progress_at, sequence, start_assist_at;
   int32_t previous[4], mark;
   float load, previous_speed;
   uint8_t phase, index, loaded_ticks;
-  bool running, sampled, near_center;
+  bool running, sampled, near_center, retracing, start_assist, start_spent;
 } dual_seek_t;
 #endif
 enum { DBG_NONE, DBG_RTT, DBG_CAN, DBG_ATLAS };

@@ -11,7 +11,8 @@ class ObserverTests(unittest.TestCase):
         for step in range(3):
             header = [0]*12
             header[2] = 2
-            row, = decode([100, 0, 0, 0, (step << 22) | (3 << 20)], header)
+            row, = decode([100, 0, 0, 0, (step << 22) | (3 << 20) | (1 << 19)], header)
+            self.assertEqual((row["start_assist"], row["pwm_mask"]), (1, 0))
             self.assertEqual((row["phase"], row["init_limit_ma"]), (3, 1000 + 250*step))
 
     def test_retry_partial_reply(self):
