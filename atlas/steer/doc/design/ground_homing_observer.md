@@ -1,6 +1,6 @@
 # Atlasの接地校正案 — 外乱推定による軸別出力制限
 
-**一部実装**　[ステアv2で受動観測を検証](../../../../doc/work_log/active/2027-01-02-atlas00-steer-load.md)。[v6の試験版](../fw_spec.md#試験用の負荷追従式初期校正アプリv6)ではAB速度偏差から補正量を求める。以下は電流残差で出力を切り替える当初案であり、その判定は未採用。　2027-01-02、基準 382014b。現行条件は[FW仕様](../fw_spec.md)。[検討記録](../../../../doc/work_log/active/2027-01-02-atlas-steer-observer.md)・[実装計画 MOT-04](../implementation_plan.md)。
+**検討履歴**　[ステアv2で受動観測を検証](../../../../doc/work_log/active/2027-01-02-atlas00-steer-load.md)。[v6の試験版](https://github.com/ibis-ssl/robots/blob/04910d33e0bc6d9baabe7d5280b6b1b0d51c55e8/atlas/steer/doc/fw_spec.md#試験用の負荷追従式初期校正アプリv6)ではAB速度偏差から補正量を求めた。v13で一定Dutyの探索に戻した。以下は電流残差で出力を切り替える当初案であり、その判定は未採用。　2027-01-02、基準 382014b。現行条件は[FW仕様](../fw_spec.md)。[検討記録](../../../../doc/work_log/active/2027-01-02-atlas-steer-observer.md)・[実装計画 MOT-04](../implementation_plan.md)。
 
 ## 1. 目的と成立条件
 

@@ -1,5 +1,7 @@
 # Atlas 0番のv12接地校正で4軸完了
 
+> 旧試験版の測定・比較記録。端探索の方式と調整条件は当時のもの。現行の[初期校正](../../../atlas/steer/doc/fw_spec.md#標準の初期校正アプリv13)には適用しない。
+
 - 作業日　2027-01-02
 - セットアップ　robots d16edc6、Windows、Python、ST-LinkとOpenOCD、Atlas 0番、緑カーペットに接地、A7Z、Main A v56（E0662715）、ステア2枚 v12（2C32F5D0）、Power v2。SW7=0、上位入力なし、約24.7 V。指定1.5 A、ADC保護1.8 A、Duty上限35%、指定全幅1015°。FW・設定に変更なし。
 - [一覧](../../work_log.md)・[v12の更新と境界試験](2027-01-02-atlas-homing-trip1800.md)・[前回の停止](2027-01-02-atlas-fault-adc.md)

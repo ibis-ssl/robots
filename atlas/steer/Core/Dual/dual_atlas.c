@@ -6,7 +6,7 @@
 #include <string.h>
 #define TAU 6.28318530718f
 #define DEG 0.01745329252f
-enum { ATLAS_INIT_CURRENT_MA = 1000, ATLAS_INIT_DUTY_PERMILLE = 300 };
+enum { ATLAS_INIT_CURRENT_MA = 1500, ATLAS_INIT_DUTY_PERMILLE = 300 };
 static int16_t get16(const uint8_t *p) { return (int16_t)((uint16_t)p[0]|((uint16_t)p[1]<<8)); }
 static void put16(uint8_t *p,uint16_t v) { p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8); }
 static uint16_t angle16(float v) {
@@ -18,9 +18,7 @@ static void stop(dual_control_t *c,unsigned i,uint32_t now) {
   dual_debug_axis_t *g=&c->gui.axis[i];dual_axis_t *v=&c->axis[i];
   if(g->mode==DBG_INITIALISE || g->mode==DBG_PAUSED) {
     calibrationMotionAbort(&g->motion,1);g->initialised=false;v->reference_valid=false;
-#if DUAL_SEEK_WIDTH_DEG
     v->current_limit=DUAL_DEFAULT_CURRENT_A;
-#endif
   }
   g->mode=DBG_IDLE;g->realtime=false;g->arriving=false;g->steering_integral=0;
   v->output=v->integral=0;v->duty_valid=v->angle_valid=false;v->home_phase=0;
@@ -172,6 +170,9 @@ void dualAtlasBeforeTick(dual_atlas_t *a,dual_control_t *c,const dual_settings_t
 void dualAtlasAfterTick(dual_atlas_t *a,dual_control_t *c,const dual_input_t in[2],uint32_t now) {
   for(unsigned i=0;i<2;i++) {
     dual_atlas_axis_t *v=&a->axis[i];dual_debug_axis_t *g=&c->gui.axis[i];
+    /* 停止・反転待ち中に校正用の指定を残さない。出力確定後、DAC反映前に選択する。 */
+    if(c->gui.source==DBG_ATLAS && (g->mode==DBG_INITIALISE || g->mode==DBG_PAUSED))
+      c->axis[i].current_limit=c->axis[i].output!=0.f ? ATLAS_INIT_CURRENT_MA*.001f : DUAL_DEFAULT_CURRENT_A;
     if(in[i].magnetic_valid && now-in[i].magnetic_at<20 && isfinite(in[i].magnetic)) {
       if(!v->spi_seen) { v->spi_continuous=in[i].magnetic;v->spi_seen=true; }
       else {

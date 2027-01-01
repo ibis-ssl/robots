@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-02 | [Atlasステアv13で元の初期校正に電流指定と保護を適用](work_log/active/2027-01-02-atlas-original-homing.md) |
 | 2027-01-02 | [Atlas 0番のv12接地校正で4軸完了](work_log/active/2027-01-02-atlas-ground-v12.md) |
 | 2027-01-02 | [Atlas 0番の校正電流指定1.5 A・ADC保護1.8 A](work_log/active/2027-01-02-atlas-homing-trip1800.md) |
 | 2027-01-02 | [Atlas 0番の初回Fault記録と1.8 A接地再試験](work_log/active/2027-01-02-atlas-fault-adc.md) |

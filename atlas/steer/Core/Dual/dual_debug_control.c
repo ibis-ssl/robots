@@ -7,18 +7,14 @@
 static int32_t delta(int32_t a,int32_t b) { return (int32_t)((uint32_t)a-(uint32_t)b); }
 static float clamp(float v,float limit) { return v>limit?limit:(v< -limit?-limit:v); }
 /* 校正中の一時的な電流上限を他のモードに引き継がない。 */
-static void resetSeekCurrent(dual_control_t *c,unsigned i) {
-#if DUAL_SEEK_WIDTH_DEG
+static void resetInitCurrent(dual_control_t *c,unsigned i) {
   unsigned mode=c->gui.axis[i].mode;
   if(c->gui.source==DBG_ATLAS && (mode==DBG_INITIALISE || mode==DBG_PAUSED))
     c->axis[i].current_limit=DUAL_DEFAULT_CURRENT_A;
-#else
-  (void)c;(void)i;
-#endif
 }
 void dualDebugAbort(dual_control_t *c) {
   for(unsigned i=0;i<2;i++) {
-    resetSeekCurrent(c,i);
+    resetInitCurrent(c,i);
     dual_trial_t *t=&c->axis[i].trial;
     t->allow_continuous=false;
     t->continuous=false;
@@ -26,7 +22,7 @@ void dualDebugAbort(dual_control_t *c) {
   memset(&c->gui,0,sizeof c->gui);
 }
 static void stopAxis(dual_control_t *c,unsigned i,uint32_t now,uint8_t reason) {
-  resetSeekCurrent(c,i);
+  resetInitCurrent(c,i);
   dual_debug_axis_t *g=&c->gui.axis[i];
   if((g->mode==DBG_INITIALISE || g->mode==DBG_PAUSED) && calibrationMotionInProgress(&g->motion)) { g->initialised=false; calibrationMotionAbort(&g->motion,1); }
   g->mode=DBG_IDLE;g->arriving=false;g->realtime=false;g->steering_integral=0;
@@ -36,7 +32,7 @@ static void stopAxis(dual_control_t *c,unsigned i,uint32_t now,uint8_t reason) {
 void dualDebugLimit(dual_control_t *c,unsigned i,uint32_t now) {
   dual_debug_axis_t *g=&c->gui.axis[i];
   if(g->mode==DBG_INITIALISE) {
-    resetSeekCurrent(c,i);
+    resetInitCurrent(c,i);
     calibrationMotionPause(&g->motion,2);g->mode=DBG_PAUSED;c->axis[i].output=0;
   } else stopAxis(c,i,now,TRIAL_LIMIT);
 }
@@ -197,14 +193,25 @@ uint8_t dualDebugCommand(dual_control_t *c,const dual_settings_t *s,const dual_i
   if(op==DBG_SET_DUTY) { g->mode=DBG_DUTY;a->duty_command=(float)signed_value*.001f;a->mode=AXIS_DUTY; }
   else if(op==DBG_INIT) {
     memset(&g->motion,0,sizeof g->motion);
-#if DUAL_SEEK_WIDTH_DEG
-    memset(&g->seek,0,sizeof g->seek);
-#endif
+    g->init_adc_seen=false;
+    g->init_failure=g->init_failure_phase=0;
+    a->duty_command=0;
     if(!calibrationMotionStart(&g->motion,false,now,in[i].count,s->axis[i].counts_per_turn)) return DBG_BAD_STATE;
     g->motion.segmented=true;g->motion.duty_limit=g->init_duty;
     g->initialised=false;a->reference_valid=false;g->mode=DBG_INITIALISE;a->mode=AXIS_HOMING;
   } else { g->mode=DBG_ANGLE;a->mode=AXIS_ANGLE; }
   return DBG_OK;
+}
+/* 2 kHzで丸め前の電流を監視。診断番号はv11の初回Fault形式と共通。 */
+static uint8_t initCurrentFault(dual_debug_axis_t *g,const dual_input_t *in,uint32_t us) {
+  enum { ADC_INVALID=2, OVERCURRENT=3, ADC_STALE=4, ADC_GAP=5 };
+  if(!in->current_valid || !isfinite(in->current) || in->current<0)return ADC_INVALID;
+  if(in->current>1.8f)return OVERCURRENT;
+  if(us-in->adc_us>=1000U)return ADC_STALE;
+  if(g->init_adc_seen && in->adc_sequence-g->init_adc_sequence!=1U)return ADC_GAP;
+  g->init_adc_sequence=in->adc_sequence;
+  g->init_adc_seen=true;
+  return 0;
 }
 void dualDebugTick(dual_control_t *c,const dual_settings_t *s,const dual_input_t in[2],uint32_t now) {
   if(!c->gui.source) return;
@@ -220,21 +227,17 @@ void dualDebugTick(dual_control_t *c,const dual_settings_t *s,const dual_input_t
     if(!in[i].magnetic_valid || now-in[i].magnetic_at>=20) { g->result=DBG_SENSOR;dualControlFault(c,DUAL_ERR_SENSOR,(uint8_t)i,now);return; }
     if(g->mode==DBG_INITIALISE || g->mode==DBG_PAUSED) {
       calibration_motion_t *m=&g->motion;
-#if DUAL_SEEK_WIDTH_DEG
       if(c->gui.source==DBG_ATLAS) {
-        a->duty_command=dualSeekTick(g,&in[i],now,c->last_us);
-        if(g->seek.position_active) {
-          a->duty_command=steeringPosition(g,&s->steering[i],g->seek.center_error*DEG,.35f);
+        uint8_t fault=initCurrentFault(g,&in[i],c->last_us);
+        if(fault) {
+          g->init_failure=fault;
+          g->init_failure_phase=m->state;
+          calibrationMotionAbort(m,2);
+          g->result=DBG_RANGE;
+          dualControlFault(c,DUAL_ERR_HOME,(uint8_t)i,now);
+          return;
         }
-#if DUAL_SEEK_FIXED_MA
-        /* 初期校正の駆動中は失速時も同じ上限。待機・反転・停止時には残さない。 */
-        a->current_limit=a->duty_command!=0.f?DUAL_SEEK_FIXED_MA/1000.f:DUAL_DEFAULT_CURRENT_A;
-#else
-        /* 2 kHzで10 msごとに一段上げ、条件が外れれば即時1 Aへ戻す。 */
-        a->current_limit=g->seek.loaded_ticks>=40?1.5f:(g->seek.loaded_ticks>=20?1.25f:1.f);
-#endif
-      } else
-#endif
+      }
       if((c->tick_count&1U)==0) {
         if(m->state==3) m->settling=false;
         a->duty_command=(float)calibrationMotionTick(m,now,in[i].count,in[i].raw)*.001f;
@@ -254,10 +257,6 @@ void dualDebugTick(dual_control_t *c,const dual_settings_t *s,const dual_input_t
       a->reference_count=m->first;a->reference_angle=width*.5f;
       a->angle=a->reference_angle+(float)delta(in[i].count,a->reference_count)*a->rad_per_count;
       float limit=(float)g->angle_duty/1000.0f;
-#if DUAL_SEEK_WIDTH_DEG
-      if(c->gui.source==DBG_ATLAS)a->output=a->duty_command;
-      else
-#endif
       a->output=c->gui.source==DBG_ATLAS ? steeringPosition(g,&s->steering[i],-a->angle,limit)
                                         : position(g,-a->angle,limit);
     } else if(g->mode==DBG_ANGLE) {
@@ -267,11 +266,7 @@ void dualDebugTick(dual_control_t *c,const dual_settings_t *s,const dual_input_t
                                         : position(g,g->target-a->angle,limit);
     }
     float target=g->mode==DBG_INITIALISE?0:g->target;
-    bool settled=fabsf(target-a->angle)<=2*DEG && fabsf(g->velocity)<5;
-#if DUAL_SEEK_WIDTH_DEG
-    if(c->gui.source==DBG_ATLAS && g->mode==DBG_INITIALISE && !g->motion.settling)settled=false;
-#endif
-    if(settled) {
+    if(fabsf(target-a->angle)<=2*DEG && fabsf(g->velocity)<5) {
       if(!g->arriving) { g->arriving=true;g->arrived_at=now; }
       if(now-g->arrived_at>=100) {
         if(g->mode==DBG_INITIALISE) {

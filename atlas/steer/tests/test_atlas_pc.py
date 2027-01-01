@@ -188,11 +188,11 @@ class AtlasBackendTests(unittest.TestCase):
         with self.assertRaises(CommandError):self.backend.execute('initialize',dict(axis=1))
         self.assertEqual(self.backend._requests,[2,0])
     def test_initialization_complete_is_observed_and_does_not_repeat(self):
-        self.assertEqual(self.backend.snapshot()['axes'][0]['init_current'],1.0)
+        self.assertEqual(self.backend.snapshot()['axes'][0]['init_current'],1.5)
         self.assertEqual(self.backend.snapshot()['axes'][0]['init_search_duty'],30)
-        with self.assertRaisesRegex(CommandError,'1 A'):
+        with self.assertRaisesRegex(CommandError,'1.5 A'):
             self.backend.execute('initialize',dict(axis=0,timeout=1,current=2.0))
-        self.backend.execute('initialize',dict(axis=0,timeout=1,current=1.0,search_duty=30,neutral_duty=30))
+        self.backend.execute('initialize',dict(axis=0,timeout=1,current=1.5,search_duty=30,neutral_duty=30))
         self.wait(lambda:self.backend._requests[0]==0 and self.backend.snapshot()['axes'][0]['initialised'])
         self.assertFalse(any(identifier in (0x120,0x130) for _,identifier,_ in self.link.sent))
     def test_unplug_discards_commands(self):

@@ -1,8 +1,10 @@
 # Atlas 0番の接地校正の再現性とメカ端への進入速度
 
+> 旧試験版の測定・比較記録。端探索の方式と調整条件は当時のもの。現行の[初期校正](../../../atlas/steer/doc/fw_spec.md#標準の初期校正アプリv13)には適用しない。
+
 - 作業日　2027-01-02
 - セットアップ　Windows、robots cee99c3、OpenOCD＋Main ST-Link、Python、Clang。緑カーペット、Atlas 0、SW7=0、Main v54、ステア2枚は[前回の固定上限版](2027-01-02-atlas-seek-fixed-limit.md) v7（A7A69858）を継続。FW変更・書き込みなし。電流上限1.5 A、Duty最大35%、探索目標400°/s、指定幅1015°。
-- [一覧](../../work_log.md)・[試験版の仕様](../../../atlas/steer/doc/fw_spec.md#初期校正中の電流上限固定試験アプリv7)・[集計と原本ハッシュ](../../../atlas/steer/doc/validation/20270102_atlas00_seek_repeat.json)・[比較図](../../../atlas/steer/doc/validation/20270102_atlas00_seek_repeat.png)
+- [一覧](../../work_log.md)・[試験版の仕様](https://github.com/ibis-ssl/robots/blob/04910d33e0bc6d9baabe7d5280b6b1b0d51c55e8/atlas/steer/doc/fw_spec.md#初期校正中の電流上限固定試験アプリv7)・[集計と原本ハッシュ](../../../atlas/steer/doc/validation/20270102_atlas00_seek_repeat.json)・[比較図](../../../atlas/steer/doc/validation/20270102_atlas00_seek_repeat.png)
 
 ## 試験の進め方
 
@@ -30,7 +32,7 @@
 | G2 | 1016.778 | 1016.762 | 0.016 |
 | G3 | 1012.911 | 1013.013 | 0.102 |
 
-- 1回目は全軸が許容幅1003〜1027°内。G1は推定中立±2°に入ってから約480 ms記録があり、最後の350 msに誤差−1.60〜−0.98°で停止と駆動を反復。最終速度30.9°/s。[停止1°、再駆動1.5°、500 msの期限](../../../atlas/steer/Core/Dual/dual_seek.c)と[100 ms整定条件](../../../atlas/steer/Core/Dual/dual_debug_control.c)に照らすと整定失敗が有力。内部の失敗理由コードは未取得。G0も同じ基板のFaultで校正が無効となり、最終cal=C、range=0。
+- 1回目は全軸が許容幅1003〜1027°内。G1は推定中立±2°に入ってから約480 ms記録があり、最後の350 msに誤差−1.60〜−0.98°で停止と駆動を反復。最終速度30.9°/s。[停止1°、再駆動1.5°、500 msの期限](https://github.com/ibis-ssl/robots/blob/7f68692f5b7181bb7279bdc42b6935ee2e79d62c/atlas/steer/Core/Dual/dual_seek.c)と[100 ms整定条件](../../../atlas/steer/Core/Dual/dual_debug_control.c)に照らすと整定失敗が有力。内部の失敗理由コードは未取得。G0も同じ基板のFaultで校正が無効となり、最終cal=C、range=0。
 - 2回目は全軸の正端を取得。G0の車輪回転数が252から358 rpmへ上がり、停止時のG0はAB角−219°付近で、推定負端まで約288°。端への衝突速度とは区別する。停止後に全輪0 rpmを確認した。
 - 3回目はG0・G1の記録が792 ms、各66件で途切れた。G2・G3は2回目と記録世代、開始時刻、原本SHA256まで一致しており、新規データに含めない。全3回で新規3366件、記録内の欠測・割り込み超過ゼロ。短縮・未更新の記録を試験全期間の観測とはみなさない。
 

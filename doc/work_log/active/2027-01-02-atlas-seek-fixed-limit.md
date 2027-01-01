@@ -1,8 +1,10 @@
 # Atlas 0番の接地校正中に電流上限を1.5 Aに固定する試験
 
+> 旧試験版の測定・比較記録。端探索の方式と調整条件は当時のもの。現行の[初期校正](../../../atlas/steer/doc/fw_spec.md#標準の初期校正アプリv13)には適用しない。
+
 - 作業日　2027-01-02
 - セットアップ　Windows、robots b60b30dから変更、STM32CubeCLT 1.21、Clang、uv、OpenOCD。Atlas 0番、Main A v54（0CDA5DAC）にST-Link、Power v2、A7Z atlas-00、J15、ステア0（G0/G1）と1（G2/G3）、SW7=0。
-- [作業ログ一覧](../../work_log.md)・[v6の接地試験](2027-01-02-atlas-both-ends.md)・[v7の仕様](../../../atlas/steer/doc/fw_spec.md#初期校正中の電流上限固定試験アプリv7)
+- [作業ログ一覧](../../work_log.md)・[v6の接地試験](2027-01-02-atlas-both-ends.md)・[v7の仕様](https://github.com/ibis-ssl/robots/blob/04910d33e0bc6d9baabe7d5280b6b1b0d51c55e8/atlas/steer/doc/fw_spec.md#初期校正中の電流上限固定試験アプリv7)
 
 ## 変更と検証
 

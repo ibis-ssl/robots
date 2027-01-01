@@ -1,5 +1,7 @@
 # Atlas 0番の校正停止・再始動の切り分けと中立復帰の制御比較
 
+> 旧試験版の測定・比較記録。端探索の方式と調整条件は当時のもの。現行の[初期校正](../../../atlas/steer/doc/fw_spec.md#標準の初期校正アプリv13)には適用しない。
+
 - 作業日　2027-01-02
 - セットアップ　robots 7f68692、Windows、OpenOCD、ST-Link、Clang、uv。Atlas 0番、Main A v54、ステア2枚は前回のv7固定上限版を継続。SW7=0、GUI入力なし、未校正。CPUを止めずにMainの保持情報を読み、停止中の観測記録をRTTから照会した。駆動指令・リセット・書き込みは実施せず、初期校正時の1.5 A上限を維持。変更はホスト試験と記録のみ。
 - [作業ログ一覧](../../work_log.md)・[発生時の記録](2027-01-02-atlas-seek-repeat.md)・[今回の集計と実機送信状態](../../../atlas/steer/doc/validation/20270102_atlas00_seek_isolation.json)
@@ -12,7 +14,7 @@ Mainの稼働A領域119984 bytesは手元のビルドとSHA256が一致。対応
 
 ## 届かなかった場合の再現
 
-[ステア処理](../../../atlas/steer/Core/Dual/dual_atlas.c)に対し、[ホスト試験](../../../atlas/steer/tests/dual_seek_test.c)でABを合成してCOASTの到達8通り、INITの途絶4条件を注入した。以下の時刻は合成入力を起点とする。実機の正確な受信時刻は不明。
+[ステア処理](../../../atlas/steer/Core/Dual/dual_atlas.c)に対し、[ホスト試験](https://github.com/ibis-ssl/robots/blob/972c8473b4d4b5aa1118d680700995e419e75e59/atlas/steer/tests/dual_seek_test.c)でABを合成してCOASTの到達8通り、INITの途絶4条件を注入した。以下の時刻は合成入力を起点とする。実機の正確な受信時刻は不明。
 
 | 仮定した入力 | 再現した結果 |
 |---|---|
@@ -41,7 +43,7 @@ SWDで送信スロットの照会識別子と連番がレジスタ読出し前�
 
 ## 中立復帰と通常操舵
 
-両方ともAB相対角で制御。v7試験版の中立復帰は[速度制御](../../../atlas/steer/Core/Dual/dual_seek.c)で、通常CANの[位置制御](../../../atlas/steer/Core/Dual/dual_debug_control.c)とは異なる。標準ビルドのAtlas初期化では中立復帰にも通常の位置制御を使う。
+両方ともAB相対角で制御。v7試験版の中立復帰は[速度制御](https://github.com/ibis-ssl/robots/blob/972c8473b4d4b5aa1118d680700995e419e75e59/atlas/steer/Core/Dual/dual_seek.c)で、通常CANの[位置制御](../../../atlas/steer/Core/Dual/dual_debug_control.c)とは異なる。標準ビルドのAtlas初期化では中立復帰にも通常の位置制御を使う。
 
 | 項目 | v7試験版の中立復帰 | 通常CAN角度指令 |
 |---|---|---|

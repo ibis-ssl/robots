@@ -1,8 +1,10 @@
 # Atlas 0番の始動補助と逆方向からの再探索
 
+> 旧試験版の測定・比較記録。端探索の方式と調整条件は当時のもの。現行の[初期校正](../../../atlas/steer/doc/fw_spec.md#標準の初期校正アプリv13)には適用しない。
+
 - 作業日　2027-01-02
 - セットアップ　Windows、robots e621a6bから変更、STM32CubeCLT 1.21、Clang、uv、OpenOCD。Atlas 0番、Main B v53（2AE11CAC）にST-Link、A7Z atlas-00、J15、ステア2枚、SW7=0、緑カーペット。
-- [作業ログ一覧](../../work_log.md)・[前回の接地試験](2027-01-02-atlas-seek.md)・[試験版仕様](../../../atlas/steer/doc/fw_spec.md#試験用の負荷追従式初期校正アプリv4)
+- [作業ログ一覧](../../work_log.md)・[前回の接地試験](2027-01-02-atlas-seek.md)・[試験版仕様](https://github.com/ibis-ssl/robots/blob/04910d33e0bc6d9baabe7d5280b6b1b0d51c55e8/atlas/steer/doc/fw_spec.md#試験用の負荷追従式初期校正アプリv4)
 
 ## 実装・配備
 

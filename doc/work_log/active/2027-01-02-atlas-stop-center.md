@@ -1,8 +1,10 @@
 # Atlas 0番のCAN停止確認・校正中断検出と中立復帰の位置制御
 
+> 旧試験版の測定・比較記録。端探索の方式と調整条件は当時のもの。現行の[初期校正](../../../atlas/steer/doc/fw_spec.md#標準の初期校正アプリv13)には適用しない。
+
 - 作業日　2027-01-02
 - セットアップ　robots 972c847から作業。Windows、Clang、Arm GNU、OpenOCD、MainのST-Link、A7Z atlas-00とJ15。Atlas 0番、SW7=0、緑カーペット、Power v2。Orionにはステア軸とこの校正経路がないためAtlasのみ変更。共通通信仕様・通常の操舵設定は変更なし。
-- [一覧](../../work_log.md)・[前回の切り分け](2027-01-02-atlas-seek-isolation.md)・[Mainの操作と監視](../../../atlas/main/doc/atlas_bringup.md)・[ステアの仕様](../../../atlas/steer/doc/fw_spec.md#中立復帰の位置制御アプリv8)
+- [一覧](../../work_log.md)・[前回の切り分け](2027-01-02-atlas-seek-isolation.md)・[Mainの操作と監視](../../../atlas/main/doc/atlas_bringup.md)・[ステアの仕様](https://github.com/ibis-ssl/robots/blob/04910d33e0bc6d9baabe7d5280b6b1b0d51c55e8/atlas/steer/doc/fw_spec.md#中立復帰の位置制御アプリv8)
 
 ## 実装と無駆動試験
 
@@ -29,7 +31,7 @@ Main v55は両バスで走行ゼロとCOASTを別々に追跡。登録後のス�
 
 ## G1の境界での修正
 
-v8の両方向について、合成した1.96°と2.04°の交互入力で、同じゲイン・同じ角度を与えた通常の位置制御との出力差を再現した。v9は整定境界に入っても位置制御を続け、先行させた目標角を100°/sで戻す。整定の角度・速度・時間、電流・Dutyと再探索の上限は変更していない。[仕様](../../../atlas/steer/doc/fw_spec.md#中立の整定判定アプリv9)・[境界の回帰試験](../../../atlas/steer/tests/dual_seek_test.c)
+v8の両方向について、合成した1.96°と2.04°の交互入力で、同じゲイン・同じ角度を与えた通常の位置制御との出力差を再現した。v9は整定境界に入っても位置制御を続け、先行させた目標角を100°/sで戻す。整定の角度・速度・時間、電流・Dutyと再探索の上限は変更していない。[仕様](https://github.com/ibis-ssl/robots/blob/04910d33e0bc6d9baabe7d5280b6b1b0d51c55e8/atlas/steer/doc/fw_spec.md#中立の整定判定アプリv9)・[境界の回帰試験](https://github.com/ibis-ssl/robots/blob/43c62831e93ac390fbcb705e4f9d1eaa5f2a1b59/atlas/steer/tests/dual_seek_test.c)
 
 修正後の比較は正負とも80制御周期でDuty差0.0001未満。固定・段階式の各全幅で72/72合格、1015°の条件の最長7.297秒。異常注入、Python 255件とMain側ステア関連5件も再度合格。0番は停止送信残数ゼロ、全輪0 rpm、指令なし、電源約24.3 Vを確認後に更新作業へ移った。
 

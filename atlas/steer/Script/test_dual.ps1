@@ -38,16 +38,12 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "Atlas compile failed" }
   & ./build/dual_atlas_test.exe
   if ($LASTEXITCODE -ne 0) { throw "Atlas tests failed" }
-  foreach ($width in @(760,1015)) {
-    foreach ($profile in @("0,1000","1500,1000","1800,1000","1500,1800")) {
-      $fixed, $trip = $profile.Split(',')
-      Write-Output "Atlas seek width=$width fixed=$fixed trip=$trip"
-      & $Compiler -std=c11 -O2 -Wall -Wextra -Werror -DDUAL_HOST_TEST "-DDUAL_SEEK_WIDTH_DEG=$width" "-DDUAL_SEEK_FIXED_MA=$fixed" "-DDUAL_SEEK_TRIP_MA=$trip" -I Core/Dual -I Core/Inc tests/dual_seek_test.c Core/Dual/dual_observer.c Core/Dual/dual_seek.c Core/Dual/dual_atlas.c Core/Dual/dual_debug_control.c Core/Dual/dual_control.c Core/Dual/dual_settings.c Core/Src/calibration_motion.c -o build/dual_seek_test.exe
-      if ($LASTEXITCODE -ne 0) { throw "Atlas seek compile failed" }
-      & ./build/dual_seek_test.exe
-      if ($LASTEXITCODE -ne 0) { throw "Atlas seek tests failed" }
-    }
-  }
+  & $Compiler -std=c11 -O2 -Wall -Wextra -Werror -I Core/Dual -I Core/Inc -c Core/Dual/dual_control.c -o build/dual_control_homing.obj
+  if ($LASTEXITCODE -ne 0) { throw "Atlas homing fault path compile failed" }
+  & $Compiler -std=c11 -O2 -Wall -Wextra -Werror -DDUAL_HOST_TEST -I Core/Dual -I Core/Inc tests/dual_homing_test.c Core/Dual/dual_observer.c Core/Dual/dual_atlas.c Core/Dual/dual_debug_control.c build/dual_control_homing.obj Core/Dual/dual_settings.c Core/Src/calibration_motion.c -o build/dual_homing_test.exe
+  if ($LASTEXITCODE -ne 0) { throw "Atlas homing compile failed" }
+  & ./build/dual_homing_test.exe
+  if ($LASTEXITCODE -ne 0) { throw "Atlas homing tests failed" }
   & $Compiler -std=c11 -O2 -Wall -Wextra -Werror -D_CRT_SECURE_NO_WARNINGS -DDUAL_HOST_TEST -DDUAL_SERVICE_HOST_TEST -I tests -I Core/Dual -I Core/Inc tests/dual_service_test.c Core/Dual/dual_observer.c Core/Dual/dual_service.c Core/Dual/dual_debug_control.c Core/Dual/dual_control.c Core/Dual/dual_settings.c Core/Src/calibration_motion.c -o build/dual_service_test.exe
   if ($LASTEXITCODE -ne 0) { throw "RTT read-only compile failed" }
   & ./build/dual_service_test.exe

@@ -2,44 +2,6 @@
 #ifndef DUAL_DEBUG_STATE_H
 #define DUAL_DEBUG_STATE_H
 #include "calibration_motion.h"
-#ifndef DUAL_SEEK_WIDTH_DEG
-#define DUAL_SEEK_WIDTH_DEG 0
-#endif
-#ifndef DUAL_SEEK_FIXED_MA
-#define DUAL_SEEK_FIXED_MA 0
-#endif
-#ifndef DUAL_SEEK_TRIP_MA
-#define DUAL_SEEK_TRIP_MA 1000
-#endif
-#if DUAL_SEEK_TRIP_MA != 1000 && !(DUAL_SEEK_TRIP_MA == 1800 && DUAL_SEEK_FIXED_MA == 1500)
-#error Unsupported Atlas homing ADC cutoff
-#endif
-#if DUAL_SEEK_FIXED_MA && (!DUAL_SEEK_WIDTH_DEG || (DUAL_SEEK_FIXED_MA != 1500 && DUAL_SEEK_FIXED_MA != 1800))
-#error Unsupported fixed Atlas homing current
-#endif
-#if DUAL_SEEK_WIDTH_DEG
-#if DUAL_SEEK_WIDTH_DEG < 612 || DUAL_SEEK_WIDTH_DEG > 1068
-#error Unsupported Atlas steering stroke
-#endif
-/* Stable detail codes for the read-only first-fault record. */
-enum {
-  SEEK_BAD_PHASE=1, SEEK_ADC_INVALID=2, SEEK_OVERCURRENT=3, SEEK_ADC_STALE=4,
-  SEEK_ADC_GAP=5, SEEK_TIMEOUT=6, SEEK_AB_STEP=7, SEEK_SPAN=8, SEEK_TRAVEL=9,
-  SEEK_TOTAL=10, SEEK_OVERSPEED=11, SEEK_SETTLING=12, SEEK_REVERSE=13,
-  SEEK_CENTER_STALL=14, SEEK_MOVING_STALL=15, SEEK_BACKOFF_STALL=16,
-  SEEK_INTERIOR=17, SEEK_RETRY_USED=18, SEEK_BUDGET=19, SEEK_WIDTH=20,
-  SEEK_NO_PROGRESS=21, SEEK_CONTACT_LIMIT=22
-};
-typedef struct {
-  uint32_t phase_start, progress_at, sequence, start_assist_at;
-  int32_t previous[4], mark, min_count, max_count;
-  float load, previous_speed, center_target, center_error;
-  bool position_active;
-  uint8_t failure, failure_phase;
-  uint8_t phase, index, loaded_ticks, contacts, backed, resume_phase;
-  bool running, sampled, near_center, retracing, start_assist, start_spent;
-} dual_seek_t;
-#endif
 enum { DBG_NONE, DBG_RTT, DBG_CAN, DBG_ATLAS };
 enum { DBG_IDLE, DBG_DUTY, DBG_INITIALISE, DBG_ANGLE, DBG_PAUSED };
 enum { DBG_OK, DBG_BAD_COMMAND, DBG_BAD_STATE, DBG_BUSY, DBG_LIMIT, DBG_SENSOR, DBG_RANGE };
@@ -51,9 +13,10 @@ enum { DBG_INFO, DBG_OPEN, DBG_STOP_ALL, DBG_STOP_AXIS, DBG_CLOSE, DBG_PING,
        DBG_STAGE_STEERING=37, DBG_APPLY_STEERING=38, DBG_READ_STEERING=39 };
 typedef struct {
   calibration_motion_t motion;
-#if DUAL_SEEK_WIDTH_DEG
-  dual_seek_t seek;
-#endif
+  /* Atlas初期校正のADC監視と初回Fault記録用。探索方向・速度には使わない。 */
+  uint32_t init_adc_sequence;
+  uint8_t init_failure, init_failure_phase;
+  bool init_adc_seen;
   uint8_t mode, result;
   bool initialised;
   bool realtime;

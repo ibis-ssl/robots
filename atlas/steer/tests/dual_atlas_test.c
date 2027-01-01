@@ -16,7 +16,7 @@ static void init(unsigned id) {
   for(unsigned i=0;i<2;i++) { in[i].magnetic_valid=true;in[i].current_valid=true;in[i].current=.8f;in[i].temperature=NAN; }
 }
 static void tickKeys(uint32_t now,uint8_t switches) {
-  for(unsigned i=0;i<2;i++) { in[i].magnetic_at=now;in[i].adc_at=now; }
+  for(unsigned i=0;i<2;i++) { in[i].magnetic_at=now;in[i].adc_at=now;in[i].adc_us=now*1000U;in[i].adc_sequence++; }
   c.timing_valid=false;
   dualAtlasBeforeTick(&a,&c,&s,in,now,switches);
   dualControlTick(&c,&s,in,now,now*1000U);
@@ -116,8 +116,10 @@ int main(void) {
   c.gui.axis[0].motion.second=(int32_t)s.axis[0].counts_per_turn;
   dualDebugTick(&c,&s,in,0);assert(!c.gui.axis[0].initialised);near(c.axis[0].output,0);
   c.gui.lease_at=99;in[0].magnetic_at=in[1].magnetic_at=99;
+  in[0].adc_sequence++;
   dualDebugTick(&c,&s,in,99);assert(!c.gui.axis[0].initialised);
   c.gui.lease_at=100;in[0].magnetic_at=in[1].magnetic_at=100;
+  in[0].adc_sequence++;
   dualDebugTick(&c,&s,in,100);assert(c.gui.axis[0].initialised && c.axis[0].reference_valid);
   assert(c.gui.axis[0].mode==DBG_IDLE);near(c.axis[0].output,0);
   init(0);assert(board(2,2,0));assert(command(duty,0));tick(0);
@@ -192,15 +194,16 @@ int main(void) {
   assert(board(0,0,2));assert(!c.gui.axis[0].initialised);assert(board(3,0,3));tick(3);assert(c.gui.axis[0].mode==DBG_INITIALISE);
   tick(503);assert(c.gui.axis[0].mode==DBG_IDLE);assert(board(3,0,504));tick(504);assert(c.gui.axis[0].mode==DBG_IDLE);
   assert(board(0,0,505));assert(board(3,0,506));tick(506);assert(c.gui.axis[0].mode==DBG_INITIALISE);
-  /* 旧保存上限にかかわらず両軸とも1 Aで初期化する。 */
+  /* 旧保存上限にかかわらず両軸とも初期化の駆動時だけ1.5 A。 */
   init(1);s.axis[1].current_limit=.75f;
   assert(board(3,3,0));tick(0);
   assert(c.gui.axis[0].mode==DBG_INITIALISE && c.gui.axis[1].mode==DBG_INITIALISE);
   near(c.axis[0].current_limit,1.0f);near(c.axis[1].current_limit,1.0f);
   tick(100);near(c.axis[0].output,.3f);near(c.axis[1].output,.3f);
+  near(c.axis[0].current_limit,1.5f);near(c.axis[1].current_limit,1.5f);
   c.gui.axis[0].motion.state=3;c.gui.axis[0].motion.first=0;
   c.gui.axis[0].motion.second=(int32_t)(s.axis[0].counts_per_turn*2);
-  tick(101);near(c.axis[0].output,-.3f); /* Neutral return uses the same 30% ceiling. */
+  tick(101);near(c.axis[0].current_limit,1.5f);near(c.axis[0].output,-.3f); /* Neutral return uses the same 30% ceiling. */
   /* 角度パケットは現行AB制御へ入り、同送Duty上限と電流上限を守る。 */
   init(0);assert(board(1,0,0));c.gui.axis[0].initialised=true;c.gui.axis[0].left=-10;c.gui.axis[0].right=10;
   c.axis[0].reference_valid=true;

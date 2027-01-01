@@ -23,32 +23,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Script/build.ps1 -Configurat
 アプリは`build/<構成>/G474_SWCLDvier.elf/.bin`、独立ブートは`build/<構成>/Boot/G474_Boot.elf/.bin`。
 旧1ステアのELF・ブート・設定をV4用として使わない。`.ioc`再生成で固定ピン、割込、CMake、リンカ、ハード識別子を上書きしない。
 
-## 負荷追従式初期校正の試験ビルド
+## 初期校正のビルド
 
-標準プリセットは `DUAL_SEEK_WIDTH_DEG=0`。試験版は[FW仕様](../fw_spec.md#試験用の負荷追従式初期校正アプリv6)を確認し、機構の左右端間の公称全幅を整数度で指定する。Atlas 0番は浮上実測に基づき1015を使用。下記は `atlas/steer/` での例。通常のRelease成果物とは分ける。
-
-~~~powershell
-cmake --preset Release -B build/Seek -DDUAL_SEEK_WIDTH_DEG=1015
-cmake --build build/Seek
-~~~
-
-[v9の整定判定](../fw_spec.md#中立の整定判定アプリv9)で[v7の1.5 A固定試験](../fw_spec.md#初期校正中の電流上限固定試験アプリv7)を続ける場合は別ディレクトリを使う。段階式は `DUAL_SEEK_FIXED_MA=0`、`DUAL_SEEK_FIXED_1500=OFF`（ともに既定）。[v10の固定電流](../fw_spec.md#固定電流18-aの試験アプリv10)は1500または1800を指定する。旧オプション `DUAL_SEEK_FIXED_1500=ON` と併用しない。
-
-~~~powershell
-cmake --preset Release -B build/Seek1500 -DDUAL_SEEK_WIDTH_DEG=1015 -DDUAL_SEEK_FIXED_1500=ON
-cmake --build build/Seek1500
-cmake --preset Release -B build/Seek1800 -DDUAL_SEEK_WIDTH_DEG=1015 -DDUAL_SEEK_FIXED_MA=1800
-cmake --build build/Seek1800
-~~~
-
-上記の構成はADC保護閾値が既定の1000 mA。[v12の指定1.5 A・保護1.8 A](../fw_spec.md#校正の電流指定と過電流停止アプリv12)は専用ディレクトリで次のように作る。ビルド時に fixed=1500 mA、ADC cutoff=1800 mA が表示されることを確認する。
-
-~~~powershell
-cmake --preset Release -B build/Seek1500Trip1800 -DDUAL_SEEK_WIDTH_DEG=1015 -DDUAL_SEEK_FIXED_MA=1500 -DDUAL_SEEK_TRIP_MA=1800
-cmake --build build/Seek1500Trip1800
-~~~
-
-機構の幅が不明な場合は標準版で浮上測定する。試験版は `build/Seek/G474_SWCLDvier.bin`（固定試験は `build/Seek1500/`、`build/Seek1800/`、`build/Seek1500Trip1800/` の選択した構成の同名ファイル） を専用の作業用ディレクトリの `build/Release/` に複製し、[更新手順](../../../../doc/firmware_update.md)の `--steer-repo` にその作業用ディレクトリを指定する。試験版の更新に `--build` は付けない。同一バージョンでも構成によりCRC32Cが異なるため両基板を照合する。最初は全輪を浮かせて確認する。
+標準のDebug／Releaseは[一定Dutyの端探索と校正専用の電流設定](../fw_spec.md#標準の初期校正アプリv13)を使用する。構成変更時は `cmake --fresh --preset Release` でキャッシュを作り直し、更新元は `build/Release/` にする。校正条件を変更したときは、最初に全輪を浮かせて動作を確認する。
 
 ## ホスト検証・GUI
 

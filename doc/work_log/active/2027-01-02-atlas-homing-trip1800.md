@@ -1,8 +1,10 @@
 # Atlas 0番の校正電流指定1.5 A・ADC保護1.8 A
 
+> 旧試験版の測定・比較記録。端探索の方式と調整条件は当時のもの。現行の[初期校正](../../../atlas/steer/doc/fw_spec.md#標準の初期校正アプリv13)には適用しない。
+
 - 作業日　2027-01-02
 - セットアップ　robots c3bbc26、Windows、Arm GNU、Clang、Python、Main ST-Link、A7Z atlas-00／J15、Atlas 0番、SW7=0。Main A v56（E0662715）、Power v2。対象はAtlasのステア初期校正のみ。Orionはこの機構を使わないため変更なし。共通通信仕様・MainのFWは変更なし。
-- [一覧](../../work_log.md)・[前回のFault記録](2027-01-02-atlas-fault-adc.md)・[ステア仕様](../../../atlas/steer/doc/fw_spec.md#校正の電流指定と過電流停止アプリv12)・[試験ビルド](../../../atlas/steer/doc/guides/development.md#負荷追従式初期校正の試験ビルド)
+- [一覧](../../work_log.md)・[前回のFault記録](2027-01-02-atlas-fault-adc.md)・[ステア仕様](https://github.com/ibis-ssl/robots/blob/04910d33e0bc6d9baabe7d5280b6b1b0d51c55e8/atlas/steer/doc/fw_spec.md#校正の電流指定と過電流停止アプリv12)・[試験ビルド](https://github.com/ibis-ssl/robots/blob/04910d33e0bc6d9baabe7d5280b6b1b0d51c55e8/atlas/steer/doc/guides/development.md#負荷追従式初期校正の試験ビルド)
 
 ## 設定
 
