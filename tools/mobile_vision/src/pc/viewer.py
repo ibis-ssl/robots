@@ -31,6 +31,8 @@ root.minsize(1080, 630)
 root.configure(bg=BG)
 wireless = "--wifi" in sys.argv
 fast_vp = "--fast-vp" in sys.argv
+latest = "--latest" in sys.argv
+stream.delivery_mode = stream.CONTROL if latest else stream.MEASURE
 initial_mode = 240 if fast_vp or "--crop" in sys.argv else 120
 if wireless:
     from wifi import Wireless, folder
@@ -127,7 +129,13 @@ for index, title in enumerate(("MobileVision", "Vision Processor")):
     ).pack(side="left", padx=(0, 4))
 engine_status = label(engbar, "Connecting...", 10, DIM)
 engine_status.pack(side="left", padx=14)
-label(engbar, "On device  /  Android", 10, DIM).pack(side="right")
+delivery_label = label(
+    engbar,
+    "CONTROL  /  Latest" if latest else "MEASURE  /  All frames",
+    10,
+    YELLOW if latest else TEAL,
+)
+delivery_label.pack(side="right")
 controls = tk.Frame(root, bg=BG)
 controls.pack(fill="x", padx=23, pady=5)
 settings = RUNTIME / "selected.json"
@@ -190,10 +198,11 @@ for name, values in [("All", range(16)), ("None", []), ("0 + 7", [0, 7])]:
         fg=WHITE,
         relief="flat",
     ).pack(side="left", padx=2)
-check(
-    bar, "Camera", video, lambda: stream.configure(stream.selected, video.get())
-).pack(side="left", padx=4)
-check(bar, "Overlay", overlay, None).pack(side="left", padx=4)
+if not latest:
+    check(
+        bar, "Camera", video, lambda: stream.configure(stream.selected, video.get())
+    ).pack(side="left", padx=4)
+    check(bar, "Overlay", overlay, None).pack(side="left", padx=4)
 stream.configure(sum(1 << i for i in ids()), False)
 photo = None
 photo_key = None
@@ -465,7 +474,9 @@ def draw():
         times.popleft()
     ok = last and now - last[0] < 0.25 and stream.actual_engine == engine.get()
     if stream.actual_engine == 2:
-        engine_status.configure(text="VP unavailable  /  select MobileVision", fg="#ff917c")
+        engine_status.configure(
+            text="VP unavailable  /  select MobileVision", fg="#ff917c"
+        )
     elif ok:
         engine_status.configure(
             text=("OpenCL  /  VP active" if engine.get() else "MobileVision active"),
@@ -602,6 +613,23 @@ def draw():
             WHITE,
             "center",
         )
+    session = stream.delivery_status
+    if session and not closing.is_set():
+        if session.error:
+            delivery_label.configure(text=session.error[:40], fg="#ff917c")
+        elif session.udp_errors:
+            delivery_label.configure(
+                text=f"UDP errors {session.udp_errors}", fg="#ff917c"
+            )
+        elif latest:
+            delivery_label.configure(
+                text=f"CONTROL  /  Latest   ·   expired {session.rejected}"
+            )
+        else:
+            delivery_label.configure(
+                text=f"MEASURE  /  Saved {session.received}   ·   missing {session.missing}",
+                fg="#ff917c" if session.missing else TEAL,
+            )
     if record_error:
         rec.configure(text="CSV error", fg="#ff917c")
     foot.configure(
@@ -618,13 +646,35 @@ def draw():
 
 
 def close():
+    if closing.is_set():
+        return
     closing.set()
+    if stream.drain():
+        delivery_label.configure(text="Finishing measurement…", fg=YELLOW)
+        root.after(30, finish)
+    else:
+        stream.capture_mode = 255
+        if stream.active:
+            stream.configure(0, False)
+        finish()
+
+
+def finish():
+    if stream.draining and worker.is_alive():
+        root.after(30, finish)
+        return
     if logfile:
         save()
+    status = stream.delivery_status
+    if (
+        stream.draining
+        and status
+        and (status.error or not status.complete or status.missing)
+    ):
+        messagebox.showwarning(
+            "MobileVision", "Incomplete data. Check runtime/frames/*.partial"
+        )
     root.destroy()
-    stream.capture_mode = 255
-    if stream.active:
-        stream.configure(0, False)
     if not wireless and stream.usb_device:
         adb("reverse", "--remove", "localabstract:p20ssl")
 
@@ -632,7 +682,8 @@ def close():
 root.protocol("WM_DELETE_WINDOW", close)
 if not wireless:
     threading.Thread(target=monitor_usb, daemon=True).start()
-threading.Thread(target=receive, daemon=True).start()
+worker = threading.Thread(target=receive, daemon=True)
+worker.start()
 switch()
 draw()
 root.mainloop()

@@ -13,9 +13,9 @@ from host.lib.tracker import MIN_VISIBILITY, Robot, TEAMS, TrackerReceiver, _fie
 VISION_PORT = 10006
 
 
-def decode_detection(data):
+def decode_detection(data, *, with_sent=False):
     """SSL_WrapperPacketの検出だけを読み、チーム色と番号で識別する。"""
-    frame = stamp = camera = source = None
+    frame = stamp = camera = source = sent = None
     robots = {}
     try:
         for number, wire, detection in _fields(data):
@@ -28,6 +28,9 @@ def decode_detection(data):
                     frame = v
                 elif (n, w) == (2, 1):
                     stamp = struct.unpack("<d", v)[0]
+                elif (n, w) == (3, 1):
+                    value = struct.unpack("<d", v)[0]
+                    sent = value if math.isfinite(value) else None
                 elif (n, w) == (4, 0):
                     camera = v
                 elif n in (6, 7) and w == 2:
@@ -46,7 +49,8 @@ def decode_detection(data):
         return None
     if frame is None or stamp is None or not math.isfinite(stamp) or camera is None:
         return None
-    return frame, stamp, camera, source, robots
+    record = frame, stamp, camera, source, robots
+    return (*record, sent) if with_sent else record
 
 
 class VisionReceiver(TrackerReceiver):
@@ -108,10 +112,10 @@ class VisionReceiver(TrackerReceiver):
         if (self.group is not None and peer and peer[0].startswith("127.")
                 and not self.interface_ip.startswith("127.")):
             return
-        packet = decode_detection(data)
+        packet = decode_detection(data, with_sent=True)
         if packet is None:
             return
-        frame, stamp, camera, source, robots = packet
+        frame, stamp, camera, source, robots, sent = packet
         self.packets.append(now)
         with self.selection:
             if self.camera_id is not None and camera != self.camera_id:
@@ -129,13 +133,13 @@ class VisionReceiver(TrackerReceiver):
                     self._reset()
                 elif frame == last_frame or stamp == last_stamp:
                     return
-                elif not 0 < stamp - last_stamp <= .05 or now - last_rx > .1 or frame < last_frame:
+                elif not 0 < stamp - last_stamp <= .05 or frame < last_frame:
                     self.window.clear()
             self.stream = camera, source
             self.window.append((now, frame, stamp, point))
             if self.recorder:
                 self.recorder.record("vision", now, frame, stamp, self.team, self.robot_id,
-                                     *point, camera, source, self.input_name)
+                                     *point, camera, source, self.input_name, sent)
             self._estimate(stamp)
 
     def _estimate(self, stamp):

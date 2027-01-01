@@ -41,9 +41,9 @@ public class Fast extends Activity {
     long t, sensor, entry;
     double cap;
   }
-  // One buffer each for capture, pending and recognition. Never queue old frames.
+  // Measurement keeps work in order. Control can replace pending work before recognition.
   final ArrayDeque<Slot> pool = new ArrayDeque<>();
-  Slot pending;
+  final ArrayDeque<Slot> pending = new ArrayDeque<>();
   Thread recognizer = new Thread(this::consume, "Recognition");
   void consume() {
     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY);
@@ -51,16 +51,16 @@ public class Fast extends Activity {
       while (true) {
         Slot f;
         synchronized (pool) {
-          while (!closed && pending == null) pool.wait();
+          while (!closed && pending.isEmpty()) pool.wait();
           if (closed)
             return;
-          f = pending;
-          pending = null;
+          f = pending.removeFirst();
         }
         if (f.vp == v.requestVP)
           recognize(f);
         synchronized (pool) {
           pool.add(f);
+          pool.notifyAll();
         }
       }
     } catch (InterruptedException stop) {
@@ -94,7 +94,7 @@ public class Fast extends Activity {
     // On Pixel the 720p stream avoids scaling a 1080p frame for the same mask.
     w = fps == 120 && !"husky".equals(Build.DEVICE) ? 1920 : 1280;
     raw = getIntent().getBooleanExtra("raw", false);
-    for (int i = 0; i < 3; i++) pool.add(new Slot());
+    for (int i = 0; i < 6; i++) pool.add(new Slot());
     recognizer.start();
     thread.start();
     h = new Handler(thread.getLooper());
@@ -323,6 +323,16 @@ public class Fast extends Activity {
     glUniformMatrix4fv(glGetUniformLocation(program, "m"), 1, false, matrix, 0);
     Slot f;
     synchronized (pool) {
+      while (!closed && pool.isEmpty()) {
+        try {
+          pool.wait();
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          return;
+        }
+      }
+      if (closed)
+        return;
       f = pool.remove();
     }
     f.vp = v.requestVP;
@@ -351,9 +361,9 @@ public class Fast extends Activity {
       pixels.rewind();
     }
     synchronized (pool) {
-      if (pending != null)
-        pool.add(pending);
-      pending = f;
+      if (!link.preserve)
+        while (!pending.isEmpty()) pool.add(pending.removeFirst());
+      pending.addLast(f);
       pool.notifyAll();
     }
   }

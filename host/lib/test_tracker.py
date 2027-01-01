@@ -123,6 +123,12 @@ class CompareTest(unittest.TestCase):
         self.assertGreater(result["peak_accel"], 0)
         self.assertIsNotNone(result["accel_ratio"])
 
+        aligned = metrics(compare(samples, clock, h.snapshot(), lag, 2.0))
+        opposite = metrics(compare(samples, clock, h.snapshot(), -lag, 2.0))
+        self.assertEqual(aligned["lag_ms"], 0)
+        self.assertLess(aligned["tracking_rms"], result["tracking_rms"])
+        self.assertGreater(opposite["tracking_rms"], result["tracking_rms"])
+
     def test_stale_tracker_is_nan(self):
         samples, clock = main_rows(20)
         h = TrackerHistory()

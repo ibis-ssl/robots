@@ -18,6 +18,7 @@ def packet(frame, t, robot=0, confidence=1, offset=0, *, blue=False, camera=0, s
     if not yaw:
         data = data[:-5]
     detection = struct.pack("<BBBdBBBB", 8, frame, 17, 1000+t, 32, camera, 58 if blue else 50, len(data)) + data
+    detection += struct.pack("<Bd", 25, 1000+t+.004)
     return bytes((10, len(detection))) + detection + (b"" if source is None else bytes((24, source)))
 
 
@@ -91,6 +92,8 @@ class TestSSLVision(unittest.TestCase):
             self.assertEqual(len(raw), 48)
             self.assertEqual((raw[0]["input"], raw[0]["camera_id"]), ("mobile-vision", "0"))
             self.assertGreater(len(derived), 20)
+            self.assertAlmostEqual(float(raw[0]["t_sent"]), 1000.004)
+            self.assertTrue(all(float(r["ready_s"]) >= 0 for r in derived))
             for r in derived:
                 self.assertEqual((r["input"], r["camera_id"]), ("mobile-vision", "0"))
                 self.assertEqual(r["rx_s"], raw[int(r["frame_number"])]["rx_s"])
@@ -98,6 +101,12 @@ class TestSSLVision(unittest.TestCase):
                 self.assertAlmostEqual(float(r["ay"]), -1, places=4)
                 self.assertAlmostEqual(float(r["accel_m_s2"]), math.sqrt(5), places=4)
                 self.assertAlmostEqual(float(r["vx"]), .3 + 2*(float(r["timestamp"])-1000), places=5)
+
+    def test_late_burst_with_continuous_capture_time(self):
+        rx = VisionReceiver(robot_id=0)
+        for i in range(40):
+            rx.handle(packet(i, i/120), (i//20)*.167 + i*.00001)
+        self.assertGreater(len(rx.history.snapshot()), 22)
 
     def test_sensor_file_error_does_not_stop_command_logging(self):
         from cm4.bridge.packet_codec import build_packet

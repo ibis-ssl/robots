@@ -317,7 +317,8 @@ def compare(samples, clock, tracker, delay_s=0.0, accel_limit=NAN):
     monos = [s.mono for s in tracker]
     rows = []
     for row, (_, now) in zip(samples, clock):
-        found = _at(tracker, monos, now - delay_s)
+        # 遅れて届く観測は帰還より後の受信時刻にある。補正値は受信遅れを正とする。
+        found = _at(tracker, monos, now + delay_s)
         t_speed, t_accel, t_x, t_y = found if found else (NAN,) * 4
         speed, target, vx, vy = row[1]
         rows.append((row[0], (t_speed, speed, target), (t_accel, row[2][0], accel_limit),

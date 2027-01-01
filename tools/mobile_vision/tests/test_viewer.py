@@ -26,6 +26,7 @@ class Viewer(unittest.TestCase):
             patch.object(tk.Tk, "mainloop", tk.Tk.withdraw),
         ):
             module = runpy.run_path(str(PC / "viewer.py"))
+        cls.addClassCleanup(setattr, stream, "delivery_mode", None)
         cls.v = module["draw"].__globals__
         cls.addClassCleanup(cls.v["root"].destroy)
 

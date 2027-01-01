@@ -1,6 +1,7 @@
 """Measure the phone link and marker geometry without PC UDP forwarding."""
 
 import argparse
+import csv
 import json
 import math
 import statistics as stats
@@ -11,6 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src/pc"))
+import itertools
+
 import calibration
 import stream
 from protocol import Packet
@@ -164,10 +167,57 @@ def clocks(rows):
     return points
 
 
-def report(rows, mapping=None):
+def frame_times(path):
+    """Use the archived probes without opening a camera or a network connection."""
+    rows = []
+    names = {
+        "t1": "pc_probe_ns",
+        "t2": "phone_probe_ns",
+        "t3": "phone_write_ns",
+        "t4": "pc_rx_ns",
+        "sensor": "sensor_ns",
+        "entry": "entry_ns",
+        "recognition": "recognition_ns",
+        "ready": "ready_ns",
+    }
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        for fields in csv.DictReader(f):
+            r = {name: int(fields[column]) for name, column in names.items()}
+            if not rows:
+                start = r["t4"]
+            r.update(
+                ack=r["t1"],
+                elapsed=(r["t4"] - start) * 1e-9,
+                frame=int(fields["frame"]),
+                count=int(fields["count"]),
+            )
+            rows.append(r)
+    if len(rows) < 2 or rows[-1]["elapsed"] <= 0:
+        raise ValueError("Need at least two different receive times")
+    return rows
+
+
+def report(rows, mapping=None, *, archived=False):
     points = clocks(rows)
     print("sync min RTT by block (ms)", [round(p[0] * 1e-6, 3) for p in points])
-    rows = [r for r in rows if r["elapsed"] >= 2]
+    if archived:
+        pairs = itertools.pairwise(rows)
+        print(
+            "frames",
+            len(rows),
+            "empty",
+            sum(not r["count"] for r in rows),
+            "missing",
+            sum(max(0, b["frame"] - a["frame"] - 1) for a, b in pairs),
+        )
+        print(
+            "max arrival interval (ms)",
+            round(
+                max(b["t4"] - a["t4"] for a, b in itertools.pairwise(rows)) * 1e-6, 3
+            ),
+        )
+    if not archived or rows[-2]["elapsed"] > 2:
+        rows = [r for r in rows if r["elapsed"] >= 2]
     print(
         len(rows),
         "frames",
@@ -204,6 +254,8 @@ def report(rows, mapping=None):
                 )
             ],
         )
+    if archived:
+        return
     print("Calibrated" if mapping else "Default scale")
     for i in sorted(set().union(*(r["poses"] for r in rows))):
         pts = [r["poses"][i] for r in rows if i in r["poses"]]
@@ -230,7 +282,18 @@ if __name__ == "__main__":
     p.add_argument("--wifi", action="store_true")
     p.add_argument("--seconds", type=int, default=10)
     p.add_argument("--save", type=Path)
+    p.add_argument(
+        "--frames",
+        type=Path,
+        help="inspect timing of an existing measurement CSV offline",
+    )
     args = p.parse_args()
+    if args.frames:
+        try:
+            report(frame_times(args.frames), archived=True)
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            p.error(str(exc))
+        sys.exit(0)
     if args.seconds < 1:
         p.error("positive duration required")
     rows = acquire(args)

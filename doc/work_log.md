@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-02 | [MobileVisionの全件計測と最新位置優先の配信・GUI遅延補正](work_log/active/2027-01-02-mobilevision-delivery.md) |
 | 2027-01-02 | [Atlas 0番の指令往復・発進応答とMobileVisionの遅延評価](work_log/active/2027-01-02-atlas00-latency.md) |
 | 2027-01-02 | [Atlas 0番のMain v52でマウス距離と実加速度を再評価](work_log/active/2027-01-02-atlas00-v52-validation.md) |
 | 2027-01-02 | [Atlas 0番のMain v52更新とMobileVisionへの改名・観測入力の自動選択](work_log/active/2027-01-02-atlas00-mobilevision.md) |

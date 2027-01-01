@@ -30,9 +30,9 @@ RX = ("rx_s machine_type cycle echo drive_code fault battery_v imu_yaw_deg yaw_r
       + [f"{key}_{i}" for key in ("rpm", "steer_deg", "steer_temp_c") for i in range(4)]
       + "relative_deg ref_vx ref_vy abs_cmd_a0 abs_cmd_a1 abs_cmd_a2 abs_cmd_a3".split()
       + COMMAND + DIAG + "wheel_rms_m_s odom_vx odom_vy odom_w global_vx global_vy pos_x pos_y vision_diff_deg mouse_x mouse_y mouse_dx mouse_dy mouse_quality".split())
-VISION = "rx_s frame_number t_capture team id x_m y_m orientation_rad confidence camera_id ssl_source input".split()
+VISION = "rx_s frame_number t_capture team id x_m y_m orientation_rad confidence camera_id ssl_source input t_sent".split()
 TRACKER = ("rx_s frame_number timestamp team id x y orientation_rad vx vy vel_angular "
-           "visibility ax ay speed_m_s accel_m_s2 input camera_id ssl_source").split()
+           "visibility ax ay speed_m_s accel_m_s2 input camera_id ssl_source ready_s").split()
 
 
 def diagnostic_fields(data):
@@ -80,6 +80,9 @@ class SessionLog:
         if self.error or self.closed.is_set():
             return
         try:
+            if kind == "tracker":
+                # rx_sは回帰の中央。保存スレッドの待ち時間を含めず、実際の計算完了時刻も残す。
+                args = (*args, round(time.monotonic() - self.start, 6))
             self.events.put_nowait((kind, now, args))
         except Full:
             self.dropped += 1
@@ -212,13 +215,13 @@ class SessionLog:
             elif kind == "vision":
                 sensor_row("vision.csv", VISION, [elapsed, *args])
             elif kind == "tracker":
-                sample, team, robot_id, *source = args
+                sample, team, robot_id, *source, ready = args
                 sensor_row("tracker.csv", TRACKER, [
                     elapsed, sample.frame, sample.stamp, team, robot_id,
                     sample.x, sample.y, sample.orientation, sample.vx,
                     sample.vy, sample.omega, sample.visibility,
                     *[finite(v) for v in (sample.ax, sample.ay, sample.speed, sample.accel)],
-                    *(source or ("tracker", None, None)),
+                    *(source or ("tracker", None, None)), ready,
                 ])
             elif kind == "drive":
                 cycle, echo, code = args

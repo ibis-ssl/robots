@@ -101,7 +101,7 @@ class AutoVisionReceiver:
     def record(self, kind, now, *args):
         # 生の検出とTrackerは現在の受信時刻。二次回帰結果は約75 ms前の中央時刻。
         if kind == "vision":
-            camera, producer, source = args[-3:]
+            camera, producer, source, _sent = args[-4:]
         elif len(args) == 3:
             source, camera, producer = "tracker", None, None
         else:

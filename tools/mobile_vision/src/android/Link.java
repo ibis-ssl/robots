@@ -11,7 +11,13 @@ class Link extends Thread {
   android.app.Activity owner;
   volatile String prefix = "";
   private long next;
-  private boolean measuring;
+  // 1: legacy diagnostics, 2: every detection in order, 3: fresh reply per PC request.
+  private int timing;
+  private int replied;
+  private boolean drain;
+  private final java.util.ArrayDeque<byte[]> fifo = new java.util.ArrayDeque<>();
+  private static final int CAPACITY = 4096;
+  volatile boolean preserve;
   private int probe;
   private long probeReceived;
   private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -32,13 +38,16 @@ class Link extends Thread {
     notifyAll();
   }
   synchronized void push(Vision v, int len, long sensor, long entry, long recognition) {
-    if (measuring) {
+    if (!online || done || drain)
+      return;
+    byte[] packet;
+    if (timing != 0) {
       // Diagnostic records are opt-in. Keep SSL packets and normal clients unchanged.
       long ready = android.os.SystemClock.elapsedRealtimeNanos();
-      int mask = v.engine == 0 ? v.bits : 0;
+      int mask = timing == 1 && v.engine == 0 ? v.bits : 0;
       int size = 57 + len + Integer.bitCount(mask) * 41;
       java.nio.ByteBuffer out = java.nio.ByteBuffer.allocate(size);
-      out.put((byte) 1).putShort((short) size).putInt(probe).putLong(probeReceived).putLong(0);
+      out.put((byte) timing).putShort((short) size).putInt(probe).putLong(probeReceived).putLong(0);
       out.putLong(sensor).putLong(entry).putLong(recognition).putLong(ready).putShort((short) len);
       out.put(v.buf.array(), 0, len);
       for (int i = 0; i < 16; i++)
@@ -49,9 +58,26 @@ class Link extends Thread {
             out.putFloat((float) p.x).putFloat((float) p.y);
           }
         }
-      latest = out.array();
+      packet = out.array();
     } else
-      latest = java.util.Arrays.copyOf(v.buf.array(), len);
+      packet = java.util.Arrays.copyOf(v.buf.array(), len);
+    if (preserve) {
+      // Backpressure instead of overwriting unsent detections on a slow link.
+      Closeable conn = socket;
+      while (fifo.size() >= CAPACITY && online && !done && !drain && socket == conn) {
+        try {
+          wait();
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+          return;
+        }
+      }
+      if (done || drain || !online || socket != conn)
+        return;
+      fifo.addLast(packet);
+    } else {
+      latest = packet;
+    }
     notifyAll();
   }
   synchronized void finish() {
@@ -77,9 +103,10 @@ class Link extends Thread {
         if (value < 0) {
           long received = android.os.SystemClock.elapsedRealtimeNanos();
           synchronized (this) {
-            if (measuring && socket == s) {
+            if (timing != 0 && socket == s) {
               probe = value & 0x7fffffff;
               probeReceived = received;
+              notifyAll();
             }
           }
           continue;
@@ -87,7 +114,18 @@ class Link extends Thread {
         // Only clients advertising periodic control updates get a read deadline.
         if ((value & (1 << 18)) != 0 && s instanceof javax.net.ssl.SSLSocket)
           ((javax.net.ssl.SSLSocket) s).setSoTimeout(8000);
-        int mode = value >>> 20;
+        if (value == (1 << 30)) {
+          synchronized (this) {
+            if (socket != s || !preserve)
+              return;
+            drain = true;
+            preview = false;
+            picture = null;
+            notifyAll();
+          }
+          continue;
+        }
+        int mode = (value >>> 20) & 255;
         if (mode != 0) {
           int current = owner.getIntent().getIntExtra("fps", 30);
           if (mode == 255 || ((mode == 30 || mode == 120 || mode == 240) && mode != current)) {
@@ -112,10 +150,15 @@ class Link extends Thread {
         synchronized (this) {
           if (done || socket != s)
             return;
-          measuring = (value & (1 << 19)) != 0;
+          int requested = (value & (1 << 29)) != 0 ? 3 : (value & (1 << 28)) != 0 ? 2
+              : (value & (1 << 19)) != 0 ? 1 : 0;
+          if (online && requested != timing)
+            return; // delivery changes start a new stream, never mix two sessions
+          timing = requested;
+          preserve = timing == 2;
           vision.enabled = value & 65535;
           vision.requestVP = (value & 131072) != 0;
-          preview = (value & 65536) != 0;
+          preview = timing != 3 && (value & 65536) != 0;
           // An ADB tunnel can still accept local sockets after the PC process exits.
           // Only a complete control message counts as a successful reconnection.
           if (!online) {
@@ -187,8 +230,12 @@ class Link extends Thread {
     Bitmap bmp = null;
     preview = false;
     synchronized (this) {
-      measuring = false;
-      probe = 0;
+      timing = 0;
+      drain = false;
+      preserve = false;
+      fifo.clear();
+      probe = replied = 0;
+      probeReceived = 0;
       picture = null;
       latest = null;
     }
@@ -198,19 +245,41 @@ class Link extends Thread {
       while (!done) {
         byte[] b, pic, meta;
         synchronized (this) {
-          while ((!online || (latest == null && picture == null)) && !done && socket == s) wait();
+          while (!done && socket == s && !drain && (!online || (fifo.isEmpty() && latest == null && picture == null)
+              || (timing == 3 && probe == replied)))
+            wait();
           if (done || socket != s)
             return;
-          b = latest;
+          b = drain && fifo.isEmpty() ? new byte[] {4, 0}
+              : preserve ? fifo.pollFirst() : latest;
           latest = null;
-          pic = picture;
-          picture = null;
+          if (b != null && b[0] != 4 && timing >= 2) {
+            // Only the newest position can answer a control request. No TCP backlog.
+            replied = probe;
+            java.nio.ByteBuffer.wrap(b).putInt(3, probe).putLong(7, probeReceived);
+            notifyAll();
+          }
+          pic = fifo.isEmpty() ? picture : null;
+          if (pic != null)
+            picture = null;
           meta = metadata;
         }
         if (b != null) {
-          if (b[0] == 1)
+          if (b[0] >= 1 && b[0] <= 3)
             java.nio.ByteBuffer.wrap(b).putLong(15, android.os.SystemClock.elapsedRealtimeNanos());
           stream.write(b);
+          if (b[0] == 4) {
+            stream.flush();
+            owner.runOnUiThread(() -> {
+              if (owner instanceof Fast)
+                ((Fast) owner).stopCamera(owner::finish);
+              else {
+                ((Main) owner).releaseCamera();
+                owner.finish();
+              }
+            });
+            return;
+          }
         }
         if (preview && pic != null) {
           ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -238,6 +307,11 @@ class Link extends Thread {
         if (!done && online)
           ui.postDelayed(stopIfOffline, 30000);
         online = false;
+        preserve = false;
+        if (!fifo.isEmpty())
+          android.util.Log.w("MobileVision", "Disconnected with pending frames: " + fifo.size());
+        fifo.clear();
+        notifyAll();
         if (socket == s)
           socket = null;
       }

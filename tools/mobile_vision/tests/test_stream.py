@@ -1,5 +1,7 @@
 """Offline checks. No camera, network or ADB required."""
 
+import base64
+import csv
 import os
 import struct
 import subprocess
@@ -13,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src/pc"))
 
 import calibration
+import delivery
 import stream
 from protocol import Packet
 
@@ -149,6 +152,96 @@ class MobileVision(unittest.TestCase):
             next(frames)
         self.assertEqual(self.udp.sendto.call_count, 1)
         self.assertIsNone(stream.active)
+
+    def envelope(self, mode, frame, probe=1, empty=False):
+        p = Packet.FromString(self.raw)
+        p.detection.frame_number = frame
+        if empty:
+            p.detection.ClearField("robots_yellow")
+        body = p.SerializeToString()
+        return (
+            delivery.HEADER.pack(
+                mode,
+                delivery.HEADER.size + len(body),
+                probe,
+                105_000_000,
+                110_000_000,
+                72_000_000,
+                100_000_000,
+                101_000_000,
+                104_000_000,
+                len(body),
+            )
+            + body
+        )
+
+    def test_full_measurement_drain(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(delivery, "ARCHIVE", Path(folder)),
+            patch.object(stream, "draining", False),
+            patch.object(stream, "delivery_mode", delivery.MEASURE),
+        ):
+            data = b"".join(self.envelope(2, i, empty=(i == 2)) for i in range(50))
+            rx = self.receive([data[:29], data[29:], b"\x04", b"\0"])
+            next(rx)
+            self.assertTrue(stream.drain())
+            self.assertEqual(len(list(rx)), 49)
+            self.assertEqual(self.udp.sendto.call_count, 50)
+            (path,) = Path(folder).glob("*.csv")
+            with path.open() as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual([int(r["frame"]) for r in rows], list(range(50)))
+            self.assertEqual(rows[2]["count"], "0")
+            detection = Packet.FromString(
+                base64.b64decode(rows[42]["ssl_base64"])
+            ).detection
+            self.assertEqual(detection.frame_number, 42)
+            self.assertEqual(detection.t_sent, float(rows[42]["t_sent"]))
+
+    def test_disconnect_leaves_partial(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(delivery, "ARCHIVE", Path(folder)),
+            patch.object(stream, "delivery_mode", delivery.MEASURE),
+        ):
+            rx = self.receive([self.envelope(2, 5), self.envelope(2, 8), b""])
+            with self.assertRaises(EOFError):
+                list(rx)
+            self.assertEqual(stream.delivery_status.missing, 2)
+            self.assertEqual(len(list(Path(folder).glob("*.partial"))), 1)
+
+    def test_stale_or_wrong_credit_never_forwarded(self):
+        with (
+            patch.object(stream, "delivery_mode", delivery.CONTROL),
+            patch.object(
+                stream.time, "perf_counter_ns", return_value=100_000_000
+            ) as clock,
+        ):
+
+            def read(_):
+                t, raw = next(replies)
+                clock.return_value = t
+                return raw
+
+            replies = iter(
+                [
+                    (460_000_000, self.envelope(3, 1)),
+                    (470_000_000, self.envelope(3, 2, probe=1)),
+                    (480_000_000, self.envelope(3, 45, probe=3)),
+                    (490_000_000, self.envelope(3, 44, probe=4)),
+                    (500_000_000, self.envelope(3, 46, probe=5)),
+                ]
+            )
+            rx = self.receive([])
+            self.conn.recv.side_effect = read
+            _, current = next(rx)
+            self.assertEqual(current.frame_number, 45)
+            self.assertEqual(stream.delivery_status.rejected, 2)
+            self.udp.sendto.assert_called_once()
+            self.assertEqual(next(rx)[1].frame_number, 46)
+            self.assertEqual(stream.delivery_status.rejected, 3)
+            rx.close()
 
     def test_usb_reuses_attached_camera(self):
         with (
