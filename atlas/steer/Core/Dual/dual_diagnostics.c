@@ -1,5 +1,6 @@
 /* V4 nonblocking UART/LED diagnostics and immutable pre-clear first-fault capture; ISR never formats text. */
 #include "dual_diagnostics.h"
+#include "dual_observer.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -34,6 +35,7 @@ static bool fault_reported;
 void dualDiagnosticFault(const dual_control_t *c,uint16_t error,uint8_t axis,uint32_t now)
 {
   if(fault_captured)return;
+  dualObserverFault(c,dual_inputs,error,axis,now);
   fault_capture_t *f=&fault_capture;
   f->now_ms=now;f->hal_ms=HAL_GetTick();f->us=dualBoardMicros();f->cycles=DWT->CYCCNT;
   f->tick=c->tick_count;f->last_us=c->last_us;f->isr_cycles=dual_isr_cycles;

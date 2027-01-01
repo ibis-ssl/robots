@@ -2,6 +2,7 @@
 
 ここは小さい検証要約・重要なログ抜粋をGitで保管する場所。試験全体の説明は [履歴記録](../records/README.md) に置く。
 
+- [2027-01-02 Atlas 0番の初回FaultとADC](20270102_atlas00_fault_adc.json)に両基板の生記録、直前と停止判定時の電流、監視結果と原本ハッシュを収録。[G0の電流](20270102_atlas00_fault_adc.png)・[試験](../../../../doc/work_log/active/2027-01-02-atlas-fault-adc.md)。
 - [2027-01-02 Atlas 0番の固定1.8 A試験](20270102_atlas00_seek1800.json)に電流設定段、観測ピーク、送信確認と原本ハッシュを収録。[角度と電流](20270102_atlas00_seek1800.png)・[評価](../../../../doc/work_log/active/2027-01-02-atlas-seek1800.md)。
 - [2027-01-02 Atlas 0番の整定境界修正](20270102_atlas00_stop_center_v9.json)にv9の両試行、停止診断、原本ハッシュを収録。[2回目の軌跡](20270102_atlas00_stop_center_v9.png)・[評価](../../../../doc/work_log/active/2027-01-02-atlas-stop-center.md)。
 - [2027-01-02 Atlas 0番の停止送信確認と中立復帰](20270102_atlas00_stop_center.json)にv8の軸別計測値、再送回数と原本ハッシュを収録。[軌跡](20270102_atlas00_stop_center.png)・[評価](../../../../doc/work_log/active/2027-01-02-atlas-stop-center.md)。

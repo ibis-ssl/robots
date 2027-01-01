@@ -358,6 +358,31 @@ static void centerBoundary(void) {
     }
   }
 }
+static void faultRecord(void) {
+  dual_control_t c={0};
+  dual_input_t in[2]={0};
+  dual_debug_axis_t *g=&c.gui.axis[1];
+  c.gui.source=DBG_ATLAS;
+  c.tick_count=33;c.last_us=6000;
+  g->motion.state=2;
+  g->motion.counts_per_turn=360000;
+  in[1]=(dual_input_t){.current_valid=true,.current=.98f,.current_raw=1824,.adc_sequence=99,.adc_us=5400};
+  dualObserverBeforeAcquire(in);
+  in[1].current=1.0001f;in[1].current_raw=1861;in[1].adc_us=5900;in[1].adc_sequence++;
+  assert(!dualSeekTick(g,&in[1],6,c.last_us));
+  assert(g->motion.state==9 && g->motion.reason==2 && g->seek.failure==SEEK_OVERCURRENT);
+  dualObserverFault(&c,in,DUAL_ERR_HOME,1,6);
+  dualDebugAbort(&c);
+  in[1].current=0;
+  dualObserverBeforeAcquire(in);
+  dualObserverFault(&c,in,DUAL_ERR_REMOTE,255,7);
+  uint32_t w[OBS_FAULT_WORDS];
+  for(unsigned i=0;i<OBS_FAULT_WORDS;i++)assert(dualObserverRead(1,OBS_FAULT_BASE+i,&w[i]));
+  assert(w[0]==0x464c5401U && w[1]==0x03010004U && w[2]==33 && w[3]==6 && w[4]==6000);
+  assert((w[5]&65535U)==0x0202 && w[8]==65536+1861 && w[12]==65536+1824);
+  assert(w[10]==100 && w[11]==5900 && w[14]==99 && w[15]==5400);
+  assert(dualObserverRead(0,OBS_FAULT_BASE+1,&w[0]) && w[0]==0x00010004U);
+}
 int main(void) {
   centerBoundary();
   initDeliveryTests();
@@ -405,6 +430,7 @@ int main(void) {
     assert(simulate(stroke,992.22f-stroke*.5f,4500,.1f,.012f,RETRY_OK,6.06));
     assert(simulate(stroke,977.61f-stroke*.5f,4500,.1f,.012f,RETRY_OK,5.83));
   }
+  faultRecord();
   assert(saw_position && saw_trim);
   assert(passed==total && peak<800 && (saw_mid==(DUAL_SEEK_FIXED_MA==0)) && saw_high);
 }

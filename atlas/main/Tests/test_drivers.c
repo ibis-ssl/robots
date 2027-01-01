@@ -835,6 +835,12 @@ static void test_motor_debug(void)
     rtt_input = "obs 1 1 0000 17\n";
     motor_ticks(1,4095,true,3);
     assert(!strcmp(rtt_output,"REJECT obs\n"));
+    rtt_input = "obs 1 1 5027 02\n";
+    motor_ticks(1,4095,true,3);
+    assert(!strcmp(rtt_output,"REJECT obs\n"));
+    rtt_input = "obs 1 1 5027 01\n";
+    motor_ticks(6,4095,true,3);
+    assert(!strcmp(rtt_output,"OBS 1 5027 00000000\n"));
     rtt_input = "obs 1 1 0000 02\n";
     motor_ticks(6,4095,true,3);
     assert(!strcmp(rtt_output,"OBS 1 0 0000000000000000\n"));

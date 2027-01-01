@@ -16,7 +16,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "Current average compile failed" }
   & ./build/dual_current_average_test.exe
   if ($LASTEXITCODE -ne 0) { throw "Current average tests failed" }
-  & $Compiler -std=c11 -O2 -Wall -Wextra -Werror -I tests/uart -I Core/Dual -I Core/Inc tests/dual_uart_test.c -o build/dual_uart_test.exe
+  & $Compiler -std=c11 -O2 -Wall -Wextra -Werror -I tests/uart -I Core/Dual -I Core/Inc tests/dual_uart_test.c Core/Dual/dual_observer.c -o build/dual_uart_test.exe
   if ($LASTEXITCODE -ne 0) { throw "UART compile failed" }
   & ./build/dual_uart_test.exe
   if ($LASTEXITCODE -ne 0) { throw "UART tests failed" }

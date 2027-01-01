@@ -159,6 +159,7 @@ void TIM6_DAC_IRQHandler(void)
     dual_rx_fault = 0;
     dualControlFault(&dual_control, DUAL_ERR_CAN, 255, now);
   }
+  dualObserverBeforeAcquire(dual_inputs);
   dualBoardAcquire(dual_inputs, dualSettingsGet(), now);
   for (unsigned n = 0; n < 32 && rx_read != rx_write; n++) {
     rx_t e = rx[rx_read & 31];

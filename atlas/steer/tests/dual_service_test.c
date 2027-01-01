@@ -57,7 +57,8 @@ static void testObserver(void) {
   assert(dualAppDebugRpc(DBG_CAN,124,DBG_AXIS,0,OBS_WORD_BASE+5010,&value)==DBG_OK);
   assert((int16_t)value==800 && (int16_t)(value>>16)==340);
   assert(dualObserverRead(1,5010,&value) && (int16_t)value==-800 && (int16_t)(value>>16)==40);
-  assert(!dualObserverRead(0,5012,&value) && !dualObserverRead(2,0,&value));
+  assert(dualObserverRead(0,5012,&value) && value==0);
+  assert(!dualObserverRead(0,5028,&value) && !dualObserverRead(2,0,&value));
 }
 int main(void) {
   testObserver();

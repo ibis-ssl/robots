@@ -16,6 +16,48 @@ typedef struct {
 } trace_t;
 static trace_t trace[2];
 
+/* Independent of the decimated trace. Preserve both local ADC channels across
+   dualDebugAbort, COAST and a later remote fault. Read only with outputs idle. */
+static uint32_t previous_adc[2][4], fault_words[2][OBS_FAULT_WORDS];
+static bool first_fault;
+
+static void saveAdc(uint32_t dst[4],const dual_input_t *in) {
+  dst[0]=in->current_raw|((uint32_t)in->current_valid<<16);
+  memcpy(&dst[1],&in->current,sizeof in->current);
+  dst[2]=in->adc_sequence;
+  dst[3]=in->adc_us;
+}
+
+void dualObserverBeforeAcquire(const dual_input_t in[2]) {
+  for(unsigned i=0;i<2;i++)saveAdc(previous_adc[i],&in[i]);
+}
+
+void dualObserverFault(const dual_control_t *c,const dual_input_t in[2],uint16_t error,uint8_t axis,uint32_t now) {
+  if(first_fault)return;
+  for(unsigned i=0;i<2;i++) {
+    const dual_debug_axis_t *g=&c->gui.axis[i];
+    uint32_t *w=fault_words[i];
+    uint32_t phase=g->motion.state,detail=0;
+#if DUAL_SEEK_WIDTH_DEG
+    if(error==DUAL_ERR_HOME && g->seek.failure) {
+      detail=g->seek.failure;
+      phase=g->seek.failure_phase;
+    }
+#endif
+    w[0]=0x464c5401U; /* FLT v1 */
+    w[1]=error|((uint32_t)axis<<16)|(detail<<24);
+    w[2]=c->tick_count;
+    w[3]=now;
+    w[4]=c->last_us;
+    w[5]=phase|((uint32_t)g->motion.reason<<8)|((uint32_t)g->result<<16)|((uint32_t)c->gui.source<<24);
+    w[6]=(uint32_t)in[i].count;
+    w[7]=trace[i].generation;
+    saveAdc(w+8,&in[i]);
+    memcpy(w+12,previous_adc[i],sizeof previous_adc[i]);
+  }
+  first_fault=true;
+}
+
 static int16_t scaled(float x) {
   if(!isfinite(x))return INT16_MIN;
   if(x>=32767)return 32767;
@@ -107,6 +149,11 @@ void dualObserverTick(const dual_control_t *c,const dual_input_t in[2],
 /* Called under the existing debug RPC lock. Read only when both axes are idle. */
 bool dualObserverRead(unsigned axis,uint32_t index,uint32_t *word) {
   if(axis>=2 || trace[0].active || trace[1].active)return false;
+  if(index>=OBS_FAULT_BASE) {
+    if(index-OBS_FAULT_BASE>=OBS_FAULT_WORDS)return false;
+    *word=first_fault?fault_words[axis][index-OBS_FAULT_BASE]:0;
+    return true;
+  }
   const trace_t *t=&trace[axis];
   uint32_t used=t->total<OBS_RECORDS?t->total:OBS_RECORDS;
   switch(index) {

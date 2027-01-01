@@ -154,6 +154,8 @@ int main(void)
   dualDiagnosticProcess(UINT32_MAX, &atlas);
   assert(strstr(line(),"lost=4294967295 error=65535 axis=255"));
   dualDiagnosticFault(&dual_control,UINT16_MAX,UINT8_MAX,UINT32_MAX);
+  uint32_t recorded;
+  assert(dualObserverRead(0,OBS_FAULT_BASE+1,&recorded) && recorded==0xffffffU);
   dualDiagnosticProcess(198, &atlas);
   assert(uart_read==uart_write);
   dualDiagnosticProcess(199, &atlas);

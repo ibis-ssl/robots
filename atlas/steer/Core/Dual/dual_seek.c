@@ -12,8 +12,10 @@
 static int32_t diff(int32_t a,int32_t b) {
   return (int32_t)((uint32_t)a-(uint32_t)b);
 }
-static float fail(calibration_motion_t *m,uint8_t reason) {
-  calibrationMotionAbort(m,reason);
+static float fail(dual_debug_axis_t *g,uint8_t reason,uint8_t detail) {
+  g->seek.failure=detail;
+  g->seek.failure_phase=g->motion.state;
+  calibrationMotionAbort(&g->motion,reason);
   return 0;
 }
 static float changePhase(calibration_motion_t *m,uint8_t phase,int32_t count) {
@@ -29,13 +31,14 @@ static float contact(dual_debug_axis_t *g,int32_t count,float scale) {
   /* ABは第1方向で減少する。既に通過した場所での停止を端にしない。 */
   float ahead=(m->state==1?diff(count,p->min_count):diff(p->max_count,count))*scale;
   float behind=(m->state==1?diff(p->max_count,count):diff(count,p->min_count))*scale;
-  if(p->resume_phase)return fail(m,5);
+  if(p->resume_phase)return fail(g,5,SEEK_BACKOFF_STALL);
   if(ahead>2.f) {
     /* 通過実績のある区間でだけ助走を取り直す。各方向1回。 */
     uint8_t bit=1U<<(m->state-1U);
-    if(ahead<=12.f || behind<2*BACKOFF_DEG || (p->backed&bit) ||
-       m->total_travel*scale+2*BACKOFF_DEG+1.5f*SEEK_MAX_WIDTH_DEG-behind>=RESEEK_TOTAL_MAX_DEG)
-      return fail(m,5);
+    if(ahead<=12.f || behind<2*BACKOFF_DEG)return fail(g,5,SEEK_INTERIOR);
+    if(p->backed&bit)return fail(g,5,SEEK_RETRY_USED);
+    if(m->total_travel*scale+2*BACKOFF_DEG+1.5f*SEEK_MAX_WIDTH_DEG-behind>=RESEEK_TOTAL_MAX_DEG)
+      return fail(g,5,SEEK_BUDGET);
     p->backed|=bit;
     p->resume_phase=m->state;
     p->retracing=true;
@@ -51,8 +54,10 @@ static float contact(dual_debug_axis_t *g,int32_t count,float scale) {
     return changePhase(m,3,count);
   }
   /* 片側が実端とは限らない。幅不足なら第1、第2の順で各1回取り直す。 */
-  if(p->contacts>=4 || degrees>=DUAL_SEEK_WIDTH_DEG || !p->running || degrees<5.f ||
-     m->total_travel*scale+1.5f*SEEK_MAX_WIDTH_DEG>=RESEEK_TOTAL_MAX_DEG)return fail(m,5);
+  if(p->contacts>=4)return fail(g,5,SEEK_CONTACT_LIMIT);
+  if(degrees>=DUAL_SEEK_WIDTH_DEG)return fail(g,5,SEEK_WIDTH);
+  if(!p->running || degrees<5.f)return fail(g,5,SEEK_NO_PROGRESS);
+  if(m->total_travel*scale+1.5f*SEEK_MAX_WIDTH_DEG>=RESEEK_TOTAL_MAX_DEG)return fail(g,5,SEEK_BUDGET);
   p->retracing=true;
   return changePhase(m,3U-m->state,count);
 }
@@ -66,24 +71,26 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
 #endif
   float scale=360.f/m->counts_per_turn;
   int32_t count=in->count;
-  if(m->state<1 || m->state>3 || !in->current_valid || !isfinite(in->current) ||
-     in->current<0 || in->current>1.f || us-in->adc_us>=1000U ||
-     (p->sampled && in->adc_sequence-p->sequence!=1U))return fail(m,2);
+  if(m->state<1 || m->state>3)return fail(g,2,SEEK_BAD_PHASE);
+  if(!in->current_valid || !isfinite(in->current) || in->current<0)return fail(g,2,SEEK_ADC_INVALID);
+  if(in->current>1.f)return fail(g,2,SEEK_OVERCURRENT);
+  if(us-in->adc_us>=1000U)return fail(g,2,SEEK_ADC_STALE);
+  if(p->sampled && in->adc_sequence-p->sequence!=1U)return fail(g,2,SEEK_ADC_GAP);
   if(!p->sampled)p->min_count=p->max_count=m->origin;
   p->sampled=true;
   p->sequence=in->adc_sequence;
-  if(now-m->started>=30000U)return fail(m,3);
+  if(now-m->started>=30000U)return fail(g,3,SEEK_TIMEOUT);
   float step=fabsf((float)diff(count,m->count));
-  if(step*scale>1.f)return fail(m,4);
+  if(step*scale>1.f)return fail(g,4,SEEK_AB_STEP);
   m->count=count;
   m->travel+=(uint32_t)step;
   m->total_travel+=(uint32_t)step;
   if(diff(count,p->min_count)<0)p->min_count=count;
   if(diff(count,p->max_count)>0)p->max_count=count;
   float total_max=p->retracing?RESEEK_TOTAL_MAX_DEG:CALIBRATION_TOTAL_MAX_DEG;
-  if(diff(p->max_count,p->min_count)*scale>SEEK_MAX_WIDTH_DEG ||
-     m->travel*scale>=CALIBRATION_RANGE_MAX_DEG ||
-     m->total_travel*scale>=total_max)return fail(m,4);
+  if(diff(p->max_count,p->min_count)*scale>SEEK_MAX_WIDTH_DEG)return fail(g,4,SEEK_SPAN);
+  if(m->travel*scale>=CALIBRATION_RANGE_MAX_DEG)return fail(g,4,SEEK_TRAVEL);
+  if(m->total_travel*scale>=total_max)return fail(g,4,SEEK_TOTAL);
   if(p->phase!=m->state) {
     p->phase=m->state;
     g->steering_integral=0;
@@ -102,7 +109,7 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
   float rise=fabsf(speed)-fabsf(p->previous_speed);
   p->previous_speed=speed;
 #endif
-  if(fabsf(speed)>800.f)return fail(m,4);
+  if(fabsf(speed)>800.f)return fail(g,4,SEEK_OVERSPEED);
   /* 3秒区間の再開で押付け時間・移動量を復活させない。 */
   if(m->paused) {
     p->start_spent=true;
@@ -129,7 +136,7 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
       p->near_center=true;
       m->settled_at=now;
     }
-    if(p->near_center && now-m->settled_at>=500U)return fail(m,5);
+    if(p->near_center && now-m->settled_at>=500U)return fail(g,5,SEEK_SETTLING);
     m->settling=fabsf(error)<=2.f;
   }
   if(center && m->settling) {
@@ -139,7 +146,7 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
   /* 往復振動で猶予を延長しない。中立では絶対誤差の減少だけを数える。 */
   float progress=center?fabsf((diff(p->mark,m->first)-m->neutral)*scale)-fabsf(error)
                        :-(float)diff(count,p->mark)*direction*scale;
-  if(progress< -5.f)return fail(m,4);
+  if(progress< -5.f)return fail(g,4,SEEK_REVERSE);
   if(progress>=.5f) {
     p->mark=count;
     p->progress_at=now;
@@ -158,7 +165,7 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
     return changePhase(m,error>0?2:1,count);
   }
   if(stuck>=(!center && p->running?40U:100U)) {
-    if(center || fabsf(speed)>20.f)return fail(m,5);
+    if(center || fabsf(speed)>20.f)return fail(g,5,center?SEEK_CENTER_STALL:SEEK_MOVING_STALL);
     return contact(g,count,scale);
   }
   if(center) {

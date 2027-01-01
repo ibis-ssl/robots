@@ -3,7 +3,7 @@ import struct
 import unittest
 from unittest.mock import Mock
 
-from main_diagnostics.read_steer_observer import decode, read_chunk
+from main_diagnostics.read_steer_observer import decode, decode_fault, read_chunk
 
 
 class ObserverTests(unittest.TestCase):
@@ -14,6 +14,21 @@ class ObserverTests(unittest.TestCase):
             row, = decode([100, 0, 0, 0, (step << 22) | (3 << 20) | (1 << 19)], header)
             self.assertEqual((row["start_assist"], row["pwm_mask"]), (1, 0))
             self.assertEqual((row["phase"], row["init_limit_ma"]), (3, ma))
+
+    def test_fault_input_and_previous(self):
+        words = [0x464c5401, 0x03010004, 33, 6, 6000, 0x03060202, 0xffffffff, 1,
+                 65536+1861, 0x3f800001, 100, 5900, 1824, 0x7fc00000, 99, 5400]
+        event = decode_fault(3, words)
+        self.assertEqual((event["fault_axis"], event["reason"], event["phase"]), (3, "overcurrent", 2))
+        self.assertGreater(event["adc"]["ma"], 1000)
+        self.assertEqual(event["adc"]["raw"], 1861)
+        self.assertIsNone(event["previous_adc"]["ma"])
+        self.assertEqual(event["ab"], -1)
+        words[1] = 0x00ff0006
+        self.assertIsNone(decode_fault(2, words)["fault_axis"])
+        self.assertIsNone(decode_fault(0, [0]*16))
+        with self.assertRaises(ValueError):
+            decode_fault(0, [1]*16)
 
     def test_retry_partial_reply(self):
         sock = Mock()

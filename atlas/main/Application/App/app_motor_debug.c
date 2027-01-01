@@ -177,7 +177,7 @@ static float limit_target(float target, const steer_range_t *range)
 }
 
 /* 停止中のステア観測記録だけを既存のAXIS読出しで回収する。 */
-enum { OBS_CHUNK = 16, OBS_END = 5012, OBS_TIMEOUT_MS = 40 };
+enum { OBS_CHUNK = 16, OBS_END = 5012 + 16, OBS_TIMEOUT_MS = 40 };
 static struct {
     uint32_t at, sent_at, words[OBS_CHUNK];
     unsigned start, count, used, wheel;
