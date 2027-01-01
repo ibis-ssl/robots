@@ -22,6 +22,10 @@ static bool armed_remote, dribbler_remote;
 static bool pad_charge_used, pad_kick_held;
 static const char *block;
 static app_mouse_status_t mouse;
+/* Power v2（1600 CPI）。0番のVision実測に基づき床面距離だけをv50の2倍にする。 */
+#define MOUSE_COUNT_DIVISOR 80.0f
+#define MOUSE_FLOOR_SCALE_M (2.0f * (0.066f / 1.56f) / 3.0f)
+#define MOUSE_AXIS_X_M ((0.066f / 1.56f) / 3.0f)
 static struct { bool seen; uint32_t at; atlas_esc_t esc; } dribbler;
 static struct { bool seen, detected; uint32_t at; } ball;
 
@@ -69,11 +73,14 @@ bool app_power_features_accept(board_can_bus_t bus, const board_can_frame_t *fra
         mouse.odom_valid = isfinite(yaw);
         if (mouse.odom_valid) {
             float c = cosf(yaw), s = sinf(yaw);
-            float x = -mouse.dx / 80.0f, y = -mouse.dy / 80.0f; // 1600 CPI
+            float x = -mouse.dx / MOUSE_COUNT_DIVISOR, y = -mouse.dy / MOUSE_COUNT_DIVISOR;
             mouse.floor[0] += c*x - s*y;
             mouse.floor[1] += s*x + c*y;
-            const float k = (0.066f / 1.56f) / 3;
-            float next[2] = {k*(mouse.floor[0]-c+1), k*(mouse.floor[1]-s)};
+            /* 光軸の取付位置は従来どおり機体X軸上。旋回による変位は倍にしない。 */
+            float next[2] = {
+                MOUSE_FLOOR_SCALE_M * mouse.floor[0] - MOUSE_AXIS_X_M * (c - 1.0f),
+                MOUSE_FLOOR_SCALE_M * mouse.floor[1] - MOUSE_AXIS_X_M * s
+            };
             for (unsigned i=0; i<2; ++i) {
                 mouse.step[i] = next[i] - mouse.odom[i];
                 mouse.odom[i] = next[i];
@@ -89,7 +96,7 @@ bool app_power_features_accept(board_can_bus_t bus, const board_can_frame_t *fra
 
 bool app_power_features_mouse(uint32_t now, app_mouse_status_t *out)
 {
-    /* 電源基板で分解能を読戻すまでは、ADNS-3080のリセット値で暫定換算する。 */
+    /* センサー座標の診断値には床面用の距離係数を使わない。 */
     const float mm_per_count = 25.4f / 1600.0f;
     *out = mouse;
     out->x_mm = (float)mouse.x_counts * mm_per_count;
