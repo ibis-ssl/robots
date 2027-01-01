@@ -2,6 +2,7 @@
 
 ここは小さい検証要約・重要なログ抜粋をGitで保管する場所。試験全体の説明は [履歴記録](../records/README.md) に置く。
 
+- [2027-01-02 Atlas 0番のG1の角度別負荷](20270102_atlas00_g1_stall.json)に浮上・接地の集計と原本ハッシュを収録。[比較図](20270102_atlas00_g1_stall.png)・[原因調査](../../../../doc/work_log/active/2027-01-02-atlas-g1-stall.md)。
 - [2027-01-02 Atlas 0番の再探索時の累積上限](20270102_atlas00_reseek_travel.json)に軸別の実測値と原本ハッシュを収録。[接地試験](../../../../doc/work_log/active/2027-01-02-atlas-reseek-travel.md)。
 - [2027-01-02 Atlas 0番の始動補助と再探索](20270102_atlas00_reseek.json)に各相の計測値と原本ハッシュを収録。[接地試験](../../../../doc/work_log/active/2027-01-02-atlas-reseek.md)。
 - [2027-01-02 Atlas 0番の初期校正](20270102_atlas00_seek.json)に試験版の条件・計測値・原本ハッシュを収録。[実機試験](../../../../doc/work_log/active/2027-01-02-atlas-seek.md)。

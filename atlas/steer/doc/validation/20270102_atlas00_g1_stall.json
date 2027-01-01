@@ -1,0 +1,343 @@
+{
+  "setup": "Atlas 0 G1. AB positive clockwise. air and air3 elevated v3, v4 and v5 on carpet.",
+  "sources": {
+    "air/axis1.csv": "26b5387a4cb4cc57175eab9867251f335547e0bf59dbf82a5f92a578cfcc7f49",
+    "air3/axis1.csv": "fa9bece133ec64ffdf5877b6440b7c3df4b5fd6172d49572f157e33897335cf2",
+    "air3/axis0.csv": "d495c8efefa764a71b46bf3632a397ab08e727bf29b4ecd51b2eba4f3a1b0a10",
+    "air3/axis2.csv": "f3799d7afb90f8b10906f68735986a49b11512753d9eea4bd4f9a9f3b37b750f",
+    "air3/axis3.csv": "126df9d656b2a3ba93569dd9cc5b93625bce1d37a8bb8d02d5f8fc35c616f2c3",
+    "v4/ground/axis1.csv": "4449baaa868e1b16cae87aa4c9a1fe34c6787be0f063513a44dff76dd7528b8e",
+    "v4/repeat/axis1.csv": "6352755a64d6735a0d181a80a65cf447df22cfbd3f07c83b1eb483b596bbd2dd",
+    "v4/check/axis1.csv": "0a53e097fb6b8e59374d1acb806e8a93aa0b9bc08810a3fa4f3defff9d9fe338",
+    "v5/ground/axis1.csv": "10929192456a56e8fbc583005a3abaa22f48874ef30bced776d99875b3f867f2"
+  },
+  "air": {
+    "air": {
+      "width_deg": 1016.395,
+      "reverse_peak_deg_ma_speed": [
+        [
+          201.45,
+          439,
+          142.5
+        ],
+        [
+          564.03,
+          457,
+          101.1
+        ],
+        [
+          926.62,
+          476,
+          93.9
+        ]
+      ],
+      "inside": {
+        "n": 28,
+        "median_ma": 381.5,
+        "median_abs_deg_s": 266.1,
+        "median_abs_duty_pct": 13.15
+      },
+      "outside": {
+        "n": 268,
+        "median_ma": 205.0,
+        "median_abs_deg_s": 405.15,
+        "median_abs_duty_pct": 10.2
+      }
+    },
+    "air3": {
+      "width_deg": 1016.584,
+      "reverse_peak_deg_ma_speed": [
+        [
+          201.03,
+          459,
+          162.0
+        ],
+        [
+          563.07,
+          450,
+          157.8
+        ],
+        [
+          926.6,
+          456,
+          97.4
+        ]
+      ],
+      "inside": {
+        "n": 27,
+        "median_ma": 375.0,
+        "median_abs_deg_s": 271.2,
+        "median_abs_duty_pct": 12.3
+      },
+      "outside": {
+        "n": 263,
+        "median_ma": 204.0,
+        "median_abs_deg_s": 408.3,
+        "median_abs_duty_pct": 10.2
+      }
+    }
+  },
+  "stops": [
+    {
+      "tag": "v4/ground",
+      "segment": 1,
+      "from_lower": 926.38,
+      "phase": 206.38,
+      "from_neutral": 58.08
+    },
+    {
+      "tag": "v4/repeat",
+      "segment": 1,
+      "from_lower": 202.77,
+      "phase": 202.77,
+      "from_neutral": 54.47
+    },
+    {
+      "tag": "v4/check",
+      "segment": 1,
+      "from_lower": 927.1,
+      "phase": 207.1,
+      "from_neutral": 58.8
+    },
+    {
+      "tag": "v5/ground",
+      "segment": 2,
+      "from_lower": 203.43,
+      "phase": 203.43,
+      "from_neutral": 55.14
+    },
+    {
+      "tag": "v5/ground",
+      "segment": 3,
+      "from_lower": 568.49,
+      "phase": 208.49,
+      "from_neutral": 60.2
+    }
+  ],
+  "passages": [
+    {
+      "segment": 1,
+      "n": 5,
+      "median_ma": 567.0,
+      "median_abs_deg_s": 257.9,
+      "median_abs_duty_pct": 35.0,
+      "peak_ma": 720,
+      "min_abs_speed": 241.4,
+      "min_mv": 24688,
+      "max_mv": 24705
+    },
+    {
+      "segment": 2,
+      "n": 4,
+      "median_ma": 694.5,
+      "median_abs_deg_s": 303.4,
+      "median_abs_duty_pct": 35.0,
+      "peak_ma": 718,
+      "min_abs_speed": 264.9,
+      "min_mv": 24704,
+      "max_mv": 24705
+    },
+    {
+      "segment": 3,
+      "n": 9,
+      "median_ma": 537.0,
+      "median_abs_deg_s": 129.7,
+      "median_abs_duty_pct": 35.0,
+      "peak_ma": 783,
+      "min_abs_speed": 0.0,
+      "min_mv": 24702,
+      "max_mv": 24726
+    }
+  ],
+  "comparators": {
+    "G0": {
+      "width_deg": 1015.54,
+      "reverse_peak_deg_ma_speed": [
+        [
+          208.1,
+          432,
+          320.7
+        ],
+        [
+          623.07,
+          430,
+          258.2
+        ],
+        [
+          938.93,
+          458,
+          279.8
+        ]
+      ],
+      "inside": {
+        "n": 17,
+        "median_ma": 362.0,
+        "median_abs_deg_s": 394.1,
+        "median_abs_duty_pct": 14.4
+      },
+      "outside": {
+        "n": 276,
+        "median_ma": 209.0,
+        "median_abs_deg_s": 396.9,
+        "median_abs_duty_pct": 10.6
+      }
+    },
+    "G2": {
+      "width_deg": 1017.668,
+      "reverse_peak_deg_ma_speed": [
+        [
+          164.1,
+          326,
+          299.5
+        ],
+        [
+          528.37,
+          392,
+          284.0
+        ],
+        [
+          887.1,
+          335,
+          355.3
+        ]
+      ],
+      "inside": {
+        "n": 18,
+        "median_ma": 193.0,
+        "median_abs_deg_s": 397.85,
+        "median_abs_duty_pct": 10.0
+      },
+      "outside": {
+        "n": 273,
+        "median_ma": 215.0,
+        "median_abs_deg_s": 399.0,
+        "median_abs_duty_pct": 10.7
+      }
+    },
+    "G3": {
+      "width_deg": 1013.453,
+      "reverse_peak_deg_ma_speed": [
+        [
+          45.0,
+          207,
+          376.2
+        ],
+        [
+          524.84,
+          202,
+          375.8
+        ],
+        [
+          730.04,
+          208,
+          356.7
+        ]
+      ],
+      "inside": {
+        "n": 19,
+        "median_ma": 177.0,
+        "median_abs_deg_s": 389.2,
+        "median_abs_duty_pct": 10.1
+      },
+      "outside": {
+        "n": 273,
+        "median_ma": 185.0,
+        "median_abs_deg_s": 401.6,
+        "median_abs_duty_pct": 10.3
+      }
+    }
+  },
+  "last_samples": [
+    {
+      "ms": 6935.97,
+      "deg": 544.998,
+      "deg_s": 280.5,
+      "duty_permille": 350,
+      "setting_ma": 1500,
+      "measured_ma": 696,
+      "mv": 24711
+    },
+    {
+      "ms": 6947.97,
+      "deg": 548.654,
+      "deg_s": 250.5,
+      "duty_permille": 350,
+      "setting_ma": 1250,
+      "measured_ma": 429,
+      "mv": 24716
+    },
+    {
+      "ms": 6959.97,
+      "deg": 551.617,
+      "deg_s": 233.5,
+      "duty_permille": 350,
+      "setting_ma": 1500,
+      "measured_ma": 700,
+      "mv": 24702
+    },
+    {
+      "ms": 6971.97,
+      "deg": 555.266,
+      "deg_s": 291.9,
+      "duty_permille": 350,
+      "setting_ma": 1000,
+      "measured_ma": 412,
+      "mv": 24715
+    },
+    {
+      "ms": 6983.97,
+      "deg": 558.314,
+      "deg_s": 231.5,
+      "duty_permille": 350,
+      "setting_ma": 1250,
+      "measured_ma": 564,
+      "mv": 24711
+    },
+    {
+      "ms": 6995.97,
+      "deg": 560.085,
+      "deg_s": 129.7,
+      "duty_permille": 350,
+      "setting_ma": 1500,
+      "measured_ma": 783,
+      "mv": 24722
+    },
+    {
+      "ms": 7007.97,
+      "deg": 561.699,
+      "deg_s": 116.2,
+      "duty_permille": 350,
+      "setting_ma": 1500,
+      "measured_ma": 779,
+      "mv": 24714
+    },
+    {
+      "ms": 7019.97,
+      "deg": 562.37,
+      "deg_s": 19.1,
+      "duty_permille": 350,
+      "setting_ma": 1000,
+      "measured_ma": 537,
+      "mv": 24726
+    },
+    {
+      "ms": 7031.97,
+      "deg": 562.366,
+      "deg_s": 0.0,
+      "duty_permille": 350,
+      "setting_ma": 1000,
+      "measured_ma": 485,
+      "mv": 24715
+    },
+    {
+      "ms": 7043.97,
+      "deg": 562.366,
+      "deg_s": 0.0,
+      "duty_permille": 350,
+      "setting_ma": 1000,
+      "measured_ma": 486,
+      "mv": 24706
+    }
+  ],
+  "notes": "Angle from estimated lower end mod 360. Reference v4: second candidate, v5: first candidate minus air3 width. Air reverse only, exclude 40 deg at ends, compare phase 195-215 vs rest. v5 passages 548-563 deg from start. AB is not absolute wheel angle."
+}
