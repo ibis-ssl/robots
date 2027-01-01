@@ -1,0 +1,342 @@
+{
+  "date": "2027-01-02",
+  "setup": "Atlas 0, SW7 0, Main B v53 2AE11CAC, Steer v3 DUAL_SEEK_WIDTH_DEG=1015 ACACF383 (air3, ground), 9414545A (ground15). RAM sampled at 8 ms. AB speed 4 ms mean.",
+  "source": "runtime/2027-01-02/atlas00/observer/seek",
+  "limitations": "No force sensor or absolute angle. Still time estimates count records with nonzero duty and abs(speed) <5 deg/s in seek phases. Angles relative to last sample of each phase.",
+  "runs": {
+    "air3": [
+      {
+        "axis": 0,
+        "total": 735,
+        "retained": 735,
+        "invalid": 0,
+        "max_isr_cycles": 10074,
+        "overruns": 0,
+        "end_s": 5.879970999999999,
+        "peak_duty_pct": 16.5,
+        "peak_ma": 569.0,
+        "ends_deg": [
+          509.599,
+          -505.941,
+          1.124
+        ],
+        "seek_peak_deg_s": 509.6,
+        "still_ms": [
+          32,
+          32
+        ],
+        "sha256": {
+          ".csv": "d495c8efefa764a71b46bf3632a397ab08e727bf29b4ecd51b2eba4f3a1b0a10",
+          ".json": "c8a239c58d927df1fff36cb33f26716de4e7c28673532dd0597838afc7def447"
+        },
+        "width": 1015.54,
+        "center_error": -0.71
+      },
+      {
+        "axis": 1,
+        "total": 743,
+        "retained": 743,
+        "invalid": 0,
+        "max_isr_cycles": 10074,
+        "overruns": 0,
+        "end_s": 5.9439709999999994,
+        "peak_duty_pct": 22.6,
+        "peak_ma": 519.0,
+        "ends_deg": [
+          510.31,
+          -506.273,
+          1.062
+        ],
+        "seek_peak_deg_s": 516.6,
+        "still_ms": [
+          24,
+          40
+        ],
+        "sha256": {
+          ".csv": "fa9bece133ec64ffdf5877b6440b7c3df4b5fd6172d49572f157e33897335cf2",
+          ".json": "87cdd879c4fce53b0bbbcd59ac53d50cb0da09e5e5a755c317d917bb905dc875"
+        },
+        "width": 1016.58,
+        "center_error": -0.96
+      },
+      {
+        "axis": 2,
+        "total": 728,
+        "retained": 728,
+        "invalid": 0,
+        "max_isr_cycles": 10070,
+        "overruns": 0,
+        "end_s": 5.823970999999999,
+        "peak_duty_pct": 14.7,
+        "peak_ma": 573.0,
+        "ends_deg": [
+          510.014,
+          -507.654,
+          0.668
+        ],
+        "seek_peak_deg_s": 489.9,
+        "still_ms": [
+          32,
+          32
+        ],
+        "sha256": {
+          ".csv": "f3799d7afb90f8b10906f68735986a49b11512753d9eea4bd4f9a9f3b37b750f",
+          ".json": "d38aaa2256618d12405c3373675e73781920777bba2cff1cf4f010811adc0a5f"
+        },
+        "width": 1017.67,
+        "center_error": -0.51
+      },
+      {
+        "axis": 3,
+        "total": 726,
+        "retained": 726,
+        "invalid": 0,
+        "max_isr_cycles": 10070,
+        "overruns": 0,
+        "end_s": 5.807970999999999,
+        "peak_duty_pct": 14.8,
+        "peak_ma": 558.0,
+        "ends_deg": [
+          508.646,
+          -504.807,
+          1.149
+        ],
+        "seek_peak_deg_s": 460.8,
+        "still_ms": [
+          32,
+          40
+        ],
+        "sha256": {
+          ".csv": "126df9d656b2a3ba93569dd9cc5b93625bce1d37a8bb8d02d5f8fc35c616f2c3",
+          ".json": "5714fccf341f78dc6debcfdba36dabcffe1af10bf6cbbf2cf5e7470739399156"
+        },
+        "width": 1013.45,
+        "center_error": -0.77
+      }
+    ],
+    "ground": [
+      {
+        "axis": 0,
+        "total": 59,
+        "retained": 59,
+        "invalid": 0,
+        "max_isr_cycles": 10074,
+        "overruns": 0,
+        "end_s": 0.471971,
+        "peak_duty_pct": 35.0,
+        "peak_ma": 559.0,
+        "ends_deg": [
+          61.132,
+          60.818,
+          null
+        ],
+        "seek_peak_deg_s": 380.0,
+        "still_ms": [
+          32,
+          0
+        ],
+        "sha256": {
+          ".csv": "a2a2c1dfb31be773bfb23aa90544f5318274c1fa6b5c3fb60491519289578324",
+          ".json": "1108844193bd0f45578b0e858c96d43b946c4921e8312945a2acc650879fe3f5"
+        }
+      },
+      {
+        "axis": 1,
+        "total": 59,
+        "retained": 59,
+        "invalid": 0,
+        "max_isr_cycles": 10074,
+        "overruns": 0,
+        "end_s": 0.471971,
+        "peak_duty_pct": 35.0,
+        "peak_ma": 522.0,
+        "ends_deg": [
+          57.789,
+          57.161,
+          null
+        ],
+        "seek_peak_deg_s": 350.9,
+        "still_ms": [
+          32,
+          0
+        ],
+        "sha256": {
+          ".csv": "8c106b71b2dfe2123788466e6152e9cbf03b5d3c177b00dd6e1edcfd3ea960a6",
+          ".json": "a286fea8afd6e108ade4cf6c28a1424f3c18e8c4207bbc298c1d4155b41a2e35"
+        }
+      },
+      {
+        "axis": 2,
+        "total": 87,
+        "retained": 87,
+        "invalid": 0,
+        "max_isr_cycles": 10079,
+        "overruns": 0,
+        "end_s": 0.695971,
+        "peak_duty_pct": 28.5,
+        "peak_ma": 441.0,
+        "ends_deg": [
+          219.132,
+          null,
+          null
+        ],
+        "seek_peak_deg_s": 470.1,
+        "still_ms": [
+          0,
+          0
+        ],
+        "sha256": {
+          ".csv": "05a702bb7eb40ead1c4934a98d6a1ba87070b60dc2fb04b236b60c97f75506c2",
+          ".json": "67ee23967448adb692af5050eb80b1ff58f08e454178fb1b196ff2b723c8f108"
+        }
+      },
+      {
+        "axis": 3,
+        "total": 87,
+        "retained": 87,
+        "invalid": 0,
+        "max_isr_cycles": 10079,
+        "overruns": 0,
+        "end_s": 0.695971,
+        "peak_duty_pct": 35.0,
+        "peak_ma": 548.0,
+        "ends_deg": [
+          23.789,
+          -38.728,
+          null
+        ],
+        "seek_peak_deg_s": 410.2,
+        "still_ms": [
+          40,
+          8
+        ],
+        "sha256": {
+          ".csv": "8abe53e4ac1c1a49d5e41666d4ee18a3a447b1f03154d55b40d14cf79782ef99",
+          ".json": "30f391aa57a90c8cd463f74591c326bebfe440fcbd8988a12fd228bf44c6035c"
+        }
+      }
+    ],
+    "ground15": [
+      {
+        "axis": 0,
+        "total": 295,
+        "retained": 295,
+        "invalid": 0,
+        "max_isr_cycles": 10338,
+        "overruns": 0,
+        "end_s": 2.359971,
+        "peak_duty_pct": 35.0,
+        "peak_ma": 794.0,
+        "ends_deg": [
+          446.896,
+          215.474,
+          null
+        ],
+        "seek_peak_deg_s": 482.4,
+        "still_ms": [
+          32,
+          0
+        ],
+        "sha256": {
+          ".csv": "5579e970ef50ddfd92632da8f16c6c5a9d419dff12c60fb449392084b0e1581f",
+          ".json": "b93bbd8d70d1bb7623a15d1fd16c81a83d97842fda63b78343ae15022ef129b6"
+        },
+        "limit_ma_counts": {
+          "1000": 189,
+          "1250": 71,
+          "1500": 35
+        }
+      },
+      {
+        "axis": 1,
+        "total": 295,
+        "retained": 295,
+        "invalid": 0,
+        "max_isr_cycles": 10338,
+        "overruns": 0,
+        "end_s": 2.359971,
+        "peak_duty_pct": 35.0,
+        "peak_ma": 778.0,
+        "ends_deg": [
+          2.25,
+          -563.276,
+          null
+        ],
+        "seek_peak_deg_s": 425.3,
+        "still_ms": [
+          88,
+          32
+        ],
+        "sha256": {
+          ".csv": "4293f2ff685cd8fc6ff71433c3bccf9d54211c338bf0e99eee41b39314f6f7cf",
+          ".json": "a68732e6f5e8dc22de51a2a329d9affdbfe5eea2deb15458a6928ccf2e744d3f"
+        },
+        "limit_ma_counts": {
+          "1000": 134,
+          "1250": 67,
+          "1500": 94
+        }
+      },
+      {
+        "axis": 2,
+        "total": 296,
+        "retained": 296,
+        "invalid": 0,
+        "max_isr_cycles": 10168,
+        "overruns": 0,
+        "end_s": 2.367971,
+        "peak_duty_pct": 35.0,
+        "peak_ma": 725.0,
+        "ends_deg": [
+          286.426,
+          -222.118,
+          null
+        ],
+        "seek_peak_deg_s": 503.6,
+        "still_ms": [
+          24,
+          0
+        ],
+        "sha256": {
+          ".csv": "2d8411cfd8c856e5117c739a761cad1ff6d55b3c0c8f9cb86935d8ea7d2605e9",
+          ".json": "4422161f085114f5dbc5e395ef7b6573a9c2a6aa776747901851bbadd51493c8"
+        },
+        "limit_ma_counts": {
+          "1000": 278,
+          "1250": 16,
+          "1500": 2
+        }
+      },
+      {
+        "axis": 3,
+        "total": 296,
+        "retained": 296,
+        "invalid": 0,
+        "max_isr_cycles": 10168,
+        "overruns": 0,
+        "end_s": 2.367971,
+        "peak_duty_pct": 35.0,
+        "peak_ma": 789.0,
+        "ends_deg": [
+          544.531,
+          513.806,
+          null
+        ],
+        "seek_peak_deg_s": 414.3,
+        "still_ms": [
+          24,
+          8
+        ],
+        "sha256": {
+          ".csv": "59ad74b3e7c69154a010a86148eadde1a4ce7002ca75d6901c218153e4d4f67e",
+          ".json": "9b5b82968464650050df0b7f5b48546fa402724b989d324c598aa87522332a41"
+        },
+        "limit_ma_counts": {
+          "1000": 127,
+          "1250": 69,
+          "1500": 100
+        }
+      }
+    ]
+  }
+}

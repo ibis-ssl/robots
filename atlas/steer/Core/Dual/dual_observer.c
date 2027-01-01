@@ -80,6 +80,11 @@ static void sample(trace_t *t,const dual_axis_t *a,const dual_input_t *in,
     w[3]=t->valid>=8?pair(scaled(t->speed*10),scaled(t->residual*1000)):0x80008000U;
     w[4]=(uint16_t)scaled(battery*1000)|((uint32_t)flags<<16)|((phase&15U)<<20)|
           ((uint32_t)(t->valid>=8?1:0)<<24)|((t->missed&127U)<<25);
+#if DUAL_SEEK_WIDTH_DEG
+    /* 初期化のphaseは1〜3。上位2 bitにその時点の設定電流段を保存。 */
+    if(kind==DBG_INITIALISE)
+      w[4]|=(a->current_limit>1.4f?2U:(a->current_limit>1.1f?1U:0U))<<22;
+#endif
     t->total++;
   }
   t->duty=duty;

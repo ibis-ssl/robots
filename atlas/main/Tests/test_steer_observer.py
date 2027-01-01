@@ -7,6 +7,13 @@ from main_diagnostics.read_steer_observer import decode, read_chunk
 
 
 class ObserverTests(unittest.TestCase):
+    def test_current_steps_keep_phase(self):
+        for step in range(3):
+            header = [0]*12
+            header[2] = 2
+            row, = decode([100, 0, 0, 0, (step << 22) | (3 << 20)], header)
+            self.assertEqual((row["phase"], row["init_limit_ma"]), (3, 1000 + 250*step))
+
     def test_retry_partial_reply(self):
         sock = Mock()
         sock.recv.side_effect = [b"REJECT obs\n", b"OBS 3 15 ", b"FFFFFFFF12345678\n"]

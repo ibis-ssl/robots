@@ -8,7 +8,8 @@
             "binaryDir": "${sourceDir}/build/${presetName}",
 		    "toolchainFile": "${sourceDir}/cmake/gcc-arm-none-eabi.cmake",
             "cacheVariables": {
-                "DUAL_NO_MOTOR_TEST": "OFF"
+                "DUAL_NO_MOTOR_TEST": "OFF",
+                "DUAL_SEEK_WIDTH_DEG": "0"
             }
         },
         {

@@ -18,6 +18,9 @@ static void stop(dual_control_t *c,unsigned i,uint32_t now) {
   dual_debug_axis_t *g=&c->gui.axis[i];dual_axis_t *v=&c->axis[i];
   if(g->mode==DBG_INITIALISE || g->mode==DBG_PAUSED) {
     calibrationMotionAbort(&g->motion,1);g->initialised=false;v->reference_valid=false;
+#if DUAL_SEEK_WIDTH_DEG
+    v->current_limit=DUAL_DEFAULT_CURRENT_A;
+#endif
   }
   g->mode=DBG_IDLE;g->realtime=false;g->arriving=false;g->steering_integral=0;
   v->output=v->integral=0;v->duty_valid=v->angle_valid=false;v->home_phase=0;

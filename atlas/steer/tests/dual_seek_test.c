@@ -1,0 +1,158 @@
+/* 2 kHzで実際のCAN受理・端探索・時間枠を通す。摩擦と慣性は合成入力。 */
+#include "dual_atlas.h"
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+
+enum { NORMAL, JAM, REVERSE, DROPOUT, OVERCURRENT, STALE, RELEASE, OFF, OBSTACLE, WIDTH, DIRECTIONAL, CENTER_JAM, SLIP, OLD_ADC, OVERSPEED, SPI_LOSS, WEAK, BREAKAWAY, EDGE };
+static float peak, seconds;
+static bool saw_high, saw_mid;
+static int run(float stroke,float start,float gain,float drag,float lag,unsigned fault) {
+  dual_settings_t s;
+  dualSettingsDefaults(&s);
+  s.board_id=0;
+  dual_control_t c;
+  dualControlInit(&c,&s,0);
+  dual_atlas_t a;
+  dualAtlasInit(&a);
+  dual_input_t in[2]={0};
+  double x=start,v=0;
+  bool interrupted=false;
+  unsigned blocked=0, max_blocked=0,wake=0;
+  uint8_t request[2]={ATLAS_INITIALIZE,ATLAS_COAST};
+  for(unsigned k=0;k<61000;k++) {
+    uint32_t now=k/2;
+    for(unsigned i=0;i<2;i++) {
+      in[i].magnetic_at=now;
+      in[i].magnetic_valid=true;
+      in[i].current_valid=true;
+      in[i].current=.4f;
+      in[i].adc_sequence=k;
+      in[i].adc_us=k*500;
+    }
+    in[0].count=(int32_t)lround(-x*s.axis[0].counts_per_turn/360.);
+    /* ±2度の境界を数count往復するG1を再現する。 */
+    if(fault==EDGE && c.gui.axis[0].motion.state==3 && !interrupted && x>=-2.1) {
+      double center=c.gui.axis[0].motion.first+c.gui.axis[0].motion.neutral;
+      x=-center*360./s.axis[0].counts_per_turn-2.;
+      v=0;
+      interrupted=true;
+    }
+    if(fault==EDGE && interrupted)
+      in[0].count=(int32_t)lround(-x*s.axis[0].counts_per_turn/360.)+(k%32<16?2:-2);
+    if(k==500 && fault==SPI_LOSS)in[0].magnetic_valid=false;
+    if(k==500 && fault==SLIP)in[0].count+=5000;
+    if(k==500 && fault==OVERSPEED)in[0].count-=1000;
+    if(k==500 && fault==OLD_ADC)in[0].adc_us-=1500;
+    if(k==500 && fault==DROPOUT)in[0].adc_sequence++;
+    if(k==500 && fault==OVERCURRENT)in[0].current=1.1f;
+    if(k==500 && fault==OFF)request[0]=ATLAS_COAST;
+    if((k%100)==0 && (fault!=STALE || k<500))
+      assert(dualAtlasReceive(&a,&c,&s,in,0x350,request,2,now,now));
+    dualAtlasBeforeTick(&a,&c,&s,in,now,0);
+    dualControlTick(&c,&s,in,now,k*500);
+    dualAtlasAfterTick(&a,&c,in,now);
+    float duty=c.axis[0].output;
+    float limit=c.axis[0].current_limit;
+    assert(fabsf(duty)<=.35001f && limit<=1.5f && !c.axis[1].output);
+    if(limit>1.001f && !c.error) {
+      assert(c.gui.axis[0].mode==DBG_INITIALISE && c.gui.axis[0].seek.running);
+      assert(fabsf(duty)>=.22f && fabsf(c.gui.axis[0].seek.previous_speed)>20.f);
+      if(limit==1.5f)saw_high=true;
+      else {assert(limit==1.25f);saw_mid=true;}
+    }
+    if(c.error || (fault==OFF && k>=500) || (fault==STALE && k>=1400)) {
+      assert(!duty && !c.axis[0].reference_valid);
+      if(fault==NORMAL || fault==RELEASE || fault==DIRECTIONAL)printf("FAIL x %.1f gain %.0f drag %.2f lag %.3f at %.3f x %.2f speed %.1f\n",start,gain,drag,lag,k*.0005,x,v);
+      return 0;
+    }
+    if(c.gui.axis[0].initialised) {
+      assert(!duty && fabs(x)<=2.01 && c.axis[0].reference_valid);
+      seconds=fmaxf(seconds,k*.0005f);
+      return 1;
+    }
+    /* 出力段のウェイク待ちを模擬。 */
+    if(!k || duty==0)wake=0;
+    if(duty && wake<4) { duty=0;wake++; }
+    double load=(fault==RELEASE && k>=500)?0:drag;
+    if(fault==DIRECTIONAL && duty<0)load*=.25;
+    if(fault==WEAK)load=.4;
+    if(fault==CENTER_JAM && c.gui.axis[0].motion.state==3)load=.5;
+    /* 0番で起きた中立直前の静止。0.08未満では再始動できない。 */
+    if(fault==BREAKAWAY && !interrupted && c.gui.axis[0].motion.state==3 && fabs(x)<7.3) {
+      v=0;
+      interrupted=true;
+    }
+    double threshold=interrupted?fmax(.08,load*1.25):load*1.25;
+    if(v!=0 || fabs(duty)>threshold) {
+      double before=v;
+      v+=((duty-copysign(load,v==0?duty:v))*gain-v)*.0005/lag;
+      if(before*v<0)v=0;
+    }
+    peak=fmaxf(peak,(float)fabs(v));
+    double hi=fault==OBSTACLE?stroke*.25:stroke*.5;
+    x+=(fault==REVERSE?-1:1)*v*.0005;
+    if(fault==JAM || x>=hi || x<=-stroke*.5) {
+      x=fmax(-stroke*.5,fmin(hi,x));
+      if(fault==JAM)x=start;
+      v=0;
+      if(duty)blocked++;else blocked=0;
+      if(blocked>max_blocked)max_blocked=blocked;
+      assert(max_blocked<=202);
+    } else blocked=0;
+  }
+  assert(0 && "timeout");
+  return 0;
+}
+/* 負荷を模擬した一定速から急停止し、2 msの速度窓以内に1 Aへ戻る。 */
+static void currentStep(void) {
+  dual_settings_t s;
+  dualSettingsDefaults(&s);
+  s.board_id=0;
+  dual_control_t c;
+  dualControlInit(&c,&s,0);
+  dual_atlas_t a;
+  dualAtlasInit(&a);
+  dual_input_t in[2]={0};
+  uint8_t request[2]={ATLAS_INITIALIZE,ATLAS_COAST};
+  for(unsigned k=0;k<=440;k++) {
+    uint32_t now=k/2;
+    for(unsigned i=0;i<2;i++) {
+      in[i].magnetic_valid=in[i].current_valid=true;
+      in[i].magnetic_at=now;
+      in[i].current=.45f;
+      in[i].adc_sequence=k;
+      in[i].adc_us=k*500;
+    }
+    if(k>200 && k<=430)in[0].count-=108;
+    if(k%100==0)assert(dualAtlasReceive(&a,&c,&s,in,0x350,request,2,now,now));
+    dualAtlasBeforeTick(&a,&c,&s,in,now,0);
+    dualControlTick(&c,&s,in,now,k*500);
+    dualAtlasAfterTick(&a,&c,in,now);
+    assert(!c.error);
+    if(k==430)assert(c.axis[0].current_limit==1.5f);
+    if(k<=200 || k>=434)assert(c.axis[0].current_limit==1.f);
+  }
+}
+int main(void) {
+  currentStep();
+  setvbuf(stdout,NULL,_IONBF,0);
+  unsigned passed=0,total=0;
+  float stroke=DUAL_SEEK_WIDTH_DEG;
+  for(int p=-1;p<=1;p++)for(int r=0;r<4;r++)for(int g=-1;g<=1;g++)for(int j=1;j<=2;j++) {
+    passed+=run(stroke,p*stroke*.5f,4500.f+g*900.f,r*.08f,j*.012f,NORMAL);
+    total++;
+  }
+  printf("accepted %u/%u peak %.1f deg/s slowest %.3f s\n",passed,total,peak,seconds);
+  for(unsigned f=JAM;f<=OBSTACLE;f++)if(f!=RELEASE)assert(!run(stroke,0,4500,.12f,.012f,f));
+  for(unsigned f=CENTER_JAM;f<=WEAK;f++)assert(!run(stroke,0,4500,.12f,.012f,f));
+  assert(!run(stroke-30,0,4500,.12f,.012f,WIDTH));
+  assert(!run(stroke+30,0,4500,.12f,.012f,WIDTH));
+  assert(run(stroke+5,0,4500,.24f,.012f,DIRECTIONAL));
+  assert(run(stroke-5,0,4500,.24f,.012f,RELEASE));
+  printf("including release: peak %.1f deg/s\n",peak);
+  assert(run(stroke,0,4500,.02f,.012f,BREAKAWAY));
+  assert(run(stroke,0,4500,.18f,.012f,BREAKAWAY));
+  assert(run(stroke,0,4500,.02f,.012f,EDGE));
+  assert(passed==total && peak<800 && saw_mid && saw_high);
+}

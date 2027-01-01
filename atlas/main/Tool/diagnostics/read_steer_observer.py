@@ -27,7 +27,8 @@ def decode(words, header):
                    duty_permille=signed(drive), ma=ma if ma != -32768 else None,
                    deg_s=signed(model)/10 if valid else None,
                    residual_ma=signed(model >> 16) if valid else None,
-                   mv=state & 65535, pwm_mask=state >> 16 & 7, phase=state >> 20 & 15,
+                   mv=state & 65535, pwm_mask=state >> 16 & 7, phase=state >> 20 & 3,
+                   init_limit_ma=1000+250*(state >> 22 & 3) if header[2]==2 else None,
                    invalid_mod128=state >> 25)
 
 

@@ -2,6 +2,21 @@
 #ifndef DUAL_DEBUG_STATE_H
 #define DUAL_DEBUG_STATE_H
 #include "calibration_motion.h"
+#ifndef DUAL_SEEK_WIDTH_DEG
+#define DUAL_SEEK_WIDTH_DEG 0
+#endif
+#if DUAL_SEEK_WIDTH_DEG
+#if DUAL_SEEK_WIDTH_DEG < 612 || DUAL_SEEK_WIDTH_DEG > 1068
+#error Unsupported Atlas steering stroke
+#endif
+typedef struct {
+  uint32_t phase_start, progress_at, sequence;
+  int32_t previous[4], mark;
+  float load, previous_speed;
+  uint8_t phase, index, loaded_ticks;
+  bool running, sampled, near_center;
+} dual_seek_t;
+#endif
 enum { DBG_NONE, DBG_RTT, DBG_CAN, DBG_ATLAS };
 enum { DBG_IDLE, DBG_DUTY, DBG_INITIALISE, DBG_ANGLE, DBG_PAUSED };
 enum { DBG_OK, DBG_BAD_COMMAND, DBG_BAD_STATE, DBG_BUSY, DBG_LIMIT, DBG_SENSOR, DBG_RANGE };
@@ -13,6 +28,9 @@ enum { DBG_INFO, DBG_OPEN, DBG_STOP_ALL, DBG_STOP_AXIS, DBG_CLOSE, DBG_PING,
        DBG_STAGE_STEERING=37, DBG_APPLY_STEERING=38, DBG_READ_STEERING=39 };
 typedef struct {
   calibration_motion_t motion;
+#if DUAL_SEEK_WIDTH_DEG
+  dual_seek_t seek;
+#endif
   uint8_t mode, result;
   bool initialised;
   bool realtime;

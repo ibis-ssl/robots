@@ -23,6 +23,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Script/build.ps1 -Configurat
 アプリは`build/<構成>/G474_SWCLDvier.elf/.bin`、独立ブートは`build/<構成>/Boot/G474_Boot.elf/.bin`。
 旧1ステアのELF・ブート・設定をV4用として使わない。`.ioc`再生成で固定ピン、割込、CMake、リンカ、ハード識別子を上書きしない。
 
+## 負荷追従式初期校正の試験ビルド
+
+標準プリセットは `DUAL_SEEK_WIDTH_DEG=0`。試験版は[FW仕様](../fw_spec.md#試験用の負荷追従式初期校正アプリv3)を確認し、機構の左右端間の公称全幅を整数度で指定する。Atlas 0番は浮上実測に基づき1015を使用。下記は `atlas/steer/` での例。通常のRelease成果物とは分ける。
+
+~~~powershell
+cmake --preset Release -B build/Seek -DDUAL_SEEK_WIDTH_DEG=1015
+cmake --build build/Seek
+~~~
+
+機構の幅が不明な場合は標準版で浮上測定する。試験版は `build/Seek/G474_SWCLDvier.bin` を専用の作業用ディレクトリの `build/Release/` に複製し、[更新手順](../../../../doc/firmware_update.md)の `--steer-repo` にその作業用ディレクトリを指定する。試験版の更新に `--build` は付けない。同一バージョンでも構成によりCRC32Cが異なるため両基板を照合する。最初は全輪を浮かせて確認する。
+
 ## ホスト検証・GUI
 
 ```powershell

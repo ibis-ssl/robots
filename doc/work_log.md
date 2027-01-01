@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-02 | [Atlasの負荷追従式初期校正と0番機での検証](work_log/active/2027-01-02-atlas-seek.md) |
 | 2027-01-02 | [Atlas 0番のステア受動負荷観測と浮上・接地比較](work_log/active/2027-01-02-atlas00-steer-load.md) |
 | 2027-01-02 | [Atlasの初期角未知・多回転を維持する外乱推定式の接地校正案](work_log/active/2027-01-02-atlas-steer-observer.md) |
 | 2027-01-02 | [Atlasの接地起動とステアの端探索を分離する案](work_log/active/2027-01-02-atlas-steer-ground.md) |

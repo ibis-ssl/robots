@@ -184,6 +184,9 @@ uint8_t dualDebugCommand(dual_control_t *c,const dual_settings_t *s,const dual_i
   if(op==DBG_SET_DUTY) { g->mode=DBG_DUTY;a->duty_command=(float)signed_value*.001f;a->mode=AXIS_DUTY; }
   else if(op==DBG_INIT) {
     memset(&g->motion,0,sizeof g->motion);
+#if DUAL_SEEK_WIDTH_DEG
+    memset(&g->seek,0,sizeof g->seek);
+#endif
     if(!calibrationMotionStart(&g->motion,false,now,in[i].count,s->axis[i].counts_per_turn)) return DBG_BAD_STATE;
     g->motion.segmented=true;g->motion.duty_limit=g->init_duty;
     g->initialised=false;a->reference_valid=false;g->mode=DBG_INITIALISE;a->mode=AXIS_HOMING;
@@ -204,6 +207,13 @@ void dualDebugTick(dual_control_t *c,const dual_settings_t *s,const dual_input_t
     if(!in[i].magnetic_valid || now-in[i].magnetic_at>=20) { g->result=DBG_SENSOR;dualControlFault(c,DUAL_ERR_SENSOR,(uint8_t)i,now);return; }
     if(g->mode==DBG_INITIALISE || g->mode==DBG_PAUSED) {
       calibration_motion_t *m=&g->motion;
+#if DUAL_SEEK_WIDTH_DEG
+      if(c->gui.source==DBG_ATLAS) {
+        a->duty_command=dualSeekTick(g,&in[i],now,c->last_us);
+        /* 2 kHzで10 msごとに一段上げ、条件が外れれば即時1 Aへ戻す。 */
+        a->current_limit=g->seek.loaded_ticks>=40?1.5f:(g->seek.loaded_ticks>=20?1.25f:1.f);
+      } else
+#endif
       if((c->tick_count&1U)==0) {
         if(m->state==3) m->settling=false;
         a->duty_command=(float)calibrationMotionTick(m,now,in[i].count,in[i].raw)*.001f;
@@ -223,6 +233,10 @@ void dualDebugTick(dual_control_t *c,const dual_settings_t *s,const dual_input_t
       a->reference_count=m->first;a->reference_angle=width*.5f;
       a->angle=a->reference_angle+(float)delta(in[i].count,a->reference_count)*a->rad_per_count;
       float limit=(float)g->angle_duty/1000.0f;
+#if DUAL_SEEK_WIDTH_DEG
+      if(c->gui.source==DBG_ATLAS)a->output=a->duty_command;
+      else
+#endif
       a->output=c->gui.source==DBG_ATLAS ? steeringPosition(g,&s->steering[i],-a->angle,limit)
                                         : position(g,-a->angle,limit);
     } else if(g->mode==DBG_ANGLE) {
@@ -232,7 +246,11 @@ void dualDebugTick(dual_control_t *c,const dual_settings_t *s,const dual_input_t
                                         : position(g,g->target-a->angle,limit);
     }
     float target=g->mode==DBG_INITIALISE?0:g->target;
-    if(fabsf(target-a->angle)<=2*DEG && fabsf(g->velocity)<5) {
+    bool settled=fabsf(target-a->angle)<=2*DEG && fabsf(g->velocity)<5;
+#if DUAL_SEEK_WIDTH_DEG
+    if(c->gui.source==DBG_ATLAS && g->mode==DBG_INITIALISE && !g->motion.settling)settled=false;
+#endif
+    if(settled) {
       if(!g->arriving) { g->arriving=true;g->arrived_at=now; }
       if(now-g->arrived_at>=100) {
         if(g->mode==DBG_INITIALISE) {
