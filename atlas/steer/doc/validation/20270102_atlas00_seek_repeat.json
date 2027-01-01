@@ -1,0 +1,1425 @@
+{
+  "date": "2027-01-02",
+  "setup": "Atlas 0, Steer v7 A7A69858, Main v54, SW7=0, carpet. baseline is previous session. Angles in degrees.",
+  "units": "v is signed approach speed towards stop (deg/s) at last sample >0.5 deg away, peak12 is max in final 12 deg excluding contact, gap in deg. ma is max sampled IPROPI in stopped tail. duty in permille. relief is AB retreat 72 ms after last sample before phase change. Last two events used for span only when followed by centering. In-range final sample does not prove settling.",
+  "runs": {
+    "ground": {
+      "axes": [
+        {
+          "axis": 0,
+          "generation": 1,
+          "phases": "1213",
+          "rows": 735,
+          "isr_max": 10597,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": true,
+          "events": [
+            {
+              "phase": 1,
+              "end": 726.847,
+              "t_ms": 2052,
+              "v": 274.2,
+              "gap": 1.49,
+              "peak12": 375.1,
+              "hold_ms": 36,
+              "ma": 877,
+              "duty": 212,
+              "relief": 0.614,
+              "ab": -781936,
+              "endpoint": "candidate_only",
+              "energy_vs_400": 0.47
+            },
+            {
+              "phase": 2,
+              "end": -120.133,
+              "t_ms": 4380,
+              "v": 432.9,
+              "gap": 3.04,
+              "peak12": 441.5,
+              "hold_ms": 36,
+              "ma": 856,
+              "duty": 166,
+              "relief": 4.047,
+              "ab": 129240,
+              "endpoint": "width_verified",
+              "energy_vs_400": 1.171
+            },
+            {
+              "phase": 1,
+              "end": 894.684,
+              "t_ms": 7140,
+              "v": 412.3,
+              "gap": 4.89,
+              "peak12": 412.3,
+              "hold_ms": 48,
+              "ma": 841,
+              "duty": 198,
+              "relief": 5.151,
+              "ab": -962494,
+              "endpoint": "width_verified",
+              "energy_vs_400": 1.062
+            }
+          ],
+          "ms": 8820,
+          "travel": 3095.48,
+          "width": 1014.817,
+          "start": -387.28,
+          "mid_error": 0.933,
+          "final_ab": -417630,
+          "start_ab": 2,
+          "final_deg": 388.208,
+          "final_speed": 0.0,
+          "final_duty": 0,
+          "peak_ma": 877,
+          "peak_speed": 503.3,
+          "sha256": "b6a94e57d56f5afe78aafef70580a2fe4558f743391b732eaabb92bb47e9cd9f",
+          "json_sha256": "52b1329dba59f8c2df5f51517c2fcb50001ccb7f9bddad22991f65d3510b3710",
+          "ms_since_within_2": 132,
+          "last_350ms_err_deg": [
+            0.814,
+            30.154
+          ]
+        },
+        {
+          "axis": 1,
+          "generation": 1,
+          "phases": "123",
+          "rows": 596,
+          "isr_max": 10597,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": true,
+          "events": [
+            {
+              "phase": 1,
+              "end": 966.519,
+              "t_ms": 2640,
+              "v": 343.2,
+              "gap": 0.6,
+              "peak12": 373.2,
+              "hold_ms": 36,
+              "ma": 797,
+              "duty": 181,
+              "relief": 5.265,
+              "ab": -1039775,
+              "endpoint": "width_verified",
+              "energy_vs_400": 0.736
+            },
+            {
+              "phase": 2,
+              "end": -49.203,
+              "t_ms": 5424,
+              "v": 237.0,
+              "gap": 3.34,
+              "peak12": 246.1,
+              "hold_ms": 48,
+              "ma": 787,
+              "duty": 350,
+              "relief": 7.774,
+              "ab": 52933,
+              "endpoint": "width_verified",
+              "energy_vs_400": 0.351
+            }
+          ],
+          "ms": 7152,
+          "travel": 2489.63,
+          "width": 1015.722,
+          "start": -458.66,
+          "mid_error": -1.436,
+          "final_ab": -491876,
+          "start_ab": 1,
+          "final_deg": 457.222,
+          "final_speed": 0.0,
+          "final_duty": 0,
+          "peak_ma": 797,
+          "peak_speed": 522.4,
+          "sha256": "6c70509115e1aec39f07f34aa13b0bde46e4efcb4b54d0efe5b74c9cf028db55",
+          "json_sha256": "b2b582d25a8b607a6150438298650097a3aa7fb4da7ea268c1815dce811e28bb",
+          "ms_since_within_2": 132,
+          "last_350ms_err_deg": [
+            -18.321,
+            -0.954
+          ]
+        },
+        {
+          "axis": 2,
+          "generation": 1,
+          "phases": "123",
+          "rows": 497,
+          "isr_max": 10594,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": true,
+          "events": [
+            {
+              "phase": 1,
+              "end": 547.018,
+              "t_ms": 1548,
+              "v": 366.9,
+              "gap": 2.26,
+              "peak12": 418.5,
+              "hold_ms": 36,
+              "ma": 847,
+              "duty": 186,
+              "relief": 5.216,
+              "ab": -588477,
+              "endpoint": "width_verified",
+              "energy_vs_400": 0.841
+            },
+            {
+              "phase": 2,
+              "end": -469.76,
+              "t_ms": 4284,
+              "v": 401.1,
+              "gap": 3.53,
+              "peak12": 410.6,
+              "hold_ms": 48,
+              "ma": 837,
+              "duty": 168,
+              "relief": 6.153,
+              "ab": 505367,
+              "endpoint": "width_verified",
+              "energy_vs_400": 1.006
+            }
+          ],
+          "ms": 5964,
+          "travel": 2071.61,
+          "width": 1016.778,
+          "start": -38.63,
+          "mid_error": -0.907,
+          "final_ab": -40579,
+          "start_ab": 2,
+          "final_deg": 37.722,
+          "final_speed": -0.2,
+          "final_duty": 0,
+          "peak_ma": 847,
+          "peak_speed": 490.1,
+          "sha256": "cdb0db0e8d38a74861c39e2495d11ff2e9d1ddc711d196e8d05ce0dd9aea8f8e",
+          "json_sha256": "02fe50698de140667f3c810cfe997038b5fbed41961669d3aca62c44af69dfb1",
+          "ms_since_within_2": 132,
+          "last_350ms_err_deg": [
+            -25.701,
+            -0.872
+          ]
+        },
+        {
+          "axis": 3,
+          "generation": 1,
+          "phases": "123",
+          "rows": 558,
+          "isr_max": 10594,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": true,
+          "events": [
+            {
+              "phase": 1,
+              "end": 747.962,
+              "t_ms": 2064,
+              "v": 382.0,
+              "gap": 3.05,
+              "peak12": 382.0,
+              "hold_ms": 48,
+              "ma": 845,
+              "duty": 236,
+              "relief": 4.763,
+              "ab": -804652,
+              "endpoint": "width_verified",
+              "energy_vs_400": 0.912
+            },
+            {
+              "phase": 2,
+              "end": -264.949,
+              "t_ms": 4812,
+              "v": 340.4,
+              "gap": 1.44,
+              "peak12": 340.4,
+              "hold_ms": 36,
+              "ma": 850,
+              "duty": 266,
+              "relief": 5.936,
+              "ab": 285032,
+              "endpoint": "width_verified",
+              "energy_vs_400": 0.724
+            }
+          ],
+          "ms": 6696,
+          "travel": 2269.92,
+          "width": 1012.911,
+          "start": -241.51,
+          "mid_error": -1.447,
+          "final_ab": -258254,
+          "start_ab": 1,
+          "final_deg": 240.06,
+          "final_speed": 0.0,
+          "final_duty": 0,
+          "peak_ma": 850,
+          "peak_speed": 482.2,
+          "sha256": "3434090117305398eafe86593e56e3f6fe6367aa066331c019e45e94c3c13aa1",
+          "json_sha256": "93dd7a77e0bf46e287886b4008e98f30af6f12a49a665478e6deaf2e43311e84",
+          "ms_since_within_2": 288,
+          "last_350ms_err_deg": [
+            -5.474,
+            -0.929
+          ]
+        }
+      ],
+      "main": {
+        "log_sha256": "f2084ff43a3934505b63c047ed594be08d88e1b98c6ffd4558eab9b141e6c91a",
+        "position_sha256": null,
+        "success": true,
+        "time_ms": 8883,
+        "peak_rpm": 219,
+        "peak_sum_rpm": 431,
+        "drive_ma": [
+          "0,0,0,0"
+        ],
+        "last": "MAIN ms=29768 mode=0 state=0 cal=F esc=F range=F target=0 rpm=0,0,0,0 ma=0,0,0,0 boot=1"
+      }
+    },
+    "asfound": {
+      "axes": [
+        {
+          "axis": 0,
+          "generation": 5,
+          "phases": "123",
+          "rows": 459,
+          "isr_max": 10601,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": true,
+          "events": [
+            {
+              "phase": 1,
+              "end": 356.977,
+              "t_ms": 1068,
+              "v": 458.7,
+              "gap": 4.63,
+              "peak12": 458.7,
+              "hold_ms": 48,
+              "ma": 851,
+              "duty": 195,
+              "relief": 5.261,
+              "ab": -546918,
+              "endpoint": "width_verified",
+              "energy_vs_400": 1.315
+            },
+            {
+              "phase": 2,
+              "end": -657.794,
+              "t_ms": 3828,
+              "v": 421.1,
+              "gap": 3.81,
+              "peak12": 421.1,
+              "hold_ms": 48,
+              "ma": 889,
+              "duty": 185,
+              "relief": 3.165,
+              "ab": 544767,
+              "endpoint": "width_verified",
+              "energy_vs_400": 1.108
+            }
+          ],
+          "ms": 5508,
+          "travel": 1878.68,
+          "width": 1014.771,
+          "start": 150.41,
+          "mid_error": -0.711,
+          "final_ab": -310,
+          "start_ab": -162884,
+          "final_deg": -151.12,
+          "final_speed": -0.2,
+          "final_duty": 0,
+          "peak_ma": 889,
+          "peak_speed": 490.3,
+          "sha256": "c217fce021e6c2fac5e12dac163f559b07a6568fe0ee9859b285c648ef43dd2f",
+          "json_sha256": "630242c66788dd6e3dabb804108cd971fcd56ef7151ea610018c846d7e2cccfc",
+          "ms_since_within_2": 132,
+          "last_350ms_err_deg": [
+            -28.246,
+            -0.711
+          ]
+        },
+        {
+          "axis": 1,
+          "generation": 5,
+          "phases": "123",
+          "rows": 526,
+          "isr_max": 10601,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": true,
+          "events": [
+            {
+              "phase": 1,
+              "end": 463.582,
+              "t_ms": 1404,
+              "v": 394.8,
+              "gap": 1.72,
+              "peak12": 433.6,
+              "hold_ms": 36,
+              "ma": 800,
+              "duty": 196,
+              "relief": 6.053,
+              "ab": -548022,
+              "endpoint": "width_verified",
+              "energy_vs_400": 0.974
+            },
+            {
+              "phase": 2,
+              "end": -552.449,
+              "t_ms": 4224,
+              "v": 409.2,
+              "gap": 2.49,
+              "peak12": 409.2,
+              "hold_ms": 36,
+              "ma": 791,
+              "duty": 213,
+              "relief": 5.356,
+              "ab": 545019,
+              "endpoint": "width_verified",
+              "energy_vs_400": 1.047
+            }
+          ],
+          "ms": 6312,
+          "travel": 1994.49,
+          "width": 1016.031,
+          "start": 44.43,
+          "mid_error": -1.133,
+          "final_ab": -283,
+          "start_ab": -49303,
+          "final_deg": -45.566,
+          "final_speed": 30.9,
+          "final_duty": 109,
+          "peak_ma": 800,
+          "peak_speed": 506.4,
+          "sha256": "1bf62b9cb1cab922b32bdabefddd0aba1e248d4d1846fa34e1406b5472551bc8",
+          "json_sha256": "1af135eb4a8df546b116fd3bea282ce148ef8c44887b3f2f59eb2f2e4834289e",
+          "ms_since_within_2": 480,
+          "last_350ms_err_deg": [
+            -1.596,
+            -0.979
+          ]
+        },
+        {
+          "axis": 2,
+          "generation": 5,
+          "phases": "123",
+          "rows": 510,
+          "isr_max": 10594,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": true,
+          "events": [
+            {
+              "phase": 1,
+              "end": 617.069,
+              "t_ms": 1716,
+              "v": 449.7,
+              "gap": 3.26,
+              "peak12": 449.7,
+              "hold_ms": 48,
+              "ma": 853,
+              "duty": 163,
+              "relief": 5.658,
+              "ab": -548266,
+              "endpoint": "width_verified",
+              "energy_vs_400": 1.264
+            },
+            {
+              "phase": 2,
+              "end": -399.693,
+              "t_ms": 4440,
+              "v": 409.0,
+              "gap": 3.61,
+              "peak12": 430.6,
+              "hold_ms": 48,
+              "ma": 848,
+              "duty": 179,
+              "relief": 7.015,
+              "ab": 545561,
+              "endpoint": "width_verified",
+              "energy_vs_400": 1.046
+            }
+          ],
+          "ms": 6120,
+          "travel": 2141.89,
+          "width": 1016.762,
+          "start": -108.69,
+          "mid_error": -1.19,
+          "final_ab": -73,
+          "start_ab": 115573,
+          "final_deg": 107.498,
+          "final_speed": 0.0,
+          "final_duty": 0,
+          "peak_ma": 853,
+          "peak_speed": 494.3,
+          "sha256": "3f501034c39c1f590bf6afc72c664658e8b3db447c07077043a2f0da34621813",
+          "json_sha256": "1549236f072d1c12d7b9d60d5e2d6c87e23e621be27be855d6d4e4ba5c3218e5",
+          "ms_since_within_2": 120,
+          "last_350ms_err_deg": [
+            -25.16,
+            -0.942
+          ]
+        },
+        {
+          "axis": 3,
+          "generation": 5,
+          "phases": "123",
+          "rows": 513,
+          "isr_max": 10594,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": true,
+          "events": [
+            {
+              "phase": 1,
+              "end": 465.894,
+              "t_ms": 1344,
+              "v": 358.1,
+              "gap": 1.69,
+              "peak12": 480.1,
+              "hold_ms": 36,
+              "ma": 824,
+              "duty": 230,
+              "relief": 4.967,
+              "ab": -546636,
+              "endpoint": "width_verified",
+              "energy_vs_400": 0.801
+            },
+            {
+              "phase": 2,
+              "end": -547.119,
+              "t_ms": 4188,
+              "v": 340.4,
+              "gap": 4.66,
+              "peak12": 340.4,
+              "hold_ms": 48,
+              "ma": 833,
+              "duty": 266,
+              "relief": 4.218,
+              "ab": 543158,
+              "endpoint": "width_verified",
+              "energy_vs_400": 0.724
+            }
+          ],
+          "ms": 6156,
+          "travel": 1987.89,
+          "width": 1013.013,
+          "start": 40.61,
+          "mid_error": -1.462,
+          "final_ab": -166,
+          "start_ab": -45430,
+          "final_deg": -42.075,
+          "final_speed": 0.0,
+          "final_duty": 0,
+          "peak_ma": 833,
+          "peak_speed": 481.3,
+          "sha256": "3b20782d5d8a1c2df0dc47d8ae159aff82f9c775da10e3b9cd547d0eb39ae788",
+          "json_sha256": "cf76a7b6e0068d431b66bf2283bfd076ff2e6c0d5c2f46111db3deea2e8b3feb",
+          "ms_since_within_2": 384,
+          "last_350ms_err_deg": [
+            -1.615,
+            -1.028
+          ]
+        }
+      ],
+      "main": {
+        "log_sha256": "e807b59b304311e157801b318bf22af442fb3c18335bce966951996a63f198c2",
+        "position_sha256": null,
+        "success": false,
+        "time_ms": null,
+        "peak_rpm": 312,
+        "peak_sum_rpm": 527,
+        "drive_ma": [
+          "0,0,0,0"
+        ],
+        "last": "MAIN ms=145921 mode=0 state=7 cal=C esc=F range=0 target=0 rpm=0,0,0,-4 ma=0,0,0,0 boot=1",
+        "outcome": "Fault at 6.34s, G1 oscillating near center"
+      }
+    },
+    "neutral": {
+      "axes": [
+        {
+          "axis": 0,
+          "generation": 1,
+          "phases": "12",
+          "rows": 288,
+          "isr_max": 10596,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": false,
+          "events": [
+            {
+              "phase": 1,
+              "end": 507.965,
+              "t_ms": 1476,
+              "v": 356.5,
+              "gap": 4.75,
+              "peak12": 456.6,
+              "hold_ms": 48,
+              "ma": 850,
+              "duty": 225,
+              "relief": 5.446,
+              "ab": -546467,
+              "endpoint": "single_side_estimate",
+              "energy_vs_400": 0.794
+            }
+          ],
+          "ms": 3456,
+          "travel": 1235.4,
+          "width": null,
+          "start": null,
+          "mid_error": null,
+          "final_ab": 236099,
+          "start_ab": -1,
+          "final_deg": -219.466,
+          "final_speed": -382.0,
+          "final_duty": -152,
+          "peak_ma": 850,
+          "peak_speed": 514.0,
+          "sha256": "ed2079ebf25f31f7ae973bfec137c8ddd294f766c734fbe06e9fe87b7292d874",
+          "json_sha256": "2dce0e7e2db894431ec60f19ef7d722fce560af60a97bb633ae309ae0f84d8b8",
+          "est_initial_from_prev_width": -0.58
+        },
+        {
+          "axis": 1,
+          "generation": 1,
+          "phases": "12",
+          "rows": 288,
+          "isr_max": 10596,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": false,
+          "events": [
+            {
+              "phase": 1,
+              "end": 509.888,
+              "t_ms": 1464,
+              "v": 380.6,
+              "gap": 1.46,
+              "peak12": 435.3,
+              "hold_ms": 36,
+              "ma": 805,
+              "duty": 204,
+              "relief": 6.011,
+              "ab": -548534,
+              "endpoint": "single_side_estimate",
+              "energy_vs_400": 0.905
+            }
+          ],
+          "ms": 3456,
+          "travel": 1234.77,
+          "width": null,
+          "start": null,
+          "mid_error": null,
+          "final_ab": 231160,
+          "start_ab": 1,
+          "final_deg": -214.873,
+          "final_speed": -454.8,
+          "final_duty": -171,
+          "peak_ma": 805,
+          "peak_speed": 505.2,
+          "sha256": "6094c711cee678fc973e288e039e3ac8afbee10c9fcdbdc26393e32432427e3a",
+          "json_sha256": "d31be49c99606a4154eaa1689e4328eb25302e4531c2905ff155b615b885c958",
+          "est_initial_from_prev_width": -1.87
+        },
+        {
+          "axis": 2,
+          "generation": 1,
+          "phases": "12",
+          "rows": 325,
+          "isr_max": 10594,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": false,
+          "events": [
+            {
+              "phase": 1,
+              "end": 509.34,
+              "t_ms": 1440,
+              "v": 353.7,
+              "gap": 0.81,
+              "peak12": 424.3,
+              "hold_ms": 36,
+              "ma": 831,
+              "duty": 158,
+              "relief": 4.67,
+              "ab": -547946,
+              "endpoint": "single_side_estimate",
+              "energy_vs_400": 0.782
+            }
+          ],
+          "ms": 3900,
+          "travel": 1437.77,
+          "width": null,
+          "start": null,
+          "mid_error": null,
+          "final_ab": 450855,
+          "start_ab": -1,
+          "final_deg": -419.091,
+          "final_speed": -363.7,
+          "final_duty": -142,
+          "peak_ma": 831,
+          "peak_speed": 487.8,
+          "sha256": "129fd7698dc7d54b2b180a445ffadf667e0c30ad13a7940b09ba8e7c8b2cb448",
+          "json_sha256": "e10d1bad0398c616c1e7c6b14c9485e5d2a4fdc963ddfe432a2090287f244723",
+          "est_initial_from_prev_width": -0.96
+        },
+        {
+          "axis": 3,
+          "generation": 1,
+          "phases": "12",
+          "rows": 325,
+          "isr_max": 10594,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": false,
+          "events": [
+            {
+              "phase": 1,
+              "end": 508.026,
+              "t_ms": 1536,
+              "v": 475.5,
+              "gap": 2.58,
+              "peak12": 475.5,
+              "hold_ms": 36,
+              "ma": 841,
+              "duty": 350,
+              "relief": 5.47,
+              "ab": -546532,
+              "endpoint": "single_side_estimate",
+              "energy_vs_400": 1.413
+            }
+          ],
+          "ms": 3900,
+          "travel": 1337.79,
+          "width": null,
+          "start": null,
+          "mid_error": null,
+          "final_ab": 345639,
+          "start_ab": -1,
+          "final_deg": -321.288,
+          "final_speed": -423.6,
+          "final_duty": -214,
+          "peak_ma": 841,
+          "peak_speed": 482.2,
+          "sha256": "1ba3810029d3dbab4aae81988f74773d4f03c56b51367b4dcdd26d9d428f7f24",
+          "json_sha256": "72c7ec3cad607095e1a658a53496f63693c5decfc60a028a4b9c05ae72c216cd",
+          "est_initial_from_prev_width": -1.52
+        }
+      ],
+      "main": {
+        "log_sha256": "3758e99e41dd8b2df8e30e7e2085c99185f1222decc7a60b426739bd5289f05e",
+        "position_sha256": null,
+        "success": false,
+        "time_ms": null,
+        "peak_rpm": 358,
+        "peak_sum_rpm": 519,
+        "drive_ma": [
+          "0,0,0,0"
+        ],
+        "last": "MAIN ms=10697 mode=0 state=5 cal=0 esc=F range=0 target=0 rpm=358,157,0,-4 ma=0,0,0,0 boot=1",
+        "final_check": "MAIN ms=33944 mode=0 state=0 cal=0 esc=F range=0 target=0 rpm=0,0,0,0 ma=0,0,0,0 boot=1",
+        "outcome": "Stopped by PC at 3.46s, 358 rpm"
+      }
+    },
+    "offset": {
+      "axes": [
+        {
+          "axis": 0,
+          "generation": 2,
+          "phases": "1",
+          "rows": 66,
+          "isr_max": 10596,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": false,
+          "events": [],
+          "ms": 792,
+          "travel": 271.35,
+          "width": null,
+          "start": null,
+          "mid_error": null,
+          "final_ab": -49931,
+          "start_ab": 241990,
+          "final_deg": 271.354,
+          "final_speed": 440.4,
+          "final_duty": 130,
+          "peak_ma": 484,
+          "peak_speed": 458.5,
+          "sha256": "e7c02116f396913179f7aec6872fc455b56f2dabf26f063a37406f435a57a9d7",
+          "json_sha256": "de43f2a428bd29d20e49de81ce0deeab7dffa221befef75fb6470f7cda65c4ee",
+          "est_initial_from_prev_ab": -225.52
+        },
+        {
+          "axis": 1,
+          "generation": 2,
+          "phases": "1",
+          "rows": 66,
+          "isr_max": 10596,
+          "missed": 0,
+          "overruns": 0,
+          "span_and_final_angle_ok": false,
+          "events": [],
+          "ms": 792,
+          "travel": 261.75,
+          "width": null,
+          "start": null,
+          "mid_error": null,
+          "final_ab": -44860,
+          "start_ab": 236724,
+          "final_deg": 261.745,
+          "final_speed": 345.6,
+          "final_duty": 222,
+          "peak_ma": 703,
+          "peak_speed": 459.0,
+          "sha256": "2b9dca38b4e9f62dfec599520072c87f636d6d7a5ef78e7bcabd8a16c14eab2e",
+          "json_sha256": "b3bbf74cb76a796e9add41789896d03b8ec4ecd30d2f403af895f12fdf948a03",
+          "est_initial_from_prev_ab": -221.92
+        },
+        {
+          "axis": 2,
+          "duplicate_of": "neutral",
+          "json_sha256": "e10d1bad0398c616c1e7c6b14c9485e5d2a4fdc963ddfe432a2090287f244723",
+          "sha256": "129fd7698dc7d54b2b180a445ffadf667e0c30ad13a7940b09ba8e7c8b2cb448",
+          "generation": 1,
+          "events": []
+        },
+        {
+          "axis": 3,
+          "duplicate_of": "neutral",
+          "json_sha256": "72c7ec3cad607095e1a658a53496f63693c5decfc60a028a4b9c05ae72c216cd",
+          "sha256": "1ba3810029d3dbab4aae81988f74773d4f03c56b51367b4dcdd26d9d428f7f24",
+          "generation": 1,
+          "events": []
+        }
+      ],
+      "main": {
+        "log_sha256": "47709f7697ef8cb5e63840811f60fdb99356a510d4ef4ae7866973a779229ae2",
+        "position_sha256": null,
+        "success": false,
+        "time_ms": null,
+        "peak_rpm": 107,
+        "peak_sum_rpm": 222,
+        "drive_ma": [
+          "0,0,0,0"
+        ],
+        "last": "MAIN ms=83078 mode=0 state=0 cal=0 esc=F range=0 target=0 rpm=0,0,0,-8 ma=0,0,0,0 boot=1",
+        "final_check": "MAIN ms=101667 mode=0 state=0 cal=0 esc=F range=0 target=0 rpm=0,-4,0,0 ma=0,0,0,0 boot=1",
+        "outcome": "Stopped by PC after 12s, incomplete traces"
+      }
+    }
+  },
+  "notes": "offset G2/G3 have identical binary observations to neutral, excluded. offset G0/G1 start inferred by AB delta from neutral, using first-stop angle and asfound width. neutral start uses prior width. E ratio assumes same inertia, not impact force.",
+  "source_revision": "cee99c354eee15960a43975072f0e5674078ad48",
+  "evidence": {
+    "asfound_G1": {
+      "columns": [
+        "us",
+        "deg",
+        "deg_s",
+        "duty_permille",
+        "ma",
+        "phase",
+        "init_limit_ma"
+      ],
+      "rows": [
+        [
+          5807969,
+          -46.9988,
+          43.7,
+          155,
+          713,
+          3,
+          1500
+        ],
+        [
+          5819969,
+          -46.5303,
+          36.0,
+          157,
+          722,
+          3,
+          1500
+        ],
+        [
+          5831969,
+          -46.1361,
+          32.8,
+          160,
+          799,
+          3,
+          1500
+        ],
+        [
+          5843969,
+          -45.6751,
+          29.7,
+          162,
+          725,
+          3,
+          1500
+        ],
+        [
+          5855969,
+          -45.504,
+          -19.5,
+          0,
+          28,
+          3,
+          1000
+        ],
+        [
+          5867969,
+          -46.0125,
+          -37.9,
+          15,
+          38,
+          3,
+          1500
+        ],
+        [
+          5879970,
+          -46.1268,
+          1.4,
+          43,
+          179,
+          3,
+          1500
+        ],
+        [
+          5891970,
+          -46.0562,
+          8.1,
+          88,
+          379,
+          3,
+          1500
+        ],
+        [
+          5903970,
+          -45.8182,
+          10.2,
+          110,
+          490,
+          3,
+          1500
+        ],
+        [
+          5915970,
+          -45.6714,
+          25.3,
+          148,
+          624,
+          3,
+          1500
+        ],
+        [
+          5927970,
+          -45.518,
+          -25.3,
+          0,
+          24,
+          3,
+          1000
+        ],
+        [
+          5939970,
+          -45.9753,
+          -33.0,
+          0,
+          20,
+          3,
+          1500
+        ],
+        [
+          5951970,
+          -46.0794,
+          0.9,
+          39,
+          149,
+          3,
+          1500
+        ],
+        [
+          5963970,
+          -45.9986,
+          11.2,
+          83,
+          366,
+          3,
+          1500
+        ],
+        [
+          5975970,
+          -45.7792,
+          13.5,
+          111,
+          506,
+          3,
+          1500
+        ],
+        [
+          5987970,
+          -45.5301,
+          20.9,
+          139,
+          629,
+          3,
+          1500
+        ],
+        [
+          5999970,
+          -45.6574,
+          -39.5,
+          0,
+          28,
+          3,
+          1000
+        ],
+        [
+          6011970,
+          -46.0199,
+          -21.6,
+          16,
+          51,
+          3,
+          1500
+        ],
+        [
+          6023970,
+          -46.0292,
+          1.9,
+          50,
+          203,
+          3,
+          1500
+        ],
+        [
+          6035970,
+          -45.8954,
+          15.3,
+          94,
+          392,
+          3,
+          1500
+        ],
+        [
+          6047970,
+          -45.6435,
+          20.9,
+          112,
+          506,
+          3,
+          1500
+        ],
+        [
+          6059970,
+          -45.412,
+          20.2,
+          0,
+          6,
+          3,
+          1000
+        ],
+        [
+          6071970,
+          -45.8192,
+          -33.5,
+          0,
+          22,
+          3,
+          1000
+        ],
+        [
+          6083970,
+          -46.0181,
+          -4.4,
+          20,
+          57,
+          3,
+          1500
+        ],
+        [
+          6095970,
+          -45.9781,
+          6.7,
+          64,
+          270,
+          3,
+          1500
+        ],
+        [
+          6107970,
+          -45.8052,
+          20.0,
+          107,
+          435,
+          3,
+          1500
+        ],
+        [
+          6119970,
+          -45.5245,
+          17.9,
+          117,
+          531,
+          3,
+          1500
+        ],
+        [
+          6131970,
+          -45.5868,
+          -34.2,
+          0,
+          23,
+          3,
+          1000
+        ],
+        [
+          6143970,
+          -45.9465,
+          -23.5,
+          0,
+          15,
+          3,
+          1500
+        ],
+        [
+          6155970,
+          -46.0051,
+          1.2,
+          38,
+          145,
+          3,
+          1500
+        ],
+        [
+          6167970,
+          -45.9158,
+          10.9,
+          82,
+          335,
+          3,
+          1500
+        ],
+        [
+          6179970,
+          -45.6621,
+          27.2,
+          107,
+          462,
+          3,
+          1500
+        ],
+        [
+          6191970,
+          -45.4315,
+          16.3,
+          133,
+          598,
+          3,
+          1000
+        ],
+        [
+          6203970,
+          -45.7876,
+          -33.7,
+          0,
+          22,
+          3,
+          1000
+        ],
+        [
+          6215970,
+          -46.0023,
+          -7.2,
+          17,
+          49,
+          3,
+          1500
+        ],
+        [
+          6227970,
+          -45.98,
+          3.3,
+          57,
+          230,
+          3,
+          1500
+        ],
+        [
+          6239970,
+          -45.8229,
+          16.5,
+          101,
+          425,
+          3,
+          1500
+        ],
+        [
+          6251970,
+          -45.4845,
+          28.4,
+          111,
+          491,
+          3,
+          1500
+        ],
+        [
+          6263970,
+          -45.69,
+          -35.3,
+          0,
+          27,
+          3,
+          1000
+        ],
+        [
+          6275970,
+          -45.979,
+          -16.7,
+          15,
+          25,
+          3,
+          1500
+        ],
+        [
+          6287970,
+          -45.9874,
+          1.4,
+          45,
+          175,
+          3,
+          1500
+        ],
+        [
+          6299970,
+          -45.8731,
+          11.9,
+          90,
+          360,
+          3,
+          1500
+        ],
+        [
+          6311970,
+          -45.5663,
+          30.9,
+          109,
+          470,
+          3,
+          1500
+        ]
+      ]
+    },
+    "neutral_G3": {
+      "columns": [
+        "us",
+        "deg",
+        "deg_s",
+        "duty_permille",
+        "ma",
+        "phase",
+        "init_limit_ma"
+      ],
+      "rows": [
+        [
+          1403969,
+          467.1748,
+          362.5,
+          350,
+          732,
+          1,
+          1500
+        ],
+        [
+          1415969,
+          471.5845,
+          411.3,
+          349,
+          728,
+          1,
+          1500
+        ],
+        [
+          1427969,
+          476.249,
+          383.4,
+          349,
+          727,
+          1,
+          1500
+        ],
+        [
+          1439969,
+          480.986,
+          380.9,
+          349,
+          720,
+          1,
+          1500
+        ],
+        [
+          1451969,
+          485.762,
+          389.5,
+          349,
+          725,
+          1,
+          1500
+        ],
+        [
+          1463969,
+          490.8996,
+          472.2,
+          347,
+          714,
+          1,
+          1500
+        ],
+        [
+          1475969,
+          495.6979,
+          359.5,
+          346,
+          728,
+          1,
+          1500
+        ],
+        [
+          1487969,
+          500.0575,
+          357.6,
+          350,
+          724,
+          1,
+          1500
+        ],
+        [
+          1499969,
+          505.4479,
+          475.5,
+          345,
+          709,
+          1,
+          1500
+        ],
+        [
+          1511969,
+          508.2533,
+          -46.5,
+          350,
+          841,
+          1,
+          1500
+        ],
+        [
+          1523969,
+          508.0255,
+          0.0,
+          350,
+          794,
+          1,
+          1500
+        ],
+        [
+          1535969,
+          508.0255,
+          0.0,
+          350,
+          794,
+          1,
+          1500
+        ],
+        [
+          1547969,
+          508.0014,
+          -6.0,
+          0,
+          0,
+          2,
+          1000
+        ],
+        [
+          1559969,
+          506.2371,
+          -167.3,
+          0,
+          0,
+          2,
+          1000
+        ],
+        [
+          1571969,
+          504.2841,
+          -154.5,
+          0,
+          0,
+          2,
+          1000
+        ],
+        [
+          1583969,
+          503.1194,
+          -73.7,
+          0,
+          0,
+          2,
+          1000
+        ],
+        [
+          1595969,
+          502.6053,
+          -27.7,
+          0,
+          0,
+          2,
+          1000
+        ],
+        [
+          1607969,
+          502.5551,
+          -0.2,
+          0,
+          0,
+          2,
+          1000
+        ],
+        [
+          1619969,
+          502.5542,
+          -0.2,
+          0,
+          0,
+          2,
+          1000
+        ]
+      ]
+    }
+  },
+  "simulated_timeout": {
+    "input": "INIT every 100 ms up to 300 ms, then again from 900 ms. COAST at 1200 ms, INIT at 1300 ms. No physical motor.",
+    "result": [
+      "0 0.0 state=2 valid=1 consumed=1 output=0.000",
+      "200 100.0 state=2 valid=1 consumed=1 output=0.091",
+      "400 200.0 state=2 valid=1 consumed=1 output=0.154",
+      "600 300.0 state=2 valid=1 consumed=1 output=0.214",
+      "800 400.0 state=2 valid=1 consumed=1 output=0.275",
+      "1000 500.0 state=2 valid=1 consumed=1 output=0.335",
+      "1200 600.0 state=2 valid=1 consumed=1 output=0.350",
+      "1400 700.0 state=2 valid=1 consumed=1 output=0.350",
+      "1599 799.5 state=2 valid=1 consumed=1 output=0.350",
+      "1600 800.0 state=0 valid=0 consumed=1 output=0.000",
+      "1800 900.0 state=0 valid=1 consumed=1 output=0.000",
+      "2000 1000.0 state=0 valid=1 consumed=1 output=0.000",
+      "2200 1100.0 state=0 valid=1 consumed=1 output=0.000",
+      "2400 1200.0 state=0 valid=1 consumed=0 output=0.000",
+      "2600 1300.0 state=2 valid=1 consumed=1 output=0.000",
+      "2800 1400.0 state=2 valid=1 consumed=1 output=0.091"
+    ],
+    "source_sha256": "2f9c2afa4f52083b93c0291c75cd38d9adea4c0dab090bd17b571077b719bff9"
+  }
+}
