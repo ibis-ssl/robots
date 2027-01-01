@@ -2,6 +2,7 @@
 
 ここは小さい検証要約・重要なログ抜粋をGitで保管する場所。試験全体の説明は [履歴記録](../records/README.md) に置く。
 
+- [2027-01-02 Atlas 0番の整定境界修正](20270102_atlas00_stop_center_v9.json)にv9の両試行、停止診断、原本ハッシュを収録。[2回目の軌跡](20270102_atlas00_stop_center_v9.png)・[評価](../../../../doc/work_log/active/2027-01-02-atlas-stop-center.md)。
 - [2027-01-02 Atlas 0番の停止送信確認と中立復帰](20270102_atlas00_stop_center.json)にv8の軸別計測値、再送回数と原本ハッシュを収録。[軌跡](20270102_atlas00_stop_center.png)・[評価](../../../../doc/work_log/active/2027-01-02-atlas-stop-center.md)。
 - [2027-01-02 Atlas 0番の校正停止と再始動](20270102_atlas00_seek_isolation.json)にMainの保持値、無駆動時のCAN送信状態、原本ハッシュを収録。[切り分けと中立復帰の比較](../../../../doc/work_log/active/2027-01-02-atlas-seek-isolation.md)。
 - [2027-01-02 Atlas 0番の接地校正の再現性](20270102_atlas00_seek_repeat.json)に端の進入速度、停止付近の観測、再始動の模擬結果と原本ハッシュを収録。[比較図](20270102_atlas00_seek_repeat.png)・[評価](../../../../doc/work_log/active/2027-01-02-atlas-seek-repeat.md)。

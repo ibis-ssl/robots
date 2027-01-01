@@ -123,7 +123,7 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
   }
   float error=center?(diff(count,m->first)-m->neutral)*scale:0;
   float direction=center?(error>0?1.f:-1.f):(m->state==1?1.f:-1.f);
-  /* 許容域に入ったら通電を止め、速度と連続静止時間は通常と同じ条件で確認。 */
+  /* ±2度は整定の判定だけに使う。境界を跨いでも通常の位置制御を続ける。 */
   if(center) {
     if(!p->near_center && fabsf(error)<=2.f) {
       p->near_center=true;
@@ -133,11 +133,8 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
     m->settling=fabsf(error)<=2.f;
   }
   if(center && m->settling) {
-    p->center_target=0;
-    g->steering_integral=0;
     p->progress_at=now;
     p->mark=count;
-    return 0;
   }
   /* 往復振動で猶予を延長しない。中立では絶対誤差の減少だけを数える。 */
   float progress=center?fabsf((diff(p->mark,m->first)-m->neutral)*scale)-fabsf(error)
@@ -167,10 +164,13 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
   if(center) {
     /* 通常位置制御への指令を400度/秒で中立まで送る。 */
     if(fabsf(speed)>500.f) { g->steering_integral=0;return 0; }
-    if(p->center_target*error<0)
+    if(m->settling) {
+      /* 静摩擦対策の先行量を滑らかに解消。中立を越えて押し続けない。 */
+      p->center_target=direction*fmaxf(0.f,fminf(direction*p->center_target-.05f,fabsf(error)));
+    } else if(p->center_target*error<0)
       p->center_target-=copysignf(fminf(.2f,fabsf(p->center_target)),p->center_target);
     /* Ki=0でも静摩擦で止まった場合に限り、指令を100度/秒、最大5度先行。
-       実角が許容域に入った時点で補正・積分とも消去する。 */
+       位置制御のゲイン・不感帯・最小Dutyは通常と同じ。 */
     else if(fabsf(error)<8.f && fabsf(speed)<20.f && stuck>=8U)
       p->center_target=direction*fminf(5.f,fabsf(p->center_target)+.05f);
     p->center_error=p->center_target+error;

@@ -62,9 +62,8 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
     float limit=c.axis[0].current_limit;
     assert(fabsf(duty)<=.35001f && limit<=1.5f && !c.axis[1].output);
     dual_debug_axis_t *axis=&c.gui.axis[0];
-    if(axis->seek.position_active) {
+    if(axis->seek.position_active && !axis->initialised) {
       assert(axis->motion.state==3 && !axis->motion.paused);
-      assert(fabs(x)>1.9f);
       saw_position=true;
       if(axis->seek.center_target*x<0) {
         assert(fabsf(axis->seek.center_target)<=5.f);
@@ -303,7 +302,53 @@ static void initDeliveryTests(void) {
   initDelivery(7,4,1);
   initDelivery(7,5,0);
 }
+/* G1の整定中に実測した約±0.04°の揺れを、±2°の両側で入力。
+   相3と通常角度指令の出力が同じで、完了境界で駆動が断続しないこと。 */
+static void centerBoundary(void) {
+  for(int sign=-1;sign<=1;sign+=2) {
+    dual_settings_t s;
+    dualSettingsDefaults(&s);
+    dual_control_t c;
+    dualControlInit(&c,&s,0);
+    dual_input_t in[2]={0};
+    c.gui.source=DBG_ATLAS;
+    dual_debug_axis_t *g=c.gui.axis;
+    g->mode=DBG_INITIALISE;
+    g->motion.counts_per_turn=s.axis[0].counts_per_turn;
+    g->motion.state=g->seek.phase=3;
+    g->motion.first=-(int32_t)(DUAL_SEEK_WIDTH_DEG*.5f*s.axis[0].counts_per_turn/360.f);
+    g->motion.neutral=-g->motion.first;
+    g->motion.second=-g->motion.first;
+    g->seek.progress_at=200;
+    c.gui.axis[1].mode=DBG_ANGLE;
+    c.gui.axis[1].angle_duty=350;
+    c.gui.axis[1].realtime=true;
+    for(unsigned k=0;k<80;k++) {
+      uint32_t now=200+k/2;
+      c.gui.lease_at=now;
+      c.last_us=k*500;
+      int32_t count=(int32_t)lroundf(sign*(k%24<12?1.96f:2.04f)*s.axis[0].counts_per_turn/360.f);
+      if(!k) {
+        g->motion.count=g->seek.mark=count;
+        g->previous_count=c.gui.axis[1].previous_count=count;
+        for(unsigned j=0;j<4;j++)g->seek.previous[j]=count;
+      }
+      for(unsigned j=0;j<2;j++) {
+        in[j].count=count;
+        in[j].current_valid=in[j].magnetic_valid=true;
+        in[j].magnetic_at=now;
+        in[j].adc_sequence=k;
+        in[j].adc_us=c.last_us;
+      }
+      c.axis[1].angle=-count*(6.28318530718f/s.axis[0].counts_per_turn);
+      dualDebugTick(&c,&s,in,now);
+      assert(!c.error && sign*c.axis[1].output>0.f);
+      assert(fabsf(c.axis[0].output-c.axis[1].output)<.0001f);
+    }
+  }
+}
 int main(void) {
+  centerBoundary();
   initDeliveryTests();
   travelLimits();
   currentStep();

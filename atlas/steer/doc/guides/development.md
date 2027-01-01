@@ -32,7 +32,7 @@ cmake --preset Release -B build/Seek -DDUAL_SEEK_WIDTH_DEG=1015
 cmake --build build/Seek
 ~~~
 
-[v8の中立復帰](../fw_spec.md#中立復帰の位置制御アプリv8)で[v7の1.5 A固定試験](../fw_spec.md#初期校正中の電流上限固定試験アプリv7)を続ける場合は別ディレクトリを使う。段階式では `DUAL_SEEK_FIXED_1500=OFF`（既定）を維持し、キャッシュの混用を避ける。
+[v9の整定判定](../fw_spec.md#中立の整定判定アプリv9)で[v7の1.5 A固定試験](../fw_spec.md#初期校正中の電流上限固定試験アプリv7)を続ける場合は別ディレクトリを使う。段階式では `DUAL_SEEK_FIXED_1500=OFF`（既定）を維持し、キャッシュの混用を避ける。
 
 ~~~powershell
 cmake --preset Release -B build/Seek1500 -DDUAL_SEEK_WIDTH_DEG=1015 -DDUAL_SEEK_FIXED_1500=ON
