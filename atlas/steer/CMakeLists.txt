@@ -29,6 +29,7 @@ project(${CMAKE_PROJECT_NAME})
 set(DUAL_SEEK_WIDTH_DEG "0" CACHE STRING "Experimental Atlas velocity homing: mechanism stroke in degrees, 0 keeps standard homing")
 option(DUAL_SEEK_FIXED_1500 "Experimental Atlas homing with fixed 1.5 A drive limit" OFF)
 set(DUAL_SEEK_FIXED_MA "0" CACHE STRING "Atlas homing current in mA: 0 (staged), 1500 or 1800")
+set(DUAL_SEEK_TRIP_MA "1000" CACHE STRING "Experimental homing ADC cutoff in mA (1000 or 1800)")
 if(DUAL_SEEK_FIXED_1500)
     if(NOT DUAL_SEEK_FIXED_MA STREQUAL "0")
         message(FATAL_ERROR "Use only one fixed homing current option")
@@ -41,11 +42,15 @@ endif()
 if(NOT DUAL_SEEK_FIXED_MA STREQUAL "0" AND DUAL_SEEK_WIDTH_DEG STREQUAL "0")
     message(FATAL_ERROR "Fixed current requires experimental Atlas homing")
 endif()
+if(NOT DUAL_SEEK_TRIP_MA STREQUAL "1000" AND
+   NOT (DUAL_SEEK_TRIP_MA STREQUAL "1800" AND DUAL_SEEK_FIXED_MA STREQUAL "1500"))
+    message(FATAL_ERROR "The 1800 mA ADC cutoff requires a fixed 1500 mA homing command. Otherwise use 1000 mA.")
+endif()
 if(NOT DUAL_SEEK_WIDTH_DEG MATCHES "^(0|[1-9][0-9][0-9][0-9]?)$")
     message(FATAL_ERROR "Invalid homing width")
 endif()
 if(NOT DUAL_SEEK_WIDTH_DEG STREQUAL "0")
-    message(WARNING "Experimental Atlas homing enabled for ${DUAL_SEEK_WIDTH_DEG} degrees")
+    message(WARNING "Experimental Atlas homing enabled for ${DUAL_SEEK_WIDTH_DEG} degrees, fixed=${DUAL_SEEK_FIXED_MA} mA, ADC cutoff=${DUAL_SEEK_TRIP_MA} mA")
 endif()
 option(DUAL_NO_MOTOR_TEST "Passive CAN/UART/LED bring-up with hard motor inhibit" OFF)
 message(STATUS "V4 no-motor diagnostics: ${DUAL_NO_MOTOR_TEST}")
@@ -96,6 +101,7 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE OFW_VERSION_ONLY)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     DUAL_SEEK_WIDTH_DEG=${DUAL_SEEK_WIDTH_DEG}
     DUAL_SEEK_FIXED_MA=${DUAL_SEEK_FIXED_MA}
+    DUAL_SEEK_TRIP_MA=${DUAL_SEEK_TRIP_MA}
     DUAL_NO_MOTOR_TEST=$<BOOL:${DUAL_NO_MOTOR_TEST}>
 )
 

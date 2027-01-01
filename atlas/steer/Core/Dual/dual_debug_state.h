@@ -8,6 +8,12 @@
 #ifndef DUAL_SEEK_FIXED_MA
 #define DUAL_SEEK_FIXED_MA 0
 #endif
+#ifndef DUAL_SEEK_TRIP_MA
+#define DUAL_SEEK_TRIP_MA 1000
+#endif
+#if DUAL_SEEK_TRIP_MA != 1000 && !(DUAL_SEEK_TRIP_MA == 1800 && DUAL_SEEK_FIXED_MA == 1500)
+#error Unsupported Atlas homing ADC cutoff
+#endif
 #if DUAL_SEEK_FIXED_MA && (!DUAL_SEEK_WIDTH_DEG || (DUAL_SEEK_FIXED_MA != 1500 && DUAL_SEEK_FIXED_MA != 1800))
 #error Unsupported fixed Atlas homing current
 #endif

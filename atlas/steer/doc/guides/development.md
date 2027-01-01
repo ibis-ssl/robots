@@ -41,7 +41,14 @@ cmake --preset Release -B build/Seek1800 -DDUAL_SEEK_WIDTH_DEG=1015 -DDUAL_SEEK_
 cmake --build build/Seek1800
 ~~~
 
-機構の幅が不明な場合は標準版で浮上測定する。試験版は `build/Seek/G474_SWCLDvier.bin`（固定試験は `build/Seek1500/G474_SWCLDvier.bin` または `build/Seek1800/G474_SWCLDvier.bin`） を専用の作業用ディレクトリの `build/Release/` に複製し、[更新手順](../../../../doc/firmware_update.md)の `--steer-repo` にその作業用ディレクトリを指定する。試験版の更新に `--build` は付けない。同一バージョンでも構成によりCRC32Cが異なるため両基板を照合する。最初は全輪を浮かせて確認する。
+上記の構成はADC保護閾値が既定の1000 mA。[v12の指定1.5 A・保護1.8 A](../fw_spec.md#校正の電流指定と過電流停止アプリv12)は専用ディレクトリで次のように作る。ビルド時に fixed=1500 mA、ADC cutoff=1800 mA が表示されることを確認する。
+
+~~~powershell
+cmake --preset Release -B build/Seek1500Trip1800 -DDUAL_SEEK_WIDTH_DEG=1015 -DDUAL_SEEK_FIXED_MA=1500 -DDUAL_SEEK_TRIP_MA=1800
+cmake --build build/Seek1500Trip1800
+~~~
+
+機構の幅が不明な場合は標準版で浮上測定する。試験版は `build/Seek/G474_SWCLDvier.bin`（固定試験は `build/Seek1500/`、`build/Seek1800/`、`build/Seek1500Trip1800/` の選択した構成の同名ファイル） を専用の作業用ディレクトリの `build/Release/` に複製し、[更新手順](../../../../doc/firmware_update.md)の `--steer-repo` にその作業用ディレクトリを指定する。試験版の更新に `--build` は付けない。同一バージョンでも構成によりCRC32Cが異なるため両基板を照合する。最初は全輪を浮かせて確認する。
 
 ## ホスト検証・GUI
 

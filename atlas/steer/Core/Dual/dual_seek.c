@@ -73,7 +73,8 @@ float dualSeekTick(dual_debug_axis_t *g,const dual_input_t *in,uint32_t now,uint
   int32_t count=in->count;
   if(m->state<1 || m->state>3)return fail(g,2,SEEK_BAD_PHASE);
   if(!in->current_valid || !isfinite(in->current) || in->current<0)return fail(g,2,SEEK_ADC_INVALID);
-  if(in->current>1.f)return fail(g,2,SEEK_OVERCURRENT);
+  /* 設定電流とは独立に、丸め前のADC電流で毎周期判定する。 */
+  if(in->current>DUAL_SEEK_TRIP_MA/1000.f)return fail(g,2,SEEK_OVERCURRENT);
   if(us-in->adc_us>=1000U)return fail(g,2,SEEK_ADC_STALE);
   if(p->sampled && in->adc_sequence-p->sequence!=1U)return fail(g,2,SEEK_ADC_GAP);
   if(!p->sampled)p->min_count=p->max_count=m->origin;

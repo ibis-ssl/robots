@@ -53,7 +53,7 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
     if(k==500 && fault==OVERSPEED)in[0].count-=1000;
     if(k==500 && fault==OLD_ADC)in[0].adc_us-=1500;
     if(k==500 && fault==DROPOUT)in[0].adc_sequence++;
-    if(k==500 && fault==OVERCURRENT)in[0].current=1.1f;
+    if(k==500 && fault==OVERCURRENT)in[0].current=DUAL_SEEK_TRIP_MA/1000.f+.1f;
     if(k==500 && fault==OFF)request[0]=ATLAS_COAST;
     if((k%100)==0 && (fault!=STALE || k<500))
       assert(dualAtlasReceive(&a,&c,&s,in,0x350,request,2,now,now));
@@ -358,6 +358,27 @@ static void centerBoundary(void) {
     }
   }
 }
+static void checkTrip(float current,unsigned expected) {
+  for(unsigned phase=1;phase<=3;phase++) {
+    dual_debug_axis_t g={0};
+    g.motion.state=phase;
+    g.motion.counts_per_turn=360000;
+    dual_input_t in={.current_valid=true,.current=current,.adc_us=500};
+    assert(dualSeekTick(&g,&in,0,500)==0);
+    assert(g.seek.failure==expected && g.motion.state==(expected?9:phase));
+  }
+}
+
+static void tripBoundary(void) {
+  const float trip=DUAL_SEEK_TRIP_MA==1800?1.8f:1.f;
+  checkTrip(nextafterf(trip,0.f),0);
+  checkTrip(trip,0);
+  checkTrip(nextafterf(trip,2.f),SEEK_OVERCURRENT);
+  checkTrip(1.0087732076644897f,DUAL_SEEK_TRIP_MA==1800?0:SEEK_OVERCURRENT);
+  checkTrip(NAN,SEEK_ADC_INVALID);
+  checkTrip(-.01f,SEEK_ADC_INVALID);
+}
+
 static void faultRecord(void) {
   dual_control_t c={0};
   dual_input_t in[2]={0};
@@ -368,7 +389,8 @@ static void faultRecord(void) {
   g->motion.counts_per_turn=360000;
   in[1]=(dual_input_t){.current_valid=true,.current=.98f,.current_raw=1824,.adc_sequence=99,.adc_us=5400};
   dualObserverBeforeAcquire(in);
-  in[1].current=1.0001f;in[1].current_raw=1861;in[1].adc_us=5900;in[1].adc_sequence++;
+  const unsigned raw=DUAL_SEEK_TRIP_MA==1800?3350:1861;
+  in[1].current=DUAL_SEEK_TRIP_MA/1000.f+.0001f;in[1].current_raw=raw;in[1].adc_us=5900;in[1].adc_sequence++;
   assert(!dualSeekTick(g,&in[1],6,c.last_us));
   assert(g->motion.state==9 && g->motion.reason==2 && g->seek.failure==SEEK_OVERCURRENT);
   dualObserverFault(&c,in,DUAL_ERR_HOME,1,6);
@@ -379,11 +401,12 @@ static void faultRecord(void) {
   uint32_t w[OBS_FAULT_WORDS];
   for(unsigned i=0;i<OBS_FAULT_WORDS;i++)assert(dualObserverRead(1,OBS_FAULT_BASE+i,&w[i]));
   assert(w[0]==0x464c5401U && w[1]==0x03010004U && w[2]==33 && w[3]==6 && w[4]==6000);
-  assert((w[5]&65535U)==0x0202 && w[8]==65536+1861 && w[12]==65536+1824);
+  assert((w[5]&65535U)==0x0202 && w[8]==65536+raw && w[12]==65536+1824);
   assert(w[10]==100 && w[11]==5900 && w[14]==99 && w[15]==5400);
   assert(dualObserverRead(0,OBS_FAULT_BASE+1,&w[0]) && w[0]==0x00010004U);
 }
 int main(void) {
+  tripBoundary();
   centerBoundary();
   initDeliveryTests();
   travelLimits();
