@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-02 | [Atlas 0番のMain v50・v51でマウス距離と実加速度を比較](work_log/active/2027-01-02-atlas00-mouse-validation.md) |
 | 2027-01-02 | [Atlas 0番の加速度別手動走行とMain v51のマウス距離換算2倍補正](work_log/active/2027-01-02-atlas00-mouse-scale.md) |
 | 2027-01-02 | [Atlas 0番のMain v50・Power v2更新と手動走行用Vision・マウス同時計測](work_log/active/2027-01-02-atlas00-manual-vision.md) |
 | 2027-01-01 | [Orion 7番の0.36 m/sまでの直線往復と速度別の位置誤差](work_log/active/2027-01-01-orion7-speed36.md) |
