@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-02 | [Atlas 0番の接地校正中に電流上限を1.5 Aに固定する試験](work_log/active/2027-01-02-atlas-seek-fixed-limit.md) |
 | 2027-01-02 | [Atlas 0番の両方向の途中停止を考慮した初期校正](work_log/active/2027-01-02-atlas-both-ends.md) |
 | 2027-01-02 | [Atlas 0番のG1再失速と角度ごとの負荷](work_log/active/2027-01-02-atlas-g1-stall.md) |
 | 2027-01-02 | [Atlas 0番のRTT初期校正エラー音と通常更新手順](work_log/active/2027-01-02-atlas-rtt-quiet.md) |

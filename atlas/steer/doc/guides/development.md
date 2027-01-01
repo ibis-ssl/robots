@@ -32,7 +32,14 @@ cmake --preset Release -B build/Seek -DDUAL_SEEK_WIDTH_DEG=1015
 cmake --build build/Seek
 ~~~
 
-機構の幅が不明な場合は標準版で浮上測定する。試験版は `build/Seek/G474_SWCLDvier.bin` を専用の作業用ディレクトリの `build/Release/` に複製し、[更新手順](../../../../doc/firmware_update.md)の `--steer-repo` にその作業用ディレクトリを指定する。試験版の更新に `--build` は付けない。同一バージョンでも構成によりCRC32Cが異なるため両基板を照合する。最初は全輪を浮かせて確認する。
+[v7の1.5 A固定試験](../fw_spec.md#初期校正中の電流上限固定試験アプリv7)は別ディレクトリを使う。段階式では `DUAL_SEEK_FIXED_1500=OFF`（既定）を維持し、キャッシュの混用を避ける。
+
+~~~powershell
+cmake --preset Release -B build/Seek1500 -DDUAL_SEEK_WIDTH_DEG=1015 -DDUAL_SEEK_FIXED_1500=ON
+cmake --build build/Seek1500
+~~~
+
+機構の幅が不明な場合は標準版で浮上測定する。試験版は `build/Seek/G474_SWCLDvier.bin`（固定試験は `build/Seek1500/G474_SWCLDvier.bin`） を専用の作業用ディレクトリの `build/Release/` に複製し、[更新手順](../../../../doc/firmware_update.md)の `--steer-repo` にその作業用ディレクトリを指定する。試験版の更新に `--build` は付けない。同一バージョンでも構成によりCRC32Cが異なるため両基板を照合する。最初は全輪を浮かせて確認する。
 
 ## ホスト検証・GUI
 

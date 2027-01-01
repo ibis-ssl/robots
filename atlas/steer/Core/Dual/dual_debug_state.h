@@ -5,6 +5,9 @@
 #ifndef DUAL_SEEK_WIDTH_DEG
 #define DUAL_SEEK_WIDTH_DEG 0
 #endif
+#ifndef DUAL_SEEK_FIXED_1500
+#define DUAL_SEEK_FIXED_1500 0
+#endif
 #if DUAL_SEEK_WIDTH_DEG
 #if DUAL_SEEK_WIDTH_DEG < 612 || DUAL_SEEK_WIDTH_DEG > 1068
 #error Unsupported Atlas steering stroke

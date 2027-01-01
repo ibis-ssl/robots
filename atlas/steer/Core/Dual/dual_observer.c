@@ -97,7 +97,7 @@ void dualObserverTick(const dual_control_t *c,const dual_input_t in[2],
     unsigned mode=g->mode==DBG_PAUSED?DBG_INITIALISE:g->mode;
     if(c->gui.source!=DBG_ATLAS || (mode!=DBG_INITIALISE && mode!=DBG_ANGLE))mode=0;
     bool starting=false;
-#if DUAL_SEEK_WIDTH_DEG
+#if DUAL_SEEK_WIDTH_DEG && !DUAL_SEEK_FIXED_1500
     starting=mode==DBG_INITIALISE && !g->seek.running && g->seek.loaded_ticks>=20;
 #endif
     sample(&trace[i],&c->axis[i],&in[i],mode,mode==DBG_INITIALISE?g->motion.state:0,

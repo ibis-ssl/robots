@@ -6,8 +6,19 @@
 #define DEG 0.01745329252f
 static int32_t delta(int32_t a,int32_t b) { return (int32_t)((uint32_t)a-(uint32_t)b); }
 static float clamp(float v,float limit) { return v>limit?limit:(v< -limit?-limit:v); }
+/* 校正中の一時的な電流上限を他のモードに引き継がない。 */
+static void resetSeekCurrent(dual_control_t *c,unsigned i) {
+#if DUAL_SEEK_WIDTH_DEG
+  unsigned mode=c->gui.axis[i].mode;
+  if(c->gui.source==DBG_ATLAS && (mode==DBG_INITIALISE || mode==DBG_PAUSED))
+    c->axis[i].current_limit=DUAL_DEFAULT_CURRENT_A;
+#else
+  (void)c;(void)i;
+#endif
+}
 void dualDebugAbort(dual_control_t *c) {
   for(unsigned i=0;i<2;i++) {
+    resetSeekCurrent(c,i);
     dual_trial_t *t=&c->axis[i].trial;
     t->allow_continuous=false;
     t->continuous=false;
@@ -15,6 +26,7 @@ void dualDebugAbort(dual_control_t *c) {
   memset(&c->gui,0,sizeof c->gui);
 }
 static void stopAxis(dual_control_t *c,unsigned i,uint32_t now,uint8_t reason) {
+  resetSeekCurrent(c,i);
   dual_debug_axis_t *g=&c->gui.axis[i];
   if((g->mode==DBG_INITIALISE || g->mode==DBG_PAUSED) && calibrationMotionInProgress(&g->motion)) { g->initialised=false; calibrationMotionAbort(&g->motion,1); }
   g->mode=DBG_IDLE;g->arriving=false;g->realtime=false;g->steering_integral=0;
@@ -24,6 +36,7 @@ static void stopAxis(dual_control_t *c,unsigned i,uint32_t now,uint8_t reason) {
 void dualDebugLimit(dual_control_t *c,unsigned i,uint32_t now) {
   dual_debug_axis_t *g=&c->gui.axis[i];
   if(g->mode==DBG_INITIALISE) {
+    resetSeekCurrent(c,i);
     calibrationMotionPause(&g->motion,2);g->mode=DBG_PAUSED;c->axis[i].output=0;
   } else stopAxis(c,i,now,TRIAL_LIMIT);
 }
@@ -210,8 +223,13 @@ void dualDebugTick(dual_control_t *c,const dual_settings_t *s,const dual_input_t
 #if DUAL_SEEK_WIDTH_DEG
       if(c->gui.source==DBG_ATLAS) {
         a->duty_command=dualSeekTick(g,&in[i],now,c->last_us);
+#if DUAL_SEEK_FIXED_1500
+        /* 初期校正の駆動中は失速時も同じ上限。待機・反転・停止時には残さない。 */
+        a->current_limit=a->duty_command!=0.f?1.5f:DUAL_DEFAULT_CURRENT_A;
+#else
         /* 2 kHzで10 msごとに一段上げ、条件が外れれば即時1 Aへ戻す。 */
         a->current_limit=g->seek.loaded_ticks>=40?1.5f:(g->seek.loaded_ticks>=20?1.25f:1.f);
+#endif
       } else
 #endif
       if((c->tick_count&1U)==0) {

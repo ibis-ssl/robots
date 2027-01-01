@@ -67,7 +67,16 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
     if(fault==BACK_OFFLINE && backed)request[0]=ATLAS_COAST;
     assert(axis->seek.contacts<=4);
     if(last_phase!=axis->motion.state) { last_phase=axis->motion.state;start_ticks=high_ticks=0; }
-    if(limit>1.001f && !c.error) {
+    if(DUAL_SEEK_FIXED_1500) {
+      if(limit!=(duty!=0.f?1.5f:DUAL_DEFAULT_CURRENT_A))printf("fault %d tick %u err %d limit %.2f duty %.3f mode %u\n",fault,k,c.error,limit,duty,axis->mode);
+      assert(limit==(duty!=0.f?1.5f:DUAL_DEFAULT_CURRENT_A));
+      assert(c.axis[1].current_limit==DUAL_DEFAULT_CURRENT_A);
+      if(duty!=0.f) {
+        assert(axis->mode==DBG_INITIALISE);
+        saw_high=true;
+        if(!axis->seek.running)started_high=true;
+      }
+    } else if(limit>1.001f && !c.error) {
       assert(axis->mode==DBG_INITIALISE && fabsf(duty)>=.22f);
       if(axis->seek.running)assert(fabsf(axis->seek.previous_speed)>20.f);
       else {
@@ -168,7 +177,7 @@ static int simulate(float stroke,float start,float gain,float drag,float lag,uns
 static int run(float stroke,float start,float gain,float drag,float lag,unsigned fault) {
   return simulate(stroke,start,gain,drag,lag,fault,2.25);
 }
-/* 負荷を模擬した一定速から急停止し、2 msの速度窓以内に1 Aへ戻る。 */
+/* 急停止後、段階式は2 ms以内に1 A、固定式は駆動を切るまで1.5 A。 */
 static void currentStep(void) {
   dual_settings_t s;
   dualSettingsDefaults(&s);
@@ -195,7 +204,9 @@ static void currentStep(void) {
     dualAtlasAfterTick(&a,&c,in,now);
     assert(!c.error);
     if(k==430)assert(c.axis[0].current_limit==1.5f);
-    if(k<=200 || k>=434)assert(c.axis[0].current_limit==1.f);
+    if(DUAL_SEEK_FIXED_1500) {
+      assert(c.axis[0].current_limit==(k<200?1.f:1.5f));
+    } else if(k<=200 || k>=434)assert(c.axis[0].current_limit==1.f);
   }
 }
 /* 1度1024 count。区間の停止中も累積上限の直前は許可し、境界で打ち切る。 */
@@ -259,5 +270,5 @@ int main(void) {
     assert(simulate(stroke,992.22f-stroke*.5f,4500,.1f,.012f,RETRY_OK,6.06));
     assert(simulate(stroke,977.61f-stroke*.5f,4500,.1f,.012f,RETRY_OK,5.83));
   }
-  assert(passed==total && peak<800 && saw_mid && saw_high);
+  assert(passed==total && peak<800 && (saw_mid!=DUAL_SEEK_FIXED_1500) && saw_high);
 }
