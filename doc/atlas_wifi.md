@@ -1,21 +1,56 @@
-# Atlasの無線とUSB給電の切り替え案
+# AtlasのUSB給電と無線の選択
 
-[機体SBCの概要](sbc_operations.md)・[内蔵と外付けの比較結果](work_log/active/2027-01-02-atlas00-wifi-compare.md)
-
-**検討段階。** 現行のAtlas 0番は内蔵Wi-Fiで起動する。TX20Uのドライバーは一時試験のみ。以下の自動選択は未導入。
+[機体SBCの概要](sbc_operations.md)・[起動判定の試験](work_log/active/2027-01-02-atlas00-usb-role.md)・[内蔵と外付けの比較結果](work_log/active/2027-01-02-atlas00-wifi-compare.md)
 
 ## 給電経路とデータ接続
 
-| 使い方 | USB 2.0端子① | USB 3.1端子② | Wi-Fi候補 |
-| --- | --- | --- | --- |
-| 開発用USB給電 | Device／Sinkで給電 | 空き | 内蔵 |
-| 開発用USB給電と外付け無線 | Device／Sinkで給電 | TX20U | 内蔵、認識したTX20U |
-| 機体から給電 | 役割不明時はDeviceを維持 | TX20Uまたは空き | 内蔵、認識したTX20U |
-| 機体から給電し、②をカメラに使う | ①のHost動作と給電方向の検証が必要 | カメラ | 現状は内蔵。①の外付けは手動試験のみ |
+**給電元を変えるときは、先にシャットダウンし、電源を切って元の給電を外す。機体とUSBから同時に給電しない。** 機体給電時に①へPC・充電器・給電するハブをつながない。Device表示中でも電源ラインは分離されない。
 
-[Radxaの端子説明](https://docs.radxa.com/en/cubie/a7z/hardware-use/type-c)にあるHost固定のオーバーレイは、①を開発時の電源入力に兼用する構成には採用しない。[機体側の給電とVBUS配線](../atlas/hardware/a7z/Pinout.md#保護と給電)を確認する。ドングルが見えないことを根拠に給電方向を反転させない。
+| 起動条件 | USB 2.0端子① | USB 3.1端子② |
+| --- | --- | --- |
+| 開発用USB給電、A7Z単体 | 給電入力に使用。Deviceのまま | 空きまたはTX20U |
+| 機体給電、Mainから有効な帰還あり | 起動時にHost。TX20Uなどの周辺機器用 | カメラ、TX20Uまたは空き |
+| Mainが応答しない、電圧不明、条件不一致 | 役割を操作しない。標準起動はDevice | 変更しない |
 
-[Allwinner A733のUSB仕様](https://docs.allwinnertech.com/docs/soc/a733-aiot-linux/software-development/linux-driver-development/allwinner-developer-guide-linux-usb2-zh/)にはPMU検出によるOTGの設定がある。0番の設定は `usb_port_type=0`、`usb_detect_type=2`、`usb_detect_mode=2`。実行時のOTG切り替え試験で再起動が起きたため、起動時OTGは未評価。次の確認はシリアルコンソールと復旧方法を用意し、電源入力時、機体給電で空き、機体給電で周辺機器接続の各起動を分ける。CC・VBUS、カーネルログ、抜き差し時の役割と再起動の有無を確認する。通常の状態確認には `otg_role` だけを読む。
+0番ではUSBの役割を起動時に一度だけ選ぶ。無線は内蔵を使う。外付け無線のドライバー、自動接続、無線の切り替えは別の作業で、今回のサービスは行わない。
+
+### 給電の判定に使える条件
+
+[Radxa V2.00回路図の13ページ](https://dl.radxa.com/cubie/a7z/docs/hw/radxa_cubie_a7z_schematic_v2.00.pdf#page=13)では、J16のVBUSはFB2経由でVCC5V0_SYSにつながり、CC1とCC2は固定のプルダウン。電圧の有無やType-Cの役割表示から給電元を区別できない。[機体側の配線](../atlas/hardware/a7z/Pinout.md#保護と給電)も確認する。
+
+**USB給電時はA7Z単体で、Mainと機体電源が動くのは機体給電時だけ**という配線・運用を個体ごとに確認した場合だけ導入する。USB給電中もMainが稼働する構成、通電中に給電元を変更する構成には使えない。その場合は独立した給電元検出と逆流防止を備える必要がある。
+
+### 起動時の選択
+
+[サービス](../atlas/sbc/atlas-usb2-role.service)は中継の起動後に[判定処理](../atlas/sbc/usb2_role.py)を1回実行する。SPIを開くのは従来どおり中継だけで、判定側は指令を送らない。
+
+1. 機種・プロファイル・対象カーネルとUSB0のDevice固定設定を照合する。UDCが未接続でガジェットもない場合だけ進む。
+2. `atlas-spi.service` 内でSPI2を開く帰還プロセスとUDPソケットを照合し、ローカルで[帰還を購読](../specs/common/feedback_subscription.md)する。約15秒以内に[Atlasの帰還](../specs/common/feedback_packet.md)の同期・長さ・CRC、Mainの送信連番、機体電圧が判定条件を連続して満たすことを確認する。電圧範囲は6S機の識別用で、走行可否や充電の判断には使わない。
+3. 中継の同一性・帰還の鮮度・USB未使用を再確認し、条件を満たした場合だけ `usb_host` を1回読み出し、`otg_role` で照合する。タイムアウト時は変更しない。以後、通信断・機器の抜き差し・中継の再起動による再判定は行わない。
+
+[RadxaのHost固定手順](https://docs.radxa.com/en/cubie/a7z/hardware-use/type-c)はUSB給電と兼用する0番には適用しない。**このカーネルで `usb_otg` を読み出さない。** Device固定起動では自動検出処理の初期化が行われない。sysfsの `usb_*` を一括で読まない。
+
+### 導入と確認
+
+稼働中の0番には導入済み。対象はRadxa Cubie A7Z、Linux `6.6.98-8-aw2511`、標準のDevice起動とAtlas SPI中継。別のカーネルでは適合確認を行うまで判定処理が操作を見送る。SBC上のrobotsルートで、上記の配線条件を満たす個体だけに次回起動から有効にする。
+
+```sh
+sudo install -D -o root -g root -m 0644 atlas/sbc/usb2_role.py /usr/local/libexec/atlas-usb2-role.py
+sudo install -o root -g root -m 0644 atlas/sbc/atlas-usb2-role.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable atlas-usb2-role.service
+```
+
+起動後に次を確認する。サービスは一度正常終了すると `active (exited)` になる。これは判定の完了を示す。選択した役割はログと `otg_role` で確認する。
+
+```sh
+journalctl -b -u atlas-usb2-role.service -o short-monotonic
+cat /sys/devices/platform/soc@3000000/10.usbc0/otg_role
+lsusb -t
+systemctl is-active atlas-spi.service
+```
+
+判定だけを確認する場合は `sudo python3 -I /usr/local/libexec/atlas-usb2-role.py`。Hostへ変更済みなら何もしない。自動判定を取りやめるときは `sudo systemctl disable atlas-usb2-role.service` を実行し、安全に電源を切った後、次の起動で標準のDeviceに戻ったことを確認する。サービスの停止だけでは現在の役割は戻らない。
 
 ## 認識済みの無線を選ぶ手順案
 

@@ -1,0 +1,22 @@
+# 機体とUSBの給電が排他で、USB給電時にMainが動かない個体だけで有効化する。
+[Unit]
+Description=Atlas Cubie A7Z USB 2.0 role at boot
+After=atlas-spi.service
+ConditionPathExists=/sys/devices/platform/soc@3000000/10.usbc0/otg_role
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/atlas-usb2-role.py --apply
+TimeoutStartSec=22
+RemainAfterExit=yes
+Restart=no
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

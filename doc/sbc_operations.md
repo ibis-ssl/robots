@@ -2,7 +2,7 @@
 
 OrionはRaspberry Pi CM4とUART、AtlasはRadxa Cubie A7ZとSPI2を使います。[構成別設定](../cm4/deploy/profiles/)と[機体番号](../SETUP.md)を確認してください。両機種とも機体上の設置先は `~/robots` です。
 
-Atlasでは `atlas-spi.service` から[UDPとSPIの中継](bridge.md#cubie-a7zの指令と帰還)を起動します。[FW更新](firmware_update.md)ではMainのJ15とCAN1を使います。Cubie A7ZのUSB給電との併用については[無線選択の検討状況](atlas_wifi.md)を参照してください。
+Atlasでは `atlas-spi.service` から[UDPとSPIの中継](bridge.md#cubie-a7zの指令と帰還)を起動します。[FW更新](firmware_update.md)ではMainのJ15とCAN1を使います。Cubie A7ZのUSB給電との併用については[USBの起動判定と無線選択案](atlas_wifi.md)を参照してください。
 
 ## 文書の責務と参照方向
 

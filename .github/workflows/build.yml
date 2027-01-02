@@ -34,7 +34,7 @@ jobs:
         run: ./cm4/build.sh
       - name: 配備・復旧・帰還の単体試験
         run: |
-          python3 -m unittest cm4.deploy.test_install host.lib.fleet.test_profiles \
+          python3 -m unittest cm4.deploy.test_install atlas.sbc.test_usb2_role host.lib.fleet.test_profiles \
             host.lib.fleet.test_ssh host.lib.feedback.test_receiver host.lib.feedback.test_packet_layout
       - name: OrionとAtlasのFW更新の模擬試験
         working-directory: cm4/firmware
