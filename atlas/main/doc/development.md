@@ -1,15 +1,10 @@
 # 開発手順
 
-Windows PowerShellを使います。着手時のGit操作はrobotsのルートで、基板用のコマンドは `atlas/main/` で実行します。ソース、文書、スクリプトはUTF-8で保存します。
-
 ## 着手時の確認
 
-```powershell
-git status --short --branch
-git submodule status --recursive
-```
+[共通の着手時確認](../../../doc/git_rules.md#着手時の確認)を済ませ、[基板FWの共通条件](../../../doc/board_rules.md#全基板)と[Atlas Mainの条件](../../../doc/board_rules.md#atlas-main)、[実装・検証計画](implementation_plan.md)と対象の仕様を確認します。
 
-変更対象と既存差分を確認し、[実装・検証計画](implementation_plan.md)と関係する仕様を参照します。実機試験の前に、構成・対象基板・確認内容・ログの保存先を決めます。入口と引数は[開発スクリプト](../Script/README.md)と[PCツール](../Tool/README.md)を参照してください。
+以下の基板用コマンドはWindows PowerShellで `atlas/main/` から実行します。ソース、文書、スクリプトはUTF-8で保存します。実機試験前には構成・対象基板・確認内容・ログの保存先を決めます。入口と引数は[開発スクリプト](../Script/README.md)と[PCツール](../Tool/README.md)を参照してください。
 
 ## PCツールの開発基準
 
@@ -30,7 +25,7 @@ uv run --locked python -m unittest discover -s Tests -p test_main_rtt_gui.py
 
 ## 共通仕様リポジトリ
 
-robotsのルートで `git submodule update --init specs` を実行する。[共通仕様](../../../specs/README.md)の変更は[共通の開発手順](../../../doc/development.md#仕様と実装文書の更新)に従う。以降の基板用コマンドは `atlas/main/` から実行する。
+[specsの取得と照合](../../../doc/git_rules.md#specsの取得と照合)と[共通仕様との管理境界](specs_migration.md)を確認します。共通契約を変えるときは[specsの変更](../../../doc/git_rules.md#specsの変更)に従います。
 
 ## Atlas／C610の結合確認
 
@@ -169,7 +164,7 @@ VS Codeでこのフォルダーを開き、F12で定義、Shift+F12で参照、C
 3. `USER CODE BEGIN`／`USER CODE END`内のユーザーコードが保持されたことを確認します。
 4. ルート`CMakeLists.txt`のbin／hex生成設定と、`Script/`、`doc/`、`.vscode/`が保持されたことを確認します。
 5. DebugとReleaseを`-Rebuild`付きでビルドします。
-6. Git管理下では`git diff`を確認し、意図しない生成差分や設定変更がないか確認します。
+6. [変更内容の確認](../../../doc/git_rules.md#robotsの変更)では、意図しない生成差分や設定変更がないか確認します。
 
 CubeMXが管理するファイルを直接変更する場合は、再生成で消える箇所かどうかを確認します。ユーザーコードは[コード階層](architecture.md)に従って`Application/`へ配置し、起動処理などとの接続にはUSER CODEブロックを使用します。追加ファイルはルート`CMakeLists.txt`から登録します。再生成後は`Application/`とそのビルド登録、および生成ピン定義との整合も確認します。
 
@@ -177,7 +172,7 @@ CubeMXが管理するファイルを直接変更する場合は、再生成で�
 
 | 変更範囲 | 確認する内容 |
 |---|---|
-| 文書のみ | ローカルリンク・見出し・コマンド引数、`git diff --check` |
+| 文書のみ | [文書の整備と検査](../../../doc/documentation_rules.md#入口と検査)、コマンド引数と生成物の照合 |
 | FW・ドライバ・通信形式 | 対象構成のビルド、該当するHALモック。実機依存の結果は検証記録へ残す |
 | CMake・ツールチェーン・生成設定 | Debug／Releaseのクリーンビルド、必要に応じてキャッシュのない構成、生成差分とELF／map |
 | 実機のCAN・モーター動作 | [結合手順](atlas_bringup.md#実機結合の手順)に沿い、無駆動観測・各輪の操舵・四輪走行・停止を段階的に確認 |

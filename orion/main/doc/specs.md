@@ -25,6 +25,6 @@ specsの目次・関連仕様本文 → 各repoの実装・操作の詳細
 
 ## 取得と更新
 
-robotsのルートで `git submodule update --init specs` を実行する。変更時は[共通の開発手順](../../../doc/development.md#仕様と実装文書の更新)に従い、specsの作業ブランチからPRを作る。マージ後のコミットをrobotsから参照する。未実装案は `specs/proposals/` に置く。
+[specsの取得と照合](../../../doc/git_rules.md#specsの取得と照合)で対象版を確認する。変更内容に応じて[定義元を選び](../../../doc/development.md#仕様と実装文書の更新)、共通契約を変えるときは[specsの変更手順](../../../doc/git_rules.md#specsの変更)を使う。
 
 [基板別の開発ルール](../../../doc/board_rules.md)・[記録と整理](../../../doc/work_log_rules.md)・[作業ログ](../../../doc/work_log.md)

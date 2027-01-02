@@ -2,8 +2,9 @@
 
 - 作業日　2026-12-26
 - セットアップ　robots e1b1ff5、specs e488e3e、Windows、PowerShell、Python 3.13.5。実機・FWの変更なし。
+- 保管理由　8基板の旧記録の統合が完了し、FWの適用条件と記録先を再整理したため
 
-[作業ログ一覧](../../work_log.md)
+[保管一覧](README.md)
 
 ## 作業記録
 

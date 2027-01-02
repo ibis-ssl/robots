@@ -1,6 +1,6 @@
 # AtlasSubBoard_V1
 
-[基板別の開発ルール](../../doc/board_rules.md)・[記録と整理](../../doc/work_log_rules.md)・[作業ログ](../../doc/work_log.md)・[保管一覧](../../doc/work_log/archive/README.md)
+[FW共通](../../doc/board_rules.md#全基板)・[対象基板の条件](../../doc/board_rules.md#atlas-sub)・[開発の進め方](../../doc/development.md)・[記録と整理](../../doc/work_log_rules.md)・[作業ログ](../../doc/work_log.md)・[保管一覧](../../doc/work_log/archive/README.md)
 
 STM32G431（Flash 32 KB 設定）、HSE 8 MHz、SYSCLK 160 MHz。AtlasSubBoard_V1 の基板に合わせたドリブラー制御と光学センサーのファームウェア。Orion_F303_sub の機能と G474_Orion_main のフレーム形式を参照した。通常運用にはCANブートローダーを使用する。
 

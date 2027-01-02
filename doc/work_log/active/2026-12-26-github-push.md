@@ -3,6 +3,8 @@
 - 作業日　2026-12-26
 - セットアップ　Windows開発PC、Git、robots `dc42b46`、AtlasHardware `91b065a`、OrionHardware `ba2c4b1`。実機・FW・基板設計の変更なし。
 
+> STEPの登録元と統合時の判断を参照できる。現行の[Gitの手順](../../git_rules.md)と[HW資料の編集先](../../hardware_rules.md)はそれぞれの定義元を参照する。
+
 [作業ログ一覧](../../work_log.md)
 
 ## 作業記録

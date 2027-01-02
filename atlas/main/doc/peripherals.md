@@ -1,6 +1,6 @@
 # CAN・IMU・OLEDの取得と診断
 
-2026-10-08のユーザー指定により、CANにはrobots相当のダミー、IMUには旧Orionと同じ機器、I2CにはSH1106の128x64 OLEDが接続されているものとして実装した。参照した旧Orionのソースは現在 [can_ibis.c](../../../orion/main/Core/Src/can_ibis.c) と [icm20602_spi.c](../../../orion/main/Core/Src/icm20602_spi.c) にある。実装と実機検証結果を区別し、結果は[開発手順](records/development_history.md)へ記録する。
+2026-10-08のユーザー指定により、CANにはrobots相当のダミー、IMUには旧Orionと同じ機器、I2CにはSH1106の128x64 OLEDが接続されているものとして実装した。参照した旧Orionのソースは現在 [can_ibis.c](../../../orion/main/Core/Src/can_ibis.c) と [icm20602_spi.c](../../../orion/main/Core/Src/icm20602_spi.c) にある。実装と実機検証結果を区別し、結果は[共通の個別ログ](../../../doc/work_log_rules.md#基板の記録)に残す。
 
 ## CAN受信
 

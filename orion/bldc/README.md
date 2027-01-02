@@ -1,6 +1,6 @@
 # Orion_F303_BLDC
 
-[基板別の開発ルール](../../doc/board_rules.md)・[記録と整理](../../doc/work_log_rules.md)・[作業ログ](../../doc/work_log.md)・[保管一覧](../../doc/work_log/archive/README.md)
+[FW共通](../../doc/board_rules.md#全基板)・[対象基板の条件](../../doc/board_rules.md#orion-bldc)・[開発の進め方](../../doc/development.md)・[記録と整理](../../doc/work_log_rules.md)・[作業ログ](../../doc/work_log.md)・[保管一覧](../../doc/work_log/archive/README.md)
 
 やめちまえ電流ベクトル制御  
 

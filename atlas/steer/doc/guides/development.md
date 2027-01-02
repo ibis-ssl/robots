@@ -2,7 +2,7 @@
 
 [基板別の開発ルール](../../../../doc/board_rules.md)・[記録と整理](../../../../doc/work_log_rules.md)・[作業ログ](../../../../doc/work_log.md)
 
-リポジトリルートのPowerShellで実行する。FWはC11、CMake/Ninja/Arm GCC。GUI/CLIはPython、`uv run`を使う。
+[着手時の確認](../../../../doc/git_rules.md#着手時の確認)と[ステアFWの試験条件](../../../../doc/board_rules.md#atlasステア)を確認する。以下のコマンドは特記がなければPowerShellで `atlas/steer/` から実行する。FWはC11、CMake/Ninja/Arm GCC。GUI/CLIはPython、`uv run`を使う。
 旧1ステアの[開発記録](../archive/single_axis/development.md)は参考専用。現行コードは`Core/Dual/`とV4用`Boot/`。
 
 ## ビルド条件を明示する
@@ -25,7 +25,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Script/build.ps1 -Configurat
 
 ## 初期校正のビルド
 
-標準のDebug／Releaseは[一定Dutyの端探索と校正専用の電流設定](../fw_spec.md#標準の初期校正アプリv13)を使用する。構成変更時は `cmake --fresh --preset Release` でキャッシュを作り直し、更新元は `build/Release/` にする。校正条件を変更したときは、最初に全輪を浮かせて動作を確認する。
+標準のDebug／Releaseは[一定Dutyの端探索と校正専用の電流設定](../fw_spec.md#標準の初期校正)を使用する。構成変更時は `cmake --fresh --preset Release` でキャッシュを作り直し、更新元は `build/Release/` にする。校正条件を変更したときは、最初に全輪を浮かせて動作を確認する。
 
 ## ホスト検証・GUI
 
@@ -93,6 +93,6 @@ OFW対応ブートを導入する場合は基板ごとにST-Linkで `Script/init
 GUI/CLIの永続ログは既定で `%LOCALAPPDATA%/dual-debug/logs/`、UART別受信は指定先へ保存する。[ログ手順](logging.md)を参照。
 FWバックアップ・ST-Link排他/所有記録は`Script/log/`、補助ツールの従来ログは`Tool/log/`等に残る。
 既存の測定記録は元の場所に保全する。配置は[Script](../../Script/README.md)と[Tool](../../Tool/README.md)を参照。
-実機試験にはFWコミット、ビルド条件、対象軸、設定、ログ、結果、残課題を残す。
+実機試験は[基板の記録](../../../../doc/work_log_rules.md#基板の記録)に沿って条件、結果と残課題を残す。
 
-文書の更新時は `uv run python Script/check_docs.py` でリンクと主要なプロトコル値を確認する。
+文書の更新時は[共通の文書検査](../../../../doc/documentation_rules.md#入口と検査)と[ステアの文書検査](../README.md#更新の確認)を行う。

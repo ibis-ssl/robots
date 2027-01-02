@@ -1,6 +1,6 @@
 # Atlasの基板資料
 
-詳細は [AtlasHardware](https://github.com/ibis-ssl/AtlasHardware) の `PCB/` を参照してください。基板の設計・修正は [KiCAD_Projects](https://github.com/ChikuwaRobo/KiCAD_Projects) で行います。
+詳細は [AtlasHardware](https://github.com/ibis-ssl/AtlasHardware) の `PCB/` を参照してください。設計・修正時は[HWの参照先と編集先](../../doc/hardware_rules.md#参照先と編集先)と[物理配置の表示条件](../../doc/hardware_rules.md#配置検討の表示ルール)を確認してください。
 
 設計元のフォルダは [AtlasHardware の基板一覧](https://github.com/ibis-ssl/AtlasHardware#基板プロジェクト)で確認できます。Main は `Atlas/mother_4steer_v3/`（ローカル管理）、Sub は `Atlas/AtlasSubBoard_V1/` です。IR は `Atlas没/AtlasIR_LED_V1/` の参考資料です。
 

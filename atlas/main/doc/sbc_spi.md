@@ -19,7 +19,7 @@ Mainで方位とマウスの世界座標変位が計算される。マウスは[
 
 C610のエンコーダー差分を4輪別に積算する。受信間隔が8 msを超えた場合や半回転以上の可能性がある場合は積算をつながず、世代を更新する。Radxaで操舵角と積算値から車輪速度・矛盾度が計算され、Vision観測後の移動量が位置に加算される。値の有効条件は[共通仕様](../../../specs/common/feedback_packet.md#atlasの移動計測)を参照する。
 
-入力元の優先順位は既存のRTT優先と250 msの鮮度判定を使う。RTTの失効後は新たなSBC指令から上位入力を選ぶ。[操舵初期化キャリブレーション](../../../specs/common/control_packet.md#atlasの操舵初期化キャリブレーション)はSBC入力の立ち上がりを監視し、RTTの初期化キャリブレーションと同じ開始条件を使う。継続と中止は[停止判定](../../../specs/common/safety_stop.md#atlasの操舵初期化キャリブレーション)に従う。SW7=0～2の[極座標手動操作](atlas_bringup.md#j13で極座標手動操作)は専用フラグ付きMode 3または[Mode 5 A1](../../../specs/common/control_modes.md#four_wheel_steering_target_mode-5)を使う。各輪速度形式は通信確認専用。通常AI指令からの走行は未実装。[FW更新](atlas_update.md)・[実装・検証計画](implementation_plan.md)
+入力元の優先順位は既存のRTT優先と250 msの鮮度判定を使う。RTTの失効後は新たなSBC指令から上位入力を選ぶ。[操舵初期化キャリブレーション](../../../specs/common/control_packet.md#atlasの操舵初期化キャリブレーション)はSBC入力の立ち上がりを監視し、RTTの初期化キャリブレーションと同じ開始条件を使う。継続と中止は[停止判定](../../../specs/common/safety_stop.md#atlasの操舵初期化キャリブレーション)に従う。SW7=0～2の[極座標手動操作](atlas_bringup.md#spiで極座標手動操作)は専用フラグ付きMode 3または[Mode 5 A1](../../../specs/common/control_modes.md#four_wheel_steering_target_mode-5)を使う。各輪速度形式は通信確認専用。通常AI指令からの走行は未実装。[FW更新](atlas_update.md)・[実装・検証計画](implementation_plan.md)
 
 ## 通信断と自動再起動
 

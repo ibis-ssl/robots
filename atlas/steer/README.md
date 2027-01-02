@@ -1,12 +1,10 @@
 # G474_SWCLDvier — 2ステア駆動
 
-[基板別の開発ルール](../../doc/board_rules.md)・[記録と整理](../../doc/work_log_rules.md)・[作業ログ](../../doc/work_log.md)・[保管一覧](../../doc/work_log/archive/README.md)
+[FW共通](../../doc/board_rules.md#全基板)・[対象基板の条件](../../doc/board_rules.md#atlasステア)・[開発の進め方](../../doc/development.md)・[記録と整理](../../doc/work_log_rules.md)・[作業ログ](../../doc/work_log.md)・[保管一覧](../../doc/work_log/archive/README.md)
 
+**現行の対象はDualDCMotorDriver_V4のM0/M1、1基板2ステアです。** 旧1ステア構成は参考資料として保存し、現行の配線・通信・設定・運転手順には使いません。
 
-2026-11-18：FWは[Atlas CAN](doc/can_protocol.md)へ変更済み。旧駆動RPC向けPCツールは新FWの駆動に未対応。
-**現行仕様はDualDCMotorDriver_V4のM0/M1、1基板2ステア駆動。** 旧1ステア構成は参考資料として保存し、現行の配線・通信・設定・運転手順には使用しない。
-
-Atlas通常CANの初期化キャリブレーションでは、原点探索・中立移動ともに各軸の電流上限は保存値と1.5 Aの小さい方、Duty上限は20%。[初期化キャリブレーションの仕様](doc/fw_spec.md)
+通常CANで初期化するときは[ステアFWの探索・中立復帰・過電流保護](doc/fw_spec.md#標準の初期校正)を確認してください。[通常の操舵指令](doc/can_protocol.md)とは電流とDutyの設定方法が異なります。
 
 - [全体像・文書一覧](doc/overview.md)
 - [現行FW仕様](doc/fw_spec.md) / [開発・更新手順](doc/guides/development.md)
@@ -14,13 +12,9 @@ Atlas通常CANの初期化キャリブレーションでは、原点探索・中
 - [次回の作業一覧](doc/implementation_plan.md) / [ログ採取](doc/guides/logging.md)
 - [ツール配置](Tool/README.md) / [Build・Flash入口](Script/README.md)
 - [旧1ステア参考資料](doc/archive/single_axis/README.md)
-- [ロボット共通仕様 specs](../../specs/README.md) / [Atlasの責務・互換設計](../../specs/common/atlas_can.md) / [MainFWのCAN詳細](https://github.com/ibis-ssl/4WS_MainFW/blob/main/doc/design/atlas_can.md)
+- [ロボット共通仕様 specs](../../specs/README.md) / [Atlasの責務・互換設計](../../specs/common/atlas_can.md) / [MainFWのCAN詳細](../main/doc/design/atlas_can.md)
 
-共通仕様はGit submoduleで参照する。取得後に以下を実行する。
-
-```powershell
-git submodule update --init --recursive
-```
+[共通仕様の取得と照合](../../doc/git_rules.md#specsの取得と照合)はrobotsのルートで行います。次の操作は `atlas/steer/` から実行します。
 
 ```powershell
 uv run dual-debug-gui

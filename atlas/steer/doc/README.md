@@ -18,7 +18,7 @@
 
 ## 正本と参照
 
-- 上位の意味・責務・安全・互換性は[specs](../../../specs/README.md)で管理する。AtlasのCAN ID・DLC・byte配置・周期・バス割当・キャリブレーション転送は[MainFWの接続仕様案](https://github.com/ibis-ssl/4WS_MainFW/blob/main/doc/design/atlas_can.md)と[ID一覧](https://github.com/ibis-ssl/4WS_MainFW/blob/main/doc/design/atlas_can_ids.csv)を正本とする。ステアFWは同じ仕様を参照し、ID表を複製しない。電源の既存契約は[Orion CAN](../../../specs/common/orion_can.md)を維持する。
+- 上位の意味・責務・安全・互換性は[specs](../../../specs/README.md)で管理する。AtlasのCAN ID・DLC・byte配置・周期・バス割当・キャリブレーション転送は[MainFWの接続仕様](../../main/doc/design/atlas_can.md)と[ID一覧](../../main/doc/design/atlas_can_ids.csv)を正本とする。ステアFWは同じ仕様を参照し、ID表を複製しない。電源の既存契約は[Orion CAN](../../../specs/common/orion_can.md)を維持する。
 - 本FWの保護・出力条件・設定値は [FW仕様](fw_spec.md)、現在の実装wire形式と新しい共通契約への対応差は [CAN](can_protocol.md) と [RPC](dual_v4_debug_rpc.md) で記録する。
 - 手順では数値を再定義しない。入力例の値は例であることを明示し、既定値・上限と混同しない。
 - 未解決事項は [実装・検証計画](implementation_plan.md) が唯一の現行一覧。履歴に残る「未対応」は当時の状態。
@@ -27,9 +27,7 @@
 
 ## 記録に残すもの
 
-共通の個別ログには対象、日付、FWコミット、ビルド条件、対象軸、設定、測定方法、結果、未確認範囲を記載する。
-実機駆動・無出力論理試験・モック・ユーザー報告を区別する。機能成立と精度・温度・耐久の合格は分ける。
-先頭に作業日、セットアップ、一覧へのリンクを置く。現行仕様と未確認の作業は基板の文書から参照する。
+[共通の個別ログ](../../../doc/work_log_rules.md#基板の記録)に測定条件、結果、未確認範囲を残す。過去の月別記録は参照専用。現行文書は[共通の整備ルール](../../../doc/documentation_rules.md)と上の分類に従う。
 
 生ログは既存の場所を保持し、[証拠の保管方針](validation/README.md)に従う。
 大きい生ログの全量をMarkdownへ複製せず、主要な抜粋・要約と元ファイルの対応を残す。
@@ -42,6 +40,7 @@
 uv run python Script/check_docs.py
 ```
 
-現行文書・記録・READMEのローカルリンクと主要なプロトコル値を検査する。
+現行文書・記録・READMEのローカルリンク、主要なプロトコル値、生成HTMLを検査する。
+[標準の初期校正](fw_spec.md#標準の初期校正)の表は、[FWの電流指定・Duty](../Core/Dual/dual_atlas.c)と[過電流判定](../Core/Dual/dual_debug_control.c)に照合する。電流指定とDutyは[PC側の定数](../Tool/dual_debug/atlas_protocol.py)とも比べる。定義の形式を変えた場合は[検査処理](../Script/check_docs.py)も確認する。
 旧構成の`archive/`本文とローカル実測ログの有無は、現行文書の受入条件にしない。
 コード・通信契約を変更した場合は、この検査だけでなく該当するホスト/実機検証も行う。

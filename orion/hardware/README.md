@@ -1,6 +1,6 @@
 # Orionの基板資料
 
-詳細は [OrionHardware](https://github.com/ibis-ssl/OrionHardware) の `PCB/` を参照してください。基板の設計・修正は [KiCAD_Projects](https://github.com/ChikuwaRobo/KiCAD_Projects) で行います。
+詳細は [OrionHardware](https://github.com/ibis-ssl/OrionHardware) の `PCB/` を参照してください。設計・修正時は[HWの参照先と編集先](../../doc/hardware_rules.md#参照先と編集先)と[物理配置の表示条件](../../doc/hardware_rules.md#配置検討の表示ルール)を確認してください。
 
 外観図には基板の外形、部品配置、シルクを表示します。裏面図は裏側から見た向きです。
 

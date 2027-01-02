@@ -12,7 +12,7 @@
 | シミュレーション | [走行評価](atlas_sim.md) | [CM4プロセス](simulation.md) |
 | 回路図・外観・端子 | [Atlasの基板](../atlas/hardware/README.md) | [Orionの基板](../orion/hardware/README.md) |
 
-左右の基板には機種ごとに同じソースを使います。電源・キッカーの修正は両機種に反映します。
+左右の基板には機種ごとに同じソースを使います。電源・キッカーには[両機種への反映と検証条件](board_rules.md#atlasとorionの電源とキッカー)があります。
 
 ## SBCとPC
 
@@ -30,7 +30,7 @@
 
 ## ビルド
 
-[build](../.github/workflows/build.yml) ではLinuxでSBCとシミュレータをビルドし、通信、配備、帰還、FW更新の模擬試験を実行します。STM32のFWは下記の手順で別途ビルドします。[シミュレータの公開と利用](simulation.md)も参照してください。
+[build](../.github/workflows/build.yml) では[開発文書を検査](documentation_rules.md#入口と検査)し、LinuxでSBCとシミュレータをビルドして、通信、配備、帰還、FW更新の模擬試験を実行します。STM32のFWは下記の手順で別途ビルドします。[シミュレータの公開と利用](simulation.md)も参照してください。
 
 Linuxでリポジトリのルートから `bash cm4/build.sh` を実行すると、SBCの中継処理とOrionのシミュレータがビルドされ、テストが実行されます。PCツールには `uv sync --frozen --extra main-gui --extra fleet` で依存パッケージを導入します。
 
@@ -44,4 +44,4 @@ FWはWindowsで各フォルダに移動し、次のコマンドでビルドし�
 | `orion/main` | `pwsh -File Script/build.ps1` |
 | `orion/bldc`、`orion/sub`、`atlas/power`、`orion/power` | `pwsh -File Script/build_application.ps1` |
 
-[開発ルール](development.md)・[基板別の開発・検証ルール](board_rules.md)・[作業ログの記録と整理](work_log_rules.md)・[作業ログ一覧](work_log.md)・[保管一覧と移行元の記録](work_log/archive/README.md)・[判断事項](decisions.md)
+[開発の進め方](development.md)・[基板FWの開発・検証ルール](board_rules.md)・[作業ログの記録と整理](work_log_rules.md)・[作業ログ一覧](work_log.md)・[保管一覧と移行元の記録](work_log/archive/README.md)・[判断事項](decisions.md)

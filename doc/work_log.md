@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-02 | [開発ルールの適用範囲とGit手順、文書の更新先を整理](work_log/active/2027-01-02-development-docs.md) |
 | 2027-01-02 | [Atlasステアv13で元の初期校正に電流指定と保護を適用](work_log/active/2027-01-02-atlas-original-homing.md) |
 | 2027-01-02 | [Atlas 0番のv12接地校正で4軸完了](work_log/active/2027-01-02-atlas-ground-v12.md) |
 | 2027-01-02 | [Atlas 0番の校正電流指定1.5 A・ADC保護1.8 A](work_log/active/2027-01-02-atlas-homing-trip1800.md) |
@@ -77,8 +78,6 @@
 | 2026-12-26 | [Orion_CM4の位置制御の改善の取り込み](work_log/active/2026-12-26-orion-position-control.md) |
 | 2026-12-26 | [AtlasとOrionの基板プロジェクトの参照先を整備](work_log/active/2026-12-26-hardware-references.md) |
 | 2026-12-26 | [旧リポジトリの開発終了とOrionのエンコーダー基板の確定](work_log/active/2026-12-26-legacy-archive.md) |
-| 2026-12-26 | [基板別の開発ルールと作業記録の統合](work_log/active/2026-12-26-board-rules.md) |
-| 2026-12-26 | [開発ルールと作業ログの整理](work_log/active/2026-12-26-log-management.md) |
 | 2026-12-26 | [球の色登録と背景色の除外](work_log/active/2026-12-26-background-colors.md) |
 | 2026-12-26 | [PCライブ試行と共通座標の統一](work_log/active/2026-12-26-live-preview.md) |
 | 2026-12-26 | [ビューワーの共通座標に合わせた表示](work_log/active/2026-12-26-viewer-scale.md) |
@@ -93,6 +92,8 @@
 | 2026-12-26 | [AtlasのSPI専用化と機体上の配置](work_log/active/2026-12-26-atlas-spi.md) |
 
 ## 基板別の記録
+
+統合時に基板別に整理した記録です。新しい作業は基板に関するものもこのページの先頭の表に登録します。
 
 | 日付 | 作業 |
 | --- | --- |

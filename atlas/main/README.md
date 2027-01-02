@@ -1,6 +1,6 @@
 # 4WS_MainFW
 
-[基板別の開発ルール](../../doc/board_rules.md)・[記録と整理](../../doc/work_log_rules.md)・[作業ログ](../../doc/work_log.md)・[保管一覧](../../doc/work_log/archive/README.md)
+[FW共通](../../doc/board_rules.md#全基板)・[対象基板の条件](../../doc/board_rules.md#atlas-main)・[開発の進め方](../../doc/development.md)・[記録と整理](../../doc/work_log_rules.md)・[作業ログ](../../doc/work_log.md)・[保管一覧](../../doc/work_log/archive/README.md)
 
 [Radxaからの更新](doc/atlas_update.md)では、両スロットと各CAN基板の版を確認できます。ステアは従来方式とOrion互換CAN更新に対応します。
 
@@ -44,10 +44,9 @@ CAN、デバッグUART、ブザー、ユーザーSWなどは旧世代と同等�
 
 ## クイックスタート
 
-Windows PowerShellでプロジェクトルートから実行します。
+[共通仕様を確認](../../doc/git_rules.md#specsの取得と照合)した後、Windows PowerShellで `atlas/main/` に移動して実行します。
 
 ```powershell
-git submodule update --init --recursive
 powershell -NoProfile -ExecutionPolicy Bypass -File ./Script/build.ps1 -Configuration Debug
 ```
 

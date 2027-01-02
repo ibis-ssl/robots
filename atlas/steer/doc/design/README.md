@@ -14,7 +14,7 @@
 
 - [接地校正と外乱推定による出力制限](ground_homing_observer.md)（MOT-04、未実装）
 
-- [Atlas CANへの移行とFW対応範囲](atlas_can_id_allocation.md)：CAN割当・wire詳細は[MainFWの設計](https://github.com/ibis-ssl/4WS_MainFW/blob/main/doc/design/atlas_can.md)、責務・互換性は[specs](../../../../specs/common/atlas_can.md)で管理。本repoは設定移行と実装差を管理。実装課題は[CAN-02](../implementation_plan.md)。
+- [Atlas CANへの移行とFW対応範囲](atlas_can_id_allocation.md)：CAN割当・wire詳細は[MainFWの設計](../../../main/doc/design/atlas_can.md)、責務・互換性は[specs](../../../../specs/common/atlas_can.md)で管理。本repoは設定移行と実装差を管理。実装課題は[CAN-02](../implementation_plan.md)。
 
 ### 採用した設計・実装との対応
 

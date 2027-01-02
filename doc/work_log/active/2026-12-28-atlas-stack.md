@@ -3,6 +3,8 @@
 - 作業日　2026-12-28
 - セットアップ　Windows開発PC、study/atlas-camera-fit、ATLAS_2026A_1226.step、CadQuery、MeshLib。Fusion原本、基板・FWに変更なし。
 
+> 機体固有の取付条件と干渉の計測結果を参照できる。現在の[HW配置検討の表示ルール](../../hardware_rules.md#配置検討の表示ルール)は両機種で共通。
+
 [作業ログ一覧](../../work_log.md)・[配置済みカメラとUSBのSTEP](../../../atlas/doc/camera_study/L180_fixed_A7Z.step)・[再現コード](../../../atlas/doc/camera_study/fixed_stack.py)・[レンズの仮定](../../../atlas/doc/camera_study/wide.md)
 
 ## 判定の前提

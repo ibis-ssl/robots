@@ -5,8 +5,7 @@
 <main><h1>V4 通信プロトコル</h1><p>同一CANバス上の2基板・4軸のDuty動作を実機確認済み。CAN/限定RTTのMarkdownから生成。</p>
 <nav><a href="#can">CAN</a> / <a href="#rpc">RTT・CAN保守</a> / <a href="fw_spec.md">FW仕様</a></nav>
 <section id="can"><h2>現行CAN仕様：Atlas 2軸集約</h2>
-<p>DualDCMotorDriver_V4、2026-11-18実装。PCで同一CANバス上の2基板・4軸のDuty動作と帰還を確認した。Main・C610・電源との混在結合は未検証。<a href="records/2026-11/atlas_two_boards_20261118.md">2基板実機記録</a></p>
-<p>ロボット全体の正本は<a href="https://github.com/ibis-ssl/4WS_MainFW/blob/main/doc/design/atlas_can.md">MainFW</a>。本書は本FWの対応範囲。</p>
+<p>対象はDualDCMotorDriver_V4。CANの接続詳細は<a href="../../main/doc/design/atlas_can.md">Atlas Mainの接続仕様</a>、システムの責務と互換性は<a href="../../../specs/common/atlas_can.md">共通仕様</a>で管理する。本書はステアFWの対応範囲を示す。</p>
 <h3>ID・周期</h3>
 <p>Classic CAN、標準11 bit、1 Mbps、multi-byteはLE。board_id=0/1で先頭軸g=0/2。後続軸のIDを空ける。</p>
 <table>
@@ -42,7 +41,7 @@
 </table>
 <p>4以上はパケット全体を拒否。モード変更時はその軸の旧指令を破棄して後続指令を待ち、他軸は変更しない。</p>
 <p>INITIALIZEへの遷移で1回開始し、3の周期再送では再実行しない。COASTで中断し、再度3で再要求できる。通信途絶で中断した場合もCOAST→INITIALIZEを指定し直す。</p>
-<p>現行の端探索・AB中立制御を再利用する。探索・中立移動ともにDuty上限30%、初期化の駆動時は1.5 A指定、ADCで1.8 Aを超えると停止する。中立移動は通常角度制御と同じ軸別PID・不感帯・最低Duty設定を使う。完了条件は誤差±2°・速度5°/s以内を100 ms継続。不感帯を2°より広くすると完了範囲の外で停止する場合がある。既存の区間3秒・探索距離上限を維持し、継続する3の要求下で区間を自動再開する。有効期間は未定なので時間による失効は追加しない。RAM初期化キャリブレーションをFlashへ自動保存しない。</p>
+<p>初期化は<a href="fw_spec.md#標準の初期校正">ステアFWの端探索と中立復帰</a>を使う。通常の角度指令の電流・Duty設定は引き継がない。区間3秒と探索距離上限を維持し、3の要求が続く間は区間を自動再開する。初期化結果はRAMで保持し、Flashへ自動保存しない。</p>
 <h3>期限・停止・エラー</h3>
 <ul>
 <li>ANGLE/DUTYは出力指令100 ms以上、基板制御500 ms以上でcoast。通信途絶はエラーにせず、両通信と有効な指令の復帰で再開する。</li>

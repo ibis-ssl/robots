@@ -17,20 +17,33 @@
 | LOG-01 中 | 一部実装 | 初回FaultのGUIログ統合 | RAM退避とUART出力は完了。RPC読出し・GUI自動受信・ZIP同梱を実装し、異常検出からリセット前後まで突合できること。[現状](guides/logging.md) |
 | LOG-02 中 | 未対応 | 事象選択・後続10秒を含むZIP | 専用の事象履歴/選択UIと、自動収集完了後のZIPを用意する。現状は要求時点までのセッション全体を書き出す |
 | LOG-03 中 | 未検証 | 長時間ログ・低速ディスク・大容量 | 保存障害中の停止/PING、欠損表示、RAM使用量、ZIP作成と容量整理を測定。2 GiBを厳密な総容量上限としない |
-| MOT-04 高 | [v13の初期校正](../../../doc/work_log/active/2027-01-02-atlas-original-homing.md)・[指定1.5 A・保護1.8 A](../../../doc/work_log/active/2027-01-02-atlas-homing-trip1800.md)・[初回FaultとADC](../../../doc/work_log/active/2027-01-02-atlas-fault-adc.md)・[1.8 A接地試験](../../../doc/work_log/active/2027-01-02-atlas-seek1800.md)・[停止確認と中立の位置制御](../../../doc/work_log/active/2027-01-02-atlas-stop-center.md)・[校正停止と再始動の切り分け](../../../doc/work_log/active/2027-01-02-atlas-seek-isolation.md)・[接地再現性と端への進入速度](../../../doc/work_log/active/2027-01-02-atlas-seek-repeat.md)・[1.5 A固定試験](../../../doc/work_log/active/2027-01-02-atlas-seek-fixed-limit.md)・[両方向の途中停止対策](../../../doc/work_log/active/2027-01-02-atlas-both-ends.md)・[G1の角度別負荷](../../../doc/work_log/active/2027-01-02-atlas-g1-stall.md)・[再探索時の累積上限](../../../doc/work_log/active/2027-01-02-atlas-reseek-travel.md)・[始動補助と再探索](../../../doc/work_log/active/2027-01-02-atlas-reseek.md)・[速度制御の試験版](../../../doc/work_log/active/2027-01-02-atlas-seek.md)・[受動観測](../../../doc/work_log/active/2027-01-02-atlas00-steer-load.md) | 接地校正の再現性と機械端の負荷 | v13は一定Dutyの端探索・通常の中立制御、指定1.5 A・保護1.8 A。無駆動試験済み。実機では浮上時の端への進入速度と停止、電流の実測照合を先に確認する。v12での接地成功は別方式の1回。機体・床面・初期角を変え、摩擦による誤検出、原点再現性と端の荷重を確認する。[外乱推定の検討履歴](design/ground_homing_observer.md) |
+| MOT-04 高 | [v13の初期校正](../../../doc/work_log/active/2027-01-02-atlas-original-homing.md)は無駆動まで確認 | 接地校正の再現性と機械端の負荷 | [現行条件](fw_spec.md#標準の初期校正)で浮上時の端への進入速度、停止、電流を実測する。機体・床面・初期角を変え、摩擦による誤検出、原点再現性と端の荷重を確認する。[旧方式との比較](#mot-04の検証記録) |
 | MOT-01 中 | 機能確認済み・精度未検証 | 両軸角度精度 | 1基板M0/M1の端探索・中立・5°指令・同時Duty駆動は確認済み。誤差・再現性・バックラッシュ・整定時間の合格基準を決め、測定する |
 | CAN-01 中 | 温度再送の上限と待ち時間をホスト確認済み | 混在CAN・設定保存・更新との組合せ | ID重複・帯域・最悪遅延を測定し、停止・再接続・設定保持を組み合わせて確認 |
-| CAN-02 高 | 2基板実機確認済み・Main結合未検証 | Atlas CANとFlash board_id | 同じバスで2基板の指令/帰還分離・共通FAULT伝播を確認。Main/C610/電源混在の帯域、旧ブートとの実機更新互換を確認する |
+| CAN-02 高 | 2基板の通信と[Main経由の4軸校正](../../../doc/work_log/active/2027-01-02-atlas-ground-v12.md)を確認（v12） | Atlas CANとFlash board_id | 同じバスで2基板の指令/帰還分離・共通FAULT伝播を確認。Main/C610/電源混在の帯域、旧ブートとの実機更新互換を確認する |
 | DBG-02 中 | 実装・1基板実機確認済み、仕様残 | 限定RTTとPCの通常CAN制御化 | 通常CAN制御・限定RTT・個体設定・両軸駆動/LUT読出しを確認。キャリブレーション有効期間・温度閾値・全体エラーコードのMainとの結合確認は未定 |
 | GUI-02 中 | 2基板実機確認済み・実更新未検証 | 2基板4軸のGUI/CLI | 同時接続・片側切断・全停止を確認。実際のFW書込み要求で2基板が接続を解放することを確認する |
 | MOT-03 中 | 角度制御中の反映と停止後の保存を実機確認 | ステア制御設定の調整 | 旧設定移行と、ID 0 M0の角度制御中に4軸へ反映し停止後に保存できることを確認した。物理電源再投入、4軸同時駆動時の通信遅延とゲイン変更後の応答評価を残す。[実機記録](records/2026-11/steering_gain_live_20261119.md) |
-| MOT-02 高 | ID 0両軸初期化成功・再現条件未確定 | 2台目ステアの探索幅 | 過去にID 0 M0がerror 4。最新試験では両軸とも初期化完了。再発時に端位置、機械抵抗、AB換算を切り分ける。[実機記録](records/2026-11/atlas_two_boards_20261118.md) |
+| MOT-02 高 | ID 0両軸初期化成功・再現条件未確定 | 2台目ステアの探索幅 | 過去にID 0 M0がerror 4。2026年11月18日の試験では両軸とも初期化完了。再発時に端位置、機械抵抗、AB換算を切り分ける。[実機記録](records/2026-11/atlas_two_boards_20261118.md) |
 | DRV-01 高 | 実装済み・g1無回転 | C610速度制御の4輪動作 | 4台の帰還と電流指令を確認。基板ID 0側のC610 ID 2だけ速度がほぼ0 rps。実機の機構とC610/M2006の状態を切り分け、4輪の速度追従を確認する。[実機記録](records/2026-11/c610_gui_speed_20261119.md) |
 | DRV-02 高 | 遅延を実機計測・発生箇所の切り分け中 | GUI運転時のC610通信周期 | GUI使用時の一部に50 ms以上の帰還間隔。GUIなしでは0 A送信が約100 Hzで安定。PC側の処理ごとの待ち時間を測り、100 Hz送信と50 ms以内の帰還処理を確認する。[計測記録](records/2026-11/c610_can_timing_20261120.md) |
 | THM-01 中 | 換算実装済み・実機未確認 | 温度保護・負荷耐久 | J4/J10の温度と基準温度計を比較し、断線・短絡時の無効表示を確認する。許容温度を決めてから、保護実装・長時間負荷試験を行う |
 
 状態は「未対応」「一部実装」「未検証」「機構/仕様/他課題待ち」を区別する。
 解決した行は根拠記録へのリンク付きで下の完了範囲へ移し、古い作業記録は書き換えない。
+
+## MOT-04の検証記録
+
+試験ごとにFWと条件が異なる。現在の設定は[初期校正の仕様表](fw_spec.md#標準の初期校正)で確認する。
+
+| 調べたいこと | 記録 |
+| --- | --- |
+| 接地試験の範囲 | [v12の接地校正](../../../doc/work_log/active/2027-01-02-atlas-ground-v12.md)は成功1回。v13は探索方法が異なり、接地時の再現性は未確認。 |
+| 電流指定と停止理由 | [指定1.5 A・保護1.8 A](../../../doc/work_log/active/2027-01-02-atlas-homing-trip1800.md)・[初回FaultとADC](../../../doc/work_log/active/2027-01-02-atlas-fault-adc.md)・[1.8 A接地試験](../../../doc/work_log/active/2027-01-02-atlas-seek1800.md) |
+| 停止・再始動と再現性 | [停止確認と中立の位置制御](../../../doc/work_log/active/2027-01-02-atlas-stop-center.md)・[校正停止と再始動の切り分け](../../../doc/work_log/active/2027-01-02-atlas-seek-isolation.md)・[接地再現性と端への進入速度](../../../doc/work_log/active/2027-01-02-atlas-seek-repeat.md) |
+| 負荷と途中停止 | [1.5 A固定試験](../../../doc/work_log/active/2027-01-02-atlas-seek-fixed-limit.md)・[両方向の途中停止対策](../../../doc/work_log/active/2027-01-02-atlas-both-ends.md)・[G1の角度別負荷](../../../doc/work_log/active/2027-01-02-atlas-g1-stall.md) |
+| 再探索と移動量 | [再探索時の累積上限](../../../doc/work_log/active/2027-01-02-atlas-reseek-travel.md)・[始動補助と再探索](../../../doc/work_log/active/2027-01-02-atlas-reseek.md) |
+| 制御方式の検討 | [速度制御の試験版](../../../doc/work_log/active/2027-01-02-atlas-seek.md)・[受動観測](../../../doc/work_log/active/2027-01-02-atlas00-steer-load.md)・[外乱推定の検討履歴](design/ground_homing_observer.md) |
 
 ## 成立済みの範囲
 
@@ -53,8 +66,8 @@
 
 ## 作業を再開する順序
 
-1. [入口](overview.md)・[FW仕様](fw_spec.md)と `git status` を確認し、対象の課題IDを選ぶ。
+1. [共通の着手時確認](../../../doc/git_rules.md#着手時の確認)を済ませ、[入口](overview.md)・[FW仕様](fw_spec.md)と対象の課題IDを確認する。
 2. 関連する記録と最新のコードを読む。過去の数値を現在の設定へそのまま適用しない。
 3. 実機確認では対象FW、構成、軸、設定、観測方法、ログ保存先、終了条件を記録する。
-4. AIの駆動試験は `--automatic-test` または `LiveBackend(..., automatic_test=True)` を使用する。
-5. 結果を `records/YYYY-MM/` に追加し、現行仕様とこの一覧を更新してコミットする。
+4. AIの実駆動試験では[ステアFWの試験条件](../../../doc/board_rules.md#atlasステア)に従う。
+5. 結果は[共通の個別ログ](../../../doc/work_log_rules.md#基板の記録)に残す。現行仕様とこの一覧を更新し、[変更を共有する](../../../doc/git_rules.md)。

@@ -59,10 +59,42 @@ def check_protocol():
     return errors
 
 
+def check_homing_limits(root=ROOT):
+    """標準の初期校正について、FWの値と仕様表・PC用定数の単位をそろえて比べる。"""
+    def number(path, pattern):
+        matches = re.findall(pattern, (root / path).read_text(encoding="utf-8"), flags=re.M)
+        if len(matches) != 1:
+            raise ValueError(f"{path} で値を一つに特定できません {pattern}")
+        return float(matches[0])
+
+    firmware = "Core/Dual/dual_atlas.c"
+    control = "Core/Dual/dual_debug_control.c"
+    pc = "Tool/dual_debug/atlas_protocol.py"
+    spec = "doc/fw_spec.md"
+    current = number(firmware, r"\bATLAS_INIT_CURRENT_MA\s*=\s*(\d+)[uU]?\s*[,}]") / 1000
+    duty = number(firmware, r"\bATLAS_INIT_DUTY_PERMILLE\s*=\s*(\d+)[uU]?\s*[,}]") / 10
+    cutoff = number(control, r"in->current\s*>\s*([\d.]+)f\s*\)\s*return\s+OVERCURRENT\b")
+    errors = []
+    for label, unit, expected in (("探索・中立のDuty", "%", duty),
+                                  ("駆動時の電流指定", "A", current), ("過電流停止", "A超", cutoff)):
+        actual = number(spec, rf"^\| *{label} *\| *([\d.]+) *{unit} *\|")
+        if actual != expected:
+            errors.append(f"{spec} {label}は{actual:g}{unit}、FWは{expected:g}{unit}")
+    for key, expected in (("INIT_CURRENT_LIMIT_A", current), ("INIT_DUTY_LIMIT_PERCENT", duty)):
+        actual = number(pc, rf"^{key}\s*=\s*([\d.]+)\s*$")
+        if actual != expected:
+            errors.append(f"{pc} {key}は{actual:g}、FWは{expected:g}")
+    return errors
+
+
 def main():
     errors,checked,artifacts=check_links()
     try:errors+=check_protocol()
     except (AttributeError,ValueError) as error:errors.append(f'protocol: could not parse contract: {error}')
+    try:
+        errors += check_homing_limits()
+    except (OSError, ValueError) as error:
+        errors.append(f"初期校正の定義を確認してください {error}")
     for error in errors:print(error)
     print(f'Document links: {checked}; local log/artifact references excluded: {artifacts}; errors: {len(errors)}')
     return int(bool(errors))

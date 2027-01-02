@@ -18,8 +18,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: 開発ルールへのリンクと作業ログ
-        run: python3 tools/check_development_docs.py
+      - name: 開発文書、作業ログ、ステアの仕様値
+        run: |
+          python3 -m unittest tools.test_check_development_docs
+          python3 tools/check_development_docs.py
+          python3 atlas/steer/Script/check_docs.py
       - name: 依存パッケージ
         run: |
           sudo apt-get update

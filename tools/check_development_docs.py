@@ -1,84 +1,147 @@
-"""開発ルールへのリンクと作業ログの一覧・記録項目をローカルとCIで検査する。"""
+"""robotsの開発ルール、ローカルリンク、個別ログを実機・ネットワークなしで検査する。"""
 from collections import Counter
 from datetime import date
 from pathlib import Path
 import re
+import subprocess
 import sys
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-DOC = ROOT / "doc"
-LOGS = DOC / "work_log"
-ACTIVE = DOC / "work_log.md"
-ARCHIVE = LOGS / "archive/README.md"
+
+# 通常の *_rules.md、基板ごとの development.md は自動で収集する。
+BOARD_SECTIONS = {
+    "atlas/main": "atlas-main",
+    "atlas/steer": "atlasステア",
+    "atlas/sub": "atlas-sub",
+    "orion/main": "orion-main",
+    "orion/bldc": "orion-bldc",
+    "orion/sub": "orion-sub",
+    "atlas/power": "atlasとorionの電源とキッカー",
+    "orion/power": "atlasとorionの電源とキッカー",
+}
+# ファイルが存在するだけでは不足する入口。作業別に該当節まで案内する。
+REQUIRED_SECTIONS = {
+    "doc/firmware_update.md#fwバージョンの更新",
+    "doc/hardware_rules.md#配置検討の表示ルール",
+    "doc/git_rules.md#specsの変更",
+    "specs/README.md#文書の参照方向と更新ルール",
+    "specs/pc/crane_integration.md#仕様変更を取り込むとき",
+}
 
 
 def read(path):
     return path.read_text(encoding="utf-8-sig")
 
 
-def links(page, errors):
-    """コード例と外部URLを除き、リポジトリ内を指すMarkdownリンクを調べる。"""
-    text = re.sub(r"^```.*?^```[^\n]*", "", read(page), flags=re.S | re.M)
-    text = re.sub(r"`[^`\n]*`", "", text)
-    for label, href in re.findall(r"\[([^\]\n]*)\]\(([^)\n]+)\)", text):
-        if re.match(r"\w+:", href):
+def specs_available(root):
+    return (root / "specs/.git").exists() or (root / "specs/README.md").is_file()
+
+
+def markdown_files(root):
+    """Git管理外のビルド成果物・venv・別リポジトリのspecsは走査しない。"""
+    if (root / ".git").exists():
+        names = subprocess.check_output(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.md"],
+            cwd=root,
+        ).decode("utf-8").split("\0")
+        return {root / name for name in names if name and (root / name).is_file()}
+    # Git情報のない配布物や一時コピーでも実行できるようにする。
+    return {p for p in root.rglob("*.md") if p.is_file() and not p.is_relative_to(root / "specs")}
+
+
+def prose(text):
+    """説明用のコードブロックとコメントを除く。見出しのコード表記は残す。"""
+    text = re.sub(r"^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[ \t]*$", "", text, flags=re.S | re.M)
+    return re.sub(r"<!--.*?-->", "", text, flags=re.S)
+
+
+def anchors(page):
+    text = prose(read(page))
+    ids = set(re.findall(r"""<a\s+(?:id|name)=["']([^"']+)["']""", text))
+    for title in re.findall(r"^#{1,6} +(.+)$", text, flags=re.M):
+        title = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", title)
+        base = re.sub(r"[^\w -]", "", title.strip().lower()).replace(" ", "-")
+        name, number = base, 0
+        while name in ids:
+            number += 1
+            name = f"{base}-{number}"
+        ids.add(name)
+    return ids
+
+
+def links(page, root, errors):
+    """実在するローカルのリンク先と見出しを確認し、入口の検査にも使う。"""
+    text = prose(read(page))
+    # コード中のリンク例を読み飛ばす。リンクのラベル内のコード表記は保つ。
+    for match in re.finditer(r"`[^`\n]*`|\[([^\]\n]*)\]\(([^)\n]+)\)", text):
+        label, href = match.groups()
+        if href is None:
             continue
-        name, _, anchor = unquote(href).partition("#")
-        target = (page.parent / name).resolve() if name else page
-        yield label, target
-        if target.is_relative_to(ROOT / "specs") and not (ROOT / "specs/.git").exists() and not (ROOT / "specs/README.md").exists():
+        url = urlsplit(href)
+        if url.scheme or url.netloc:
             continue
-        if not target.is_relative_to(ROOT) or not target.exists():
-            errors.append(f"{page.relative_to(ROOT)} 参照先がありません {href}")
-        elif anchor and target.suffix == ".md":
-            titles = re.findall(r"^#+ (.+)$", read(target), flags=re.M)
-            ids = {re.sub(r"[^\w -]", "", t.lower()).replace(" ", "-") for t in titles}
-            if anchor not in ids:
-                errors.append(f"{page.relative_to(ROOT)} 見出しがありません {href}")
+        target = (page.parent / unquote(url.path)).resolve() if url.path else page
+        anchor = unquote(url.fragment)
+        yield label, target, anchor
+        if target.is_relative_to(root / "specs") and not specs_available(root):
+            continue
+        if not target.is_relative_to(root) or not target.exists():
+            errors.append(f"{page.relative_to(root)} 参照先がありません {href}")
+        elif anchor and target.suffix == ".md" and anchor not in anchors(target):
+            errors.append(f"{page.relative_to(root)} 見出しがありません {href}")
 
 
-def check():
-    errors = []
-    rules = {DOC / "development.md", DOC / "work_log_rules.md", *DOC.glob("*_rules.md")}
-    rules.update({
-        ROOT / "atlas/main/doc/README.md",
-        ROOT / "atlas/main/doc/specs_migration.md",
-        ROOT / "atlas/steer/doc/README.md",
-        ROOT / "orion/main/doc/specs.md",
-    })
-    for board in ("atlas/main", "atlas/steer", "atlas/sub", "atlas/power",
-                  "orion/main", "orion/bldc", "orion/sub", "orion/power"):
-        page = ROOT / board / "README.md"
-        targets = {path for _, path in links(page, errors)}
-        for missing in {DOC / "board_rules.md", DOC / "work_log_rules.md", ACTIVE, ARCHIVE} - targets:
-            errors.append(f"{board}/README.md にリンクを追加してください {missing.relative_to(ROOT)}")
-    for machine in ("atlas", "orion"):
-        for page in (ROOT / machine).glob("*/doc/**/development.md"):
-            if not {"archive", "history", "records"}.intersection(page.relative_to(ROOT).parts):
-                rules.add(page)
-    required = rules | {ACTIVE, ARCHIVE, ROOT / "specs/README.md", ROOT / "specs/pc/crane_integration.md"}
-    for entry in (ROOT / "README.md", ROOT / "AGENTS.md"):
-        targets = {path for _, path in links(entry, errors)}
-        for missing in sorted(required - targets):
-            errors.append(f"{entry.name} にリンクを追加してください {missing.relative_to(ROOT)}")
-    # 個別ログの移動時に基板側に残ったリンクも検出する。
-    sources = set()
-    for machine in ("atlas", "orion"):
-        for page in (ROOT / machine).glob("*/doc/**/*.md"):
-            if "/work_log/" in read(page):
-                sources.add(page)
-    for page in sorted(rules | sources | {DOC / "overview.md"}):
-        list(links(page, errors))
+def check_entries(root, pages, refs, errors):
+    doc = root / "doc"
+    rules = {
+        doc / "development.md", doc / "documentation_rules.md", doc / "decisions.md",
+        root / "atlas/main/doc/README.md", root / "atlas/main/doc/specs_migration.md",
+        root / "atlas/steer/doc/README.md", root / "orion/main/doc/specs.md",
+        doc / "work_log_rules.md", doc / "board_rules.md",
+        doc / "work_log.md", doc / "work_log/archive/README.md",
+    }
+    for page in pages:
+        parts = page.relative_to(root).parts
+        if page.parent == doc and page.match("*_rules.md"):
+            rules.add(page)
+        if (len(parts) >= 4 and parts[0] in {"atlas", "orion"} and parts[2] == "doc"
+                and page.name == "development.md" and not {"archive", "history", "records"}.intersection(parts)):
+            rules.add(page)
 
-    for path in LOGS.glob("*.md"):
+    def require(entry, files, sections):
+        if entry not in refs:
+            errors.append(f"{entry.relative_to(root)} がありません")
+            return
+        targets = {path for _, path, _ in refs[entry]}
+        headings = {f"{path.relative_to(root).as_posix()}#{key}"
+                    for _, path, key in refs[entry] if key and path.is_relative_to(root)}
+        missing = {p.relative_to(root).as_posix() for p in files - targets} | (sections - headings)
+        for target in sorted(missing):
+            errors.append(f"{entry.relative_to(root)} にリンクを追加してください {target}")
+
+    for name in ("README.md", "AGENTS.md"):
+        require(root / name, rules, REQUIRED_SECTIONS)
+    for board, section in BOARD_SECTIONS.items():
+        require(root / board / "README.md",
+                {doc / "work_log_rules.md", doc / "work_log.md", doc / "work_log/archive/README.md"},
+                {"doc/board_rules.md#全基板", f"doc/board_rules.md#{section}"})
+
+
+def check_logs(root, refs, errors):
+    logs = root / "doc/work_log"
+    archive = logs / "archive/README.md"
+    for path in logs.glob("*.md"):
         errors.append(f"{path.name} を active または archive に分類してください")
-    for folder, index in (("active", ACTIVE), ("archive", ARCHIVE)):
-        directory = LOGS / folder
+    for folder, index in (("active", root / "doc/work_log.md"), ("archive", archive)):
+        if index not in refs:
+            errors.append(f"{index.relative_to(root)} がありません")
+            continue
+        directory = logs / folder
         listed = Counter()
         contents = read(index)
-        for label, path in links(index, errors):
-            if path == ARCHIVE or not path.is_relative_to(LOGS):
+        for label, path, _ in refs[index]:
+            if path == archive or not path.is_relative_to(logs):
                 continue
             listed[path] += 1
             if path.parent != directory:
@@ -86,11 +149,11 @@ def check():
             elif path.is_file() and read(path).split("\n", 1)[0] != "# " + label:
                 errors.append(f"{index.name} 題名が一致しません {path.name}")
         for path in sorted(directory.rglob("*.md")):
-            if path == ARCHIVE:
+            if path == archive:
                 continue
             if listed[path] != 1:
                 errors.append(f"{path.name} 一覧の登録数が {listed[path]} 件です")
-            if index not in {p for _, p in links(path, errors)}:
+            if index not in {p for _, p, _ in refs.get(path, [])}:
                 errors.append(f"{path.name} 一覧へのリンクがありません")
             text = read(path)
             day = path.name[:10]
@@ -103,17 +166,25 @@ def check():
                 errors.append(f"{path.name} 一覧の日付またはリンクが一致しません")
             if not re.search(rf"^- 作業日[ 　]+{day}(?!\d)", text, re.M):
                 errors.append(f"{path.name} 作業日を確認してください")
-            fields = ["セットアップ", "保管理由"] if index == ARCHIVE else ["セットアップ"]
+            fields = ["セットアップ", "保管理由"] if index == archive else ["セットアップ"]
             for key in fields:
                 if not re.search(rf"^- {key}[ 　]+\S", text, re.M):
                     errors.append(f"{path.name} {key}を記録してください")
+
+
+def check(root=ROOT):
+    errors = []
+    pages = markdown_files(root)
+    refs = {p: list(links(p, root, errors)) for p in sorted(pages)}
+    check_entries(root, pages, refs, errors)
+    check_logs(root, refs, errors)
     return errors
 
 
 if __name__ == "__main__":
-    if not (ROOT / "specs/README.md").exists():
+    if not specs_available(ROOT):
         print("specs未取得のためサブモジュール内のリンク先は検査しません。")
     issues = check()
     if issues:
         sys.exit("\n".join(issues))
-    print("開発ルールへのリンクと作業ログの検査が完了しました。")
+    print("開発ルールの入口、Markdownのローカルリンク、作業ログの検査が完了しました。")

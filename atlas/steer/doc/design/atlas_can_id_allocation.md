@@ -1,7 +1,7 @@
 # Atlas CANへの移行とステアFWの対応範囲
 
-更新日：2026-11-17。**FW実装・ホスト検証済み、PC/Main未対応・実機結合未確認**。CAN ID・周期・payload等のMain―周辺基板間の接続仕様案は[MainFWのCAN詳細](https://github.com/ibis-ssl/4WS_MainFW/blob/main/doc/design/atlas_can.md)へ移した。
-[ID一覧CSV](https://github.com/ibis-ssl/4WS_MainFW/blob/main/doc/design/atlas_can_ids.csv)、[Orion CAN](../../../../specs/common/orion_can.md)、[電源を含む更新契約](../../../../specs/common/firmware_update.md)を参照する。
+**設計時点の記録（2026-11-17）**。当時はFW実装・ホスト検証済み、PC/Main未対応・実機結合未確認。現行の対応範囲は[ステアのCAN仕様](../can_protocol.md)を参照。CAN ID・周期・payload等のMain―周辺基板間の接続仕様案は[MainFWのCAN詳細](../../../main/doc/design/atlas_can.md)へ移した。
+[ID一覧CSV](../../../main/doc/design/atlas_can_ids.csv)、[Orion CAN](../../../../specs/common/orion_can.md)、[電源を含む更新契約](../../../../specs/common/firmware_update.md)を参照する。
 本書は本FWの移行方法・対応差だけを管理し、共通割当表を再定義しない。
 
 ## 現行実装との差
