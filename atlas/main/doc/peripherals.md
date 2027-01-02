@@ -70,7 +70,7 @@ CSVには連番、Main起動からの推定時刻 `main_ms_est`、IMU異常累�
 
 ### 床面の移動距離
 
-[Main v52の床面換算](../../../doc/work_log/active/2027-01-02-atlas00-mobilevision.md)はOrion 7番と同じ0.375586 mm/count。2 msごとに届くX/Y差分を世界座標に回して積算し、取付位置（機体X方向約14.103 mm、Y方向0 mm）による旋回分を従来どおり引く。J15の累積位置・直近変位とOLEDのオドメトリ表示に適用する。センサーの生カウントやRTTの換算には掛けない。
+[床面換算の実装](../Application/App/app_power_features.c)はOrion 7番と同じ0.375586 mm/count。2 msごとに届くX/Y差分を世界座標に回して積算し、取付位置（機体X方向約14.103 mm、Y方向0 mm）による旋回分を従来どおり引く。J15の累積位置・直近変位とOLEDのオドメトリ表示に適用する。センサーの生カウントやRTTの換算には掛けない。[変更時の測定条件](../../../doc/work_log/active/2027-01-02-atlas00-mobilevision.md)を参照。
 
 ### RTT GUIでマウス変位・速度・加速度を表示
 

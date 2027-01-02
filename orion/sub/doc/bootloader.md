@@ -34,7 +34,7 @@ STM32内蔵System Memory bootloaderを使わず、基板固有の安全IOを維�
 - PC13～PC15、PA0/PA6/PA7、PB6/PB13/PB14は現行`MX_GPIO_Init()`と同じOutput Low。
 - PA3/PA8、PB12/PB15は現行どおりInput pull-up。
 - PA13/PA14はSWDを維持する。
-- その他のbonding済みpinはAnalog no-pullとし、CANを含むperipheralはM1では開始しない。
+- その他のbonding済みpinはAnalog no-pullに設定する。通常起動と更新待ちの分岐は[ブート時の更新判定](overview.md#ブート時の更新判定)を参照する。
 
 ## ビルド
 
@@ -45,12 +45,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Script\build_application.p
 
 ## 初回導入
 
-2台のST-Linkを接続する場合は、sub側probe serialを必ず指定する。最初は`-Execute`なしで128 KB FlashとOption Bytesを退避する。
+対象のSub側ST-Linkのシリアル番号を `$subProbeSerial` に設定し、接続先と照合する。2台接続時は必ず指定する。最初は`-Execute`なしで128 KB FlashとOption Bytesを退避する。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Script\install_sub_bootloader.ps1 `
   -Configuration Debug `
-  -ProbeSerial 002D00373033510635393935
+  -ProbeSerial $subProbeSerial
 ```
 
 backup確認後だけ`-Execute`を付ける。Device IDがF303xB/Cの`0x422`でなければ書込み前に中止する。

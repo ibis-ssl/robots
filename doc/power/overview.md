@@ -1,0 +1,99 @@
+# Atlas・Orion共通のPower FW
+
+[Atlas Power](../../atlas/power/README.md)・[Orion Power](../../orion/power/README.md)・[ハードウェア](hardware_spec.md)・[ビルドと初回導入](README.md)
+
+以下のパスとコマンドは対象機種の `atlas/power/` または `orion/power/` が起点です。
+
+## 目的
+
+本ファームウェアは、昇圧回路、ストレート／チップキッカー、電源出力、各種電圧・電流・温度の監視、およびADNS3080光学センサの読み出しを制御します。
+
+## 主要ファイル
+
+- `Core/Src/main.c`: 起動処理、CANコマンド処理、昇圧・キック制御、保護処理、周期処理。
+- `Core/Src/can.c`: CAN初期化、受信フィルタ、テレメトリ送信。
+- `Core/Src/adns3080.c`: ADNS3080の初期化と移動量読み出し。
+- `Core/Src/adc.c`: 電圧・電流・温度計測用ADC設定。
+- `Core/Src/tim.c`: 昇圧、キッカー、ゲートドライバ電源用PWMと周期計測。
+- `orion_F303_boost_v3.ioc`: STM32CubeMXの周辺機能設定。
+
+## 起動とメインループ
+
+起動時にGPIO、ADC、CAN、SPI、PWM、UARTを初期化し、ADNS3080の接続確認と電源系の事前検査を行います。事前検査完了後にIWDGを開始します。
+
+Power v2はADNS3080のConfiguration_bitsのbit4をセットして1600 CPIに設定し、IDと設定の読み戻しが失敗した場合は起動を停止します。読出しはNSSを保持してコマンド後76 µs以上待ちます。Motion.RES不一致やSPI転送失敗の回は送信せず mouse_read_errors を増やし、OVFは mouse_overflows に数えます。Powerは床面距離に換算せず、生の差分を送ります。距離係数と旋回分の補正はMainが担当します。[Atlasのセンサー座標と床面座標](../../atlas/main/doc/peripherals.md#マウスセンサー単独のオドメトリ)と[Orionの通常版と7番専用版](../../orion/main/doc/hw_control.md#7番の1600-cpi用オドメトリ)を区別してください。
+
+メインループは概ね1 ms周期で、次の順に処理します。
+
+1. IWDGを更新する。
+2. TIM1の待機中、DWTで2 msごとにADNS3080を読み、移動量をCAN送信する。保護処理まで250カウント未満なら次の待機区間に延期する。
+3. ADC値を更新する。
+4. 低電圧、過電圧、過電流、ゲートドライバ電源、温度を検査する。
+5. ユーザースイッチとUART表示を処理する。
+6. CANテレメトリを順次送信する。
+7. 電源有効コマンドのタイムアウトを更新する。
+8. 異常または無効状態なら全出力を停止し、正常時だけキックと昇圧を制御する。
+
+## CANインターフェース
+
+Classical CAN、標準11 bit ID、1 Mbit/sを使用します。バイト列内の`float`はSTM32のlittle endian表現です。
+
+### Bus-Off時の停止と復帰
+
+通常動作中にBus-Offが発生すると、送受信割り込みより優先度の高いCAN SCE割り込みで、給電許可（PB2）、昇圧PWM、両キックPWMが停止されます。給電タイマー、充電許可、目標電圧、キック・昇圧の残り時間はクリアされます。ソフトウェア送信FIFOの全件が破棄され、3個の送信メールボックスに取消要求が出されます。
+
+bxCANの自動復帰後、Bus-Offの解除、全送信メールボックスの空き、受信FIFOが空であることがメインループで確認されると、通信が再開されます。それまでは受信した指令と新規の送信要求が破棄されます。通常ループは復帰を待たずに保護判定とIWDG更新を続けます。
+
+通信再開後も、電源異常がなく、新しい給電許可（`0x010`、DLC 8、先頭2 byteが`00 01`）を受けるまで出力は停止したままです。この間は`0x110`と基板スイッチによる昇圧・キックも受け付けません。給電を再開しても以前の充電・キック指令は再実行されません。
+
+起動時の電源検査中にBus-Offが発生した場合は検査が中断され、エラー表示と出力停止が維持されます。通信復帰後にエラー時リセットを指示すると、起動検査が再実行されます。
+
+開発用PCでは、Visual Studioのx64開発者コマンドプロンプトから `python sim/test_bus_off.py` を実行すると、模擬レジスターで停止と復帰を検証できます。実機への接続は不要です。
+
+### 受信
+
+| CAN ID | 内容 |
+| --- | --- |
+| `0x000` | 緊急停止。充電許可を解除する。 |
+| `0x001` | エラー時リセット。先頭2 byteが`5A A5`の場合にリセットする。 |
+| `0x010` | 電源有効および保護パラメータ設定。 |
+| `0x110` | 目標昇圧電圧、充電許可、キッカー選択、キック指令。 |
+
+`0x110`ではbyte 0を項目番号として使用します。
+
+- `0`: byte 4..7の`float`で目標昇圧電圧を指定する（20 V以上、450 V以下）。
+- `1`: byte 1で充電を有効／無効にする。
+- `2`: byte 1でチップ／ストレートキッカーを選択する。
+- `3`: byte 1でキック強度を指定する。
+
+### 送信
+
+| CAN ID | 内容 |
+| --- | --- |
+| `0x000` | エラー情報。node ID、エラービット、関連値。 |
+| `0x215` | バッテリ電圧（float、4 byte）。 |
+| `0x216` | 昇圧電圧（float、4 byte）。 |
+| `0x224` | FET温度、コイル1温度、コイル2温度。 |
+| `0x234` | バッテリ電流（float、4 byte）。 |
+| `0x241` | ADNS3080のX/Y移動量とquality。DLC6、目標500 Hz。送信FIFOに入らない差分は次回へ繰り越す。 |
+
+## CAN OTA更新
+
+先頭16KBを常駐アプリケーションブートローダー、`0x08004000`～`0x0801F7FF`をアプリ領域、末尾2KBをmetadata領域とする。OTA node IDは100、応答CAN IDは`0x6B4`である。
+
+アプリがCAN ID `0x600`、payload `OFWUP + node 100`を受信すると、PB2の電源許可をLowにし、TIM2昇圧PWM、TIM3キックPWM、TIM4負電源PWMを停止してからmetadataを消去しresetする。bootloaderもC runtime開始前に同じ出力をLowへ固定し、IWDGを継続refreshしながら更新する。32 frame software FIFO、896 byte block、bitmap、block CRC32C、全体CRC32Cにより通信異常と不完全imageを検出する。
+
+手順は[初回導入](README.md#初回導入)と各機種の通常更新に分ける。
+
+## 開発用FW識別
+
+- アプリ先頭`0x08004000`から`+0x400`へ`FWVR` magicと[日付・版のビルドID](../firmware_update.md#fwバージョンの更新)を配置する。
+- CAN ID `0x611`でnode 100を指定すると、`0x6C4`でbuild IDとmetadataのimage CRC32Cを返す。通常アプリとbootloaderの双方に実装した。
+- アプリ／bootloaderビルド時は`Script/Logs/Build/`へGit hashとdirty状態をJSON保存する。
+
+## ブート時の更新判定と実機確認
+
+- metadataとアプリ全体CRC32Cが有効なら、bootloaderはCANを初期化せず直ちにアプリへ遷移する。通常の`0x010`/`0x110`が周期送信されていてもbootloaderに留まらない。
+- OrionでのOTA開始時はMainが通常コマンドで充電許可と電源出力を無効化し、安全状態のstatusを3フレーム確認する。その後アプリがmetadataを無効化してresetし、bootloaderがCAN更新を無期限に待つ。
+- 転送中断、CRC不一致、書込み途中のresetではmetadataを確定しないため、不完全なアプリを実行しない。復旧時は機種別の経路（AtlasはA7Z、OrionはCM4）を[更新手順](../firmware_update.md)で確認する。
+- [Orion電源基板の昇圧中のOTAと復帰](../work_log/active/2026-08-27-orion-power-ota.md)（CM4経由の試験）

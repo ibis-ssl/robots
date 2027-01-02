@@ -31,7 +31,7 @@ SW7のコード0～2で[極座標指令](../../../specs/common/control_packet.md
 
 ## 電源FW照会・更新
 
-[MainのRTTサーバー](atlas_bringup.md#mainのrtt)に接続して実行する。実CM4 SPIからの更新コマンドは未実装。
+通常更新は[A7Z経由の手順](atlas_update.md)を使う。以下はPCで保守する場合に[MainのRTTサーバー](atlas_bringup.md#mainのrtt)へ接続して実行する。
 
 ```powershell
 uv run main-debug-rtt power-version

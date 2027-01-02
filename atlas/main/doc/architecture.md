@@ -10,21 +10,20 @@
 
 `Application/`は、この機体向けに実装・管理するコード全体を表す。CubeMX生成の`Core/`、ST提供の`Drivers/`と管理範囲を分ける。配下の`App/`は、その中でも起動・モード・周期処理を統括する層を表す。
 
-| 配置 | 責務 | 今後置くモジュールの例 |
+| 配置 | 責務 | 実装例 |
 |---|---|---|
 | `Core/` | CubeMX生成の初期化、割り込み入口、起動処理 | `main.c`、`gpio.c`、`spi.c` |
 | `Drivers/` | ST提供のHALとCMSIS | ユーザードライバは追加しない |
-| `Application/Board/` | ピン・HALハンドルの対応、GPIO/ADC/PWM、SPI/CAN/UART転送、HALコールバックの振分け | `board_gpio`、`board_adc`、`board_pwm`、`board_spi`、`board_can` |
-| `Application/Device/` | 接続機器の操作、センサーレジスター、換算・キャリブレーション、ボタン判定やLED有効極性 | `imu`、`user_input`、`indicator`、`motor_driver` |
-| `Application/Protocol/` | CM4・サブ基板通信のフレーム形式、検証、エンコード・デコード | `cm4_packet`、`motor_packet` |
-| `Application/Control/` | 4輪操舵の運動学、フィードバック制御、推定・フィルター | `steering_control`、`drive_control`、`odometry` |
-| `Application/App/` | 起動、周期処理、モード遷移、指令の選択、通信断・異常時の判断、出力の統括 | `app`、`app_mode`、`app_control`、`app_comm` |
+| `Application/Board/` | ピン・HALハンドルの対応、GPIO/ADC/PWM、SPI/CAN/UART転送、HALコールバックの振分け | `board_gpio`、`board_user_adc`、`board_pwm_math`、`board_imu_spi`、`board_can` |
+| `Application/Device/` | 接続機器の操作、センサーレジスター、換算・キャリブレーション、ボタン判定 | `imu`、`user_switch`、`power_board`、`orion_can` |
+| `Application/Protocol/` | 上位SBC・周辺基板通信のフレーム形式、検証、エンコード・デコード | [sbc_spi_packet](../Application/Protocol/sbc_spi_packet.c)、[atlas_motor_packet](../Application/Protocol/atlas_motor_packet.c) |
+| `Application/App/` | 起動、周期処理、モード遷移、指令の選択、通信断・異常時の判断、出力の統括 | `app`、[app_control](../Application/App/app_control.c)、[app_motor_debug](../Application/App/app_motor_debug.c)、[app_sbc_spi](../Application/App/app_sbc_spi.c) |
 
-現在はBoardのGPIO・CAN・UART4・ユーザーADC・ブザー・IMU SPI・OLED I2C、DeviceのユーザーSW・ブザー・電源・ICM-20602・SH1106・Orion CAN、Protocolの電源形式・Orion受信形式、Appの起動・処理・診断表示を実装している。詳細は[基礎ドライバ](drivers.md)と[CAN・IMU・OLED](peripherals.md)を参照する。Controlと他の機器モジュールは必要になった時点で作成する。空の初期化関数や成功を返すだけのドライバは用意しない。
+制御周期とSW入力は `App/app_control.c`、モーターデバッグは `App/app_motor_debug.c`、ヨー角推定は [App/app_yaw.c](../Application/App/app_yaw.c) が担当する。以下の `Control` は将来、制御計算を独立させる場合の方針で、現時点でこのディレクトリはない。[基礎ドライバ](drivers.md)と[CAN・IMU・OLED](peripherals.md)も参照する。空の初期化関数や成功を返すだけのドライバは用意しない。
 
 ## 依存方向
 
-- `App`は`Control`、`Device`、`Protocol`、`Board`の必要なAPIを呼ぶ。CM4の受信処理など、対応する`Device`が不要なら直接`Board`の転送APIを使う。
+- `App`は`Control`、`Device`、`Protocol`、`Board`の必要なAPIを呼ぶ。上位指令の受信処理など、対応する`Device`が不要なら直接`Board`の転送APIを使う。
 - `Device`は`Board`と必要な`Protocol`に依存する。機器内のキャリブレーションは担当するが、ロボット全体の姿勢推定・制御は`Control`へ置く。
 - `Control`と`Protocol`はHAL・GPIO・アプリの状態に依存しない。数値・構造体・バイト列を引数で受け渡す。
 - `Board`だけがユーザーコードから生成ヘッダーやHAL/LLを直接使用する。下位層から`App`や`Control`を直接呼ばない。
@@ -58,7 +57,7 @@ UARTの整形関数名は`p()`とし、main側で常時10 Hz実行する。`p()`
 | `ai_comm.c`、`robot_packet.h` | 通信形式は`Protocol`、通信状態と指令反映は`App` |
 | `control_*.c`、`odom.c`、`state_func.c` | 計算は`Control`、モードに応じた実行選択は`App` |
 
-旧世代と同等化できるCAN、デバッグUART、ブザー、ユーザーSWは同等仕様を採用する方針とする。[ドライバ互換調査](driver_compatibility.md)に調査時点の根拠を記録し、現在の実装仕様は[基礎ドライバ](drivers.md)と[CAN・IMU・OLED](peripherals.md)に記載する。新機体へのCAN ID割当は未確定。IMUはICM-20602として取得を実装済み。CM4のSPI転送仕様と4WSの制御式は別途定義する。同等の機能を維持しつつ、容量制限、エラー処理、DMAバッファ所有など旧実装で不十分な部分は補う。
+旧世代と同等化できるCAN、デバッグUART、ブザー、ユーザーSWは同等仕様を採用する方針とする。[ドライバ互換調査](driver_compatibility.md)に調査時点の根拠を記録し、現在の実装仕様は[基礎ドライバ](drivers.md)と[CAN・IMU・OLED](peripherals.md)に記載する。CAN IDは[接続仕様と予約範囲](design/atlas_can.md)を参照する。IMUはICM-20602として取得を実装済み。上位接続は[A7ZとJ15のSPI2](sbc_spi.md)を使う。同等の機能を維持しつつ、容量制限、エラー処理、DMAバッファ所有など旧実装で不十分な部分は補う。
 
 ## GPIOドライバ
 

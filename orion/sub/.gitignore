@@ -57,3 +57,4 @@ dkms.conf
 Script/Logs/
 Script/__pycache__/
 .vscode/compile_commands_*.json
+/.vscode/c_cpp_properties.json

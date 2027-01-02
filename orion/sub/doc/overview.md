@@ -30,8 +30,10 @@ Prescaler=2、BS1=9 TQ、BS2=8 TQ。現在のフィルタは全IDを受信し、
 | 送信 | `0x214` | バッテリ電圧 | byte 0..3: float32 little endian |
 | 送信 | `0x240` | ボール検出状態 | byte 0: 検出有無、byte 1: 位置 |
 
+[Subの判定](../Core/Src/main.c)と[送信処理](../Core/Src/can.c)では、0x240の先頭2バイトは未検出で `00 00`、検出時に `01 00` または `01 05`。両方検出なら位置0が優先される。[共通仕様の表](../../../specs/common/orion_can.md#テレメトリー)には「ボール検出2個」とあるが、現行Subの第2バイトは独立した真偽値として扱えない。[Mainの受信と転送](../../main/doc/overview.md#マウスとsubの受信)も参照する。
+
 ドリブラー／サーボ指令は、約100 msごとの監視カウンタが50を超えると0へ戻る。
-したがって、指令が約5秒途絶えると停止側へ移行する。
+カウンタはPWM更新の後に進む。約5秒で指令変数がゼロになり、次のPWM更新に反映される。基板上のスイッチ操作は別経路である。
 
 ## UART
 
@@ -48,34 +50,23 @@ powershell -ExecutionPolicy Bypass -File .\Script\monitor_uart.ps1 -Port COM3
 
 TIM17の2 kHzコールバックでボールセンサ処理を3段階に分けて実行する。
 
-1. センサ0側を駆動し、ADC値を取得する。
-2. センサ1側を駆動し、ADC値とバッテリ電圧を取得する。
-3. 消灯時との差分からボール検出を判定し、位置と検出状態を更新する。
+各段階でGPIOを切り替えてから、変換済みのADC値を取得する。[ball_sensor()](../Core/Src/main.c) の処理順は次のとおり。
 
-Sub v2はTIM17の各割り込みで送信を処理する。0x240は15 ms周期と状態・位置変化時、0x204は従来のESC電文10バイト受信完了時と最終受信から100 ms経過時に一度だけゼロを通知する。0x214は100 msごとに1回だけ送る。実際の送信は割り込み周期とバス調停に依存する。
+1. PHOTO_0をLow、PHOTO_1をHighにして、基準値 `adc_raw[0]` を取得する。
+2. PHOTO_0をHigh、PHOTO_1をLowにして `adc_raw[1]` を取得し、電池電圧を更新する。
+3. 両方をLowにして `adc_raw[2]` を取得する。基準値との差としきい値から検出・位置を更新する。[CAN通信](#can通信)を参照する。
 
-bxCANの自動再送は無効。0x240、0x204はそれぞれメールボックス0、1を使い、TXOKを確認する。初回を含め4割り込みの範囲で未完了なら再試行し、処理中の同一フレームを二重投入しない。新しい値を優先する。メールボックス2は版照会を優先し、電圧は再送しない。旧Mainは電圧のみで通信断を監視するため0x240でも通信監視を更新するMainを先に導入する（統合版はv4）。
+Sub v2はTIM17の各割り込みで送信を処理する。0x240は15 ms周期と状態・位置変化時、0x204はESC電文10バイトの受信完了時に速度を通知し、最終受信から100 ms経過時に一度だけゼロを通知する。0x214は100 msごとに1回だけ送る。実際の送信は割り込み周期とバス調停に依存する。
+
+bxCANの自動再送は無効。0x240、0x204はそれぞれメールボックス0、1を使い、TXOKを確認する。初回を含め4割り込みの範囲で未完了なら再試行し、処理中の同一フレームを二重投入しない。新しい値を優先する。メールボックス2は版照会を優先し、電圧は再送しない。旧Mainは電圧のみで通信断を監視するため0x240でも通信監視を更新するMainを先に導入する（[Mainの受信実装](../../main/Core/Src/can_ibis.c)）。
 
 200割り込み（約100 ms）ごとにUARTログ、LED、PWM指令、通信タイムアウトを更新する。
 
 ## ビルドと書き込み
 
-```powershell
-# bootloaderと再配置済みDebugアプリをビルド
-powershell -ExecutionPolicy Bypass -File .\Script\build_bootloader.ps1 -Rebuild
-powershell -ExecutionPolicy Bypass -File .\Script\build_application.ps1 -Configuration Debug -Rebuild
+[ビルドと初回導入](bootloader.md#ビルド)を参照する。通常の更新は[CM4経由](../../../doc/firmware_update.md#orionの照会と差分更新)。[Debug](../Debug/makefile)と[Release](../Release/makefile)はともに相対パスでリンカースクリプトを参照する。CubeMX再生成後もアプリの開始アドレスとリンク先を確認する。
 
-# 初回はdry-runでbackupし、確認後だけ-Executeを付ける
-powershell -ExecutionPolicy Bypass -File .\Script\install_sub_bootloader.ps1 -Configuration Debug -ProbeSerial <SUB_STLINK_SN>
-powershell -ExecutionPolicy Bypass -File .\Script\install_sub_bootloader.ps1 -Configuration Debug -ProbeSerial <SUB_STLINK_SN> -Execute
-```
-
-通常アプリは`0x08004000`へ再配置済みであり、単体CLI書込みは禁止する。初回導入後は`flash.ps1 -BootloaderInstalled -ProbeSerial <SUB_STLINK_SN>`を使用し、applicationとmetadataを連続更新する。詳細は`doc/bootloader.md`を参照する。
-
-現在のRelease生成makefileには、移動前のリンカスクリプト絶対パス
-`C:\Users\hiroy\Documents\Orion_F303_sub\STM32F303CBTX_FLASH.ld` が残っている。
-Releaseを使用する前にCubeIDEでRelease構成のmakefileを再生成し、現在の
-`STM32F303CBTX_FLASH.ld` を参照していることを確認する。
+SWD保守は対象基板とプローブを確認し、出力を停止して行う。常駐ブート導入済みの場合だけ `Script/build_and_flash.ps1` を使う。アプリとメタデータを連続更新する。[flash.ps1](../Script/flash.ps1) を単独で使う場合は `-BootloaderInstalled` と対象の `-ProbeSerial` を指定する。ELFだけを直接書き込まない。ブートも含む `flash_all.ps1` は実機へ書き込むため、ビルド確認には使わない。
 
 ## CubeMX再生成時の注意
 

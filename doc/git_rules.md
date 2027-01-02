@@ -24,6 +24,7 @@ git submodule status --recursive
 
 - 対象リポジトリ、現在のブランチ、既存の変更を確認する。作業中の差分や他の人の変更を退避・破棄・一括登録しない。既存の目的別ブランチで作業を続ける場合はそれを使う。
 - 新しい作業は対象の基準ブランチを確認してから目的別ブランチを作る。例として、robotsの最新のmainから文書作業を始める場合は `git fetch origin` の後に `git switch --no-track -c docs/development-rules origin/main` を使う。
+- 基板の開発・文書点検、機器間通信や共通仕様を扱う作業では、[specsの取得と照合](#specsの取得と照合)で上流の更新も確認する。ほかの外部資料を根拠にする場合は参照した版と変更の有無を確認し、確認できなかった範囲を記録する。
 
 ## robotsの変更
 
@@ -50,15 +51,23 @@ git push origin main
 
 ## specsの取得と照合
 
-初回取得は `git submodule update --init specs`。すでに取得済みなら、まず次の結果を見比べる。
+初回は `git submodule update --init specs` でrobotsが固定した版を取得する。取得済みの作業ツリーはそのままにし、robotsのルートで次を実行する。
 
 ```sh
-git rev-parse HEAD:specs
-git -C specs status --short --branch
-git -C specs rev-parse HEAD
+python tools/check_development_docs.py --check-specs
 ```
 
-上からrobotsが固定した版、specsの作業状態、手元のspecsの版。読み取りだけなら固定した版を参照する。版が違う場合は更新中の作業や未保存の変更を確認し、意図せず別の版へ切り替えない。specsの最新mainを取得しただけではrobotsの採用版は変わらない。
+この指定でのみspecsの上流mainを取得する。robotsの採用版（HEAD）、登録中の版（インデックス）、手元のspecs、上流mainの4つを比較し、文書を検査する。作業ファイルや採用版は変更しない。
+
+| 結果 | 次に行うこと |
+| --- | --- |
+| 一致 | 採用版の仕様を参照する |
+| 上流に追加あり | 表示された採用版と上流のIDで `git -C specs log --oneline <採用版>..<上流>` と `git -C specs diff <採用版> <上流> -- common stm pc` を確認する。対象の仕様、送受信側、試験への影響と採用・保留の判断をログに残す。追加だけでは検査を失敗させない |
+| 作業差分、分岐、取得失敗 | 比較が成立しない状態をエラーにする。既存作業を保ち、差分や取得状況を調べる。オフラインで続けるときは採用版と上流未確認の旨を記録する |
+
+点検では差分の有無にかかわらず、実装と採用版を照合し、specs側の記述にも更新が必要か確認する。食い違いがあれば対象のフィールド、利用側への影響、現行の扱いを記録する。
+
+すでにマージされた版を採用するときは[次節](#specsの変更)の手順3以降に従う。新しい仕様変更が必要なら手順1から行う。通常のオフライン検査やCIでは上流の更新有無は分からない。
 
 ## specsの変更
 

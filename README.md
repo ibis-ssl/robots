@@ -15,7 +15,7 @@ AtlasはCubie A7ZとSPI2、OrionはRaspberry Pi CM4とUARTを使います。機�
 | [host/](host/) | PCでの操作、診断、機体管理、配備 |
 | [tools/](tools/) | 複数の基板にまたがる開発ツール、[スマートフォンでの位置計測](tools/mobile_vision/README.md) |
 | [tests/integration/](tests/integration/) | PC、SBC、基板を組み合わせる試験 |
-| [specs/](specs) | [ibis-ssl/specs](https://github.com/ibis-ssl/specs) の共通仕様を参照するサブモジュール。[クローン後の取得と版の確認](doc/git_rules.md#specsの取得と照合) |
+| [specs/](specs) | [ibis-ssl/specs](https://github.com/ibis-ssl/specs) の共通仕様を参照するサブモジュール。[採用版の取得と上流の更新確認](doc/git_rules.md#specsの取得と照合) |
 | [doc/](doc/) | [構成とビルド](doc/overview.md)、[SBCの処理分担](doc/sbc_layers.md)、[作業ログ](doc/work_log.md) |
 
 両機種の実装を変更する場合は[機種間の共通化方針](doc/development.md#機種間で共通にする範囲)を参照してください。[Atlas](atlas/hardware/README.md)と[Orion](orion/hardware/README.md)の基板資料から回路図、表裏の配置図、端子の資料を確認できます。

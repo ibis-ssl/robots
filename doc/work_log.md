@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-02 | [Atlas・OrionのMain、ステア、BLDC、Sub、Powerの文書を点検し、specsの上流確認を追加](work_log/active/2027-01-02-board-document-audit.md) |
 | 2027-01-02 | [開発ルールの適用範囲とGit手順、文書の更新先を整理](work_log/active/2027-01-02-development-docs.md) |
 | 2027-01-02 | [Atlasステアv13で元の初期校正に電流指定と保護を適用](work_log/active/2027-01-02-atlas-original-homing.md) |
 | 2027-01-02 | [Atlas 0番のv12接地校正で4軸完了](work_log/active/2027-01-02-atlas-ground-v12.md) |

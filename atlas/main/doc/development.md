@@ -136,7 +136,7 @@ Get-FileHash ./build/Release/4WS_MainFW.elf -Algorithm SHA256
 
 コードブラウズはMicrosoft C/C++拡張（`ms-vscode.cpptools`）を使用する。このワークスペースでは`C_Cpp.intelliSenseEngine=default`にし、STM32Cube clangdを`stm32cube-ide-clangd.enable=false`にする。ユーザー全体のIntelliSense無効設定は変更せず、プロジェクト内で上書きする。
 
-`.vscode/settings.json`の`C_Cpp.default.compileCommands`は`build/Debug/compile_commands.json`を参照する。ソースごとのインクルード・マクロ・Cortex-M4/FPUオプションは実際のビルド情報から取得する。先に`Build: Debug`タスク、または次を実行してDBを生成・更新する。
+ローカルの `.vscode/settings.json` で `C_Cpp.default.compileCommands` に `build/Debug/compile_commands.json` を指定する。ソースごとのインクルード・マクロ・Cortex-M4/FPUオプションは実際のビルド情報から取得する。先に`Build: Debug`タスク、または次を実行してDBを生成・更新する。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File ./Script/build.ps1 -Configuration Debug
@@ -151,11 +151,7 @@ VS Codeでこのフォルダーを開き、F12で定義、Shift+F12で参照、C
 
 `flash.ps1`と`build_and_flash.ps1`は`-Frequency`でSWD速度をkHz指定できます。既定は実機確認した1000 kHz、引数範囲は100～24000で、プローブが対応する速度へ調整される場合があります。
 
-`.vscode/tasks.json`には`Build: Debug`、`Build: Release`、`Build: Rebuild Debug`、`Flash: Build and Flash Debug`、`Flash: Dry Run Debug`、`Flash: List ST-LINK Probes`があります。タスクは`Script/`のPowerShellスクリプトを呼び出すため、コマンドラインと同じ手順になります。
-
-拡張の有効状態と競合の確認は[拡張機能の確認](vscode.md)を参照してください。STM32Cube CMakeのIntelliSense自動設定は停止し、CMake ToolsのCMakeとPATHをCubeCLT 1.21へ揃えました。
-
-デバッグにはVS CodeのCortex-Debug拡張を使用します。2026-10-10の確認時はCortex-Debugが全体で無効のため、次の構成を使うにはこのワークスペースで有効化する必要があります。`STM32G474: Build & Debug (ST-LINK)`はDebugビルド後に起動し、`STM32G474: Attach (ST-LINK)`は実行中のターゲットへ接続します。どちらもST-Linkと`build/Debug/4WS_MainFW.elf`を使用します。`.vscode/settings.json`の`STM32VSCodeExtension.cubeCLT.path`は、実際にインストールしたSTM32CubeCLTのルートへ変更してください。
+タスクやデバッグ用の `.vscode/` はローカル設定で、クローンには含まれない。スクリプトを直接実行する場合は上のコマンドを使う。Cortex-Debugを設定する場合は実際のELF・接続先と、ビルドや書き込みを伴う起動かアタッチかを確認する。[拡張機能の確認記録](vscode.md)は当時のPCでの設定例である。
 
 ## CubeMXで再生成する場合
 

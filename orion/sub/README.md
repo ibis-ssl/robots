@@ -5,57 +5,36 @@
 STM32F303CBT6を使用したサブ基板用ファームウェアです。ドリブラーESC、サーボ、
 ボールセンサ、バッテリ電圧、CAN通信、ESCテレメトリを扱います。
 
-## 開発環境
+## ビルドと更新
 
-- STM32CubeIDE 1.17.0
-- STM32CubeProgrammer（書き込みスクリプトで使用）
-- PowerShell 5.1以降
+PowerShellの起点は `orion/sub/` です。STM32CubeIDEのmake、Arm GCC、書き込みにはSTM32CubeProgrammerを使います。
 
-CubeIDEでプロジェクトをインポートしてビルドできます。コマンドラインでは、
-類似プロジェクト `Orion_F303_BLDC` から移植したスクリプトを使用できます。
-
-```powershell
-# bootloaderと再配置済みアプリをビルド
-powershell -ExecutionPolicy Bypass -File .\Script\build_bootloader.ps1 -Rebuild
-powershell -ExecutionPolicy Bypass -File .\Script\build_application.ps1 -Configuration Debug -Rebuild
-
-# 初回導入前のFlash/Option Bytes backup
-powershell -ExecutionPolicy Bypass -File .\Script\install_sub_bootloader.ps1 -ProbeSerial <SUB_STLINK_SN>
-
-# bootloader/application/metadataを一括書き込み（Debug、接続probeを自動選択）
-powershell -ExecutionPolicy Bypass -File .\Script\flash_all.ps1
-
-# application/metadataのみをビルドして書き込み（Debug、接続probeを自動選択）
-powershell -ExecutionPolicy Bypass -File .\Script\build_and_flash.ps1
-
-# USART1（2 Mbps）のログを表示
-powershell -ExecutionPolicy Bypass -File .\Script\monitor_uart.ps1 -Port COM3
-```
-
-ツールのインストール先が標準と異なる場合は、`build.ps1` の `-MakePath`、
-`flash.ps1` の `-ProgrammerPath` で実行ファイルを指定してください。
-
-ファームウェアの役割、通信ID、主要周期は [doc/overview.md](doc/overview.md) を参照してください。
+| 目的 | 手順 |
+| --- | --- |
+| CAN、ボール検出、ESC、周期を確認 | [動作仕様](doc/overview.md)・[共通CAN仕様](../../specs/common/orion_can.md) |
+| ブートとアプリをビルド | [ビルド](doc/bootloader.md#ビルド)。この段階では機体へ書き込みません |
+| 稼働機の通常更新 | [CM4からの照会と差分更新](../../doc/firmware_update.md#orionの照会と差分更新) |
+| 初回のST-Link導入 | [対象プローブとバックアップの確認](doc/bootloader.md#初回導入) |
+| ブート導入後のSWD保守 | [アプリとメタデータの更新](doc/overview.md#ビルドと書き込み) |
+| USART1ログ | [UARTの条件とコマンド](doc/overview.md#uart) |
 
 ## VS Codeでのコードブラウズ
 
-このフォルダーをVS Codeで開き、MicrosoftのC/C++拡張機能
-(`ms-vscode.cpptools`) を使用します。初回やビルド設定・ソースを変更した後は、
-次のコマンド、または「タスクの実行」→ `Refresh C/C++ browse configuration`
-を実行してください。
+基板フォルダを開き、Microsoft C/C++拡張を使用します。[生成スクリプト](Script/setup_vscode.ps1)は既存のDebug構成を読み込み、Release構成を作り直します。独自の構成を使用中の場合は既存設定を退避してから実行してください。
+
+初回は `.vscode/` と `c_cpp_properties.json` が必要です。[初期設定例](doc/c_cpp_properties.example.json)は既存ファイルがない場合だけコピーします。
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Script\setup_vscode.ps1
+New-Item -ItemType Directory -Path .vscode -Force | Out-Null
+if (-not (Test-Path .vscode/c_cpp_properties.json)) {
+    Copy-Item doc/c_cpp_properties.example.json .vscode/c_cpp_properties.json
+}
 ```
 
-スクリプトはDebug/ReleaseとBootloaderのMakefileをdry-runし、ファイルごとの
-includeパス、定義、ARM GCCの引数を解析用データベースに反映します。
-ビルドや書き込みは行いません。生成JSONはマシン固有の絶対パスを含むためGit管理対象外です。
-ARM GCCはPATHから検索します。別のインストール先は `-CompilerPath` と `-MakePath`
-で指定できます。
+[makeの選択](../../doc/overview.md#コード解析用のmake)後、次を実行します。Arm GCCがPATHにない場合は `-CompilerPath` で指定します。
 
-このワークスペースではC/C++ IntelliSenseを有効にし、STM32 clangdを無効にしています。
-`C/C++: Select a Configuration` で `STM32 Debug` / `STM32 Release` を選択できます。
-どちらもBootloaderには専用のコンパイル条件を適用します。
-設定後は必要に応じて `Developer: Reload Window` を実行し、解析完了を待ってください。
-`F12` で定義へ移動、`Shift+F12` で参照検索、`Ctrl+Space` で補完候補を表示できます。
+```powershell
+pwsh -File Script/setup_vscode.ps1 -MakePath $make
+```
+
+Debug・ReleaseとブートのMakefileを読み、各構成のコンパイルデータベースを生成します。機体への書き込みは行いません。

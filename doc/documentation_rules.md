@@ -42,7 +42,7 @@
 
 - ルールの追加・移動・改名・廃止時は、ルートのREADMEとAGENTSの両方から各ルールへ直接たどれるよう、同じ変更でリンクを更新する。各基板のREADMEからは基板FW共通ルール、記録手順、現役・保管の両一覧に直接リンクする。
 - 共通ルールは `doc/development.md` と `doc/*_rules.md`、基板固有の開発手順は機種・基板の `doc/` 配下の `development.md` に置く。それ以外の名前のルールや基板を追加・移動するときは[検査対象](../tools/check_development_docs.py)も見直す。
-- 完了前にrobotsのルートで `python tools/check_development_docs.py` を実行する。[build](../.github/workflows/build.yml)でも検査する。specsへの参照を変更した場合は[対象版を取得](git_rules.md#specsの取得と照合)して検査する。Atlasステアの文書には[専用の検査と生成手順](../atlas/steer/doc/README.md#更新の確認)も適用する。
+- 完了前にrobotsのルートで `python tools/check_development_docs.py` を実行する。[build](../.github/workflows/build.yml)でも検査する。基板の文書点検と共通仕様の参照変更では[採用版と上流の比較](git_rules.md#specsの取得と照合)も行う。Atlasステアの文書には[専用の検査と生成手順](../atlas/steer/doc/README.md#更新の確認)も適用する。
 
 | 検査方法 | 完了の目安 |
 | --- | --- |

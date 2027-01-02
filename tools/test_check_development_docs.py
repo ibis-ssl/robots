@@ -1,5 +1,9 @@
 """入口・ローカルリンク・作業ログの不整合を実機とネットワークなしで再現する。"""
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
+import subprocess
+from unittest.mock import patch
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -56,6 +60,38 @@ class DocumentChecks(unittest.TestCase):
         self.write("specs/README.md", "## 以前の見出し")
         list(docs.links(page, self.root, errors))
         self.assertIn("見出しがありません", errors.pop())
+
+    def compare_specs(self, *, local="pin", staged="pin", dirty="", upstream="pin", counts="0 0"):
+        self.write("specs/.git", "gitdir: ../.git/modules/specs")
+        results = ["pin", local, staged, dirty, "", upstream, counts]
+        output = StringIO()
+        with patch.object(subprocess, "check_output", side_effect=results) as git, redirect_stdout(output):
+            errors = docs.check_specs(self.root)
+        commands = [call.args[0] for call in git.call_args_list]
+        self.assertIn(["git", "fetch", "--no-tags", "origin", "refs/heads/main"], commands)
+        self.assertEqual(commands[-1][-1], f"pin...{upstream}")
+        self.assertTrue(all(cmd[1] in {"rev-parse", "status", "fetch", "rev-list"} for cmd in commands))
+        return errors, output.getvalue()
+
+    def test_specs_updates_are_reported_without_adopting(self):
+        self.assertIn("一致", self.compare_specs()[1])
+        errors, output = self.compare_specs(upstream="new", counts="0 2")
+        self.assertEqual(errors, [])
+        self.assertIn("2 件", output)
+        self.assertNotIn("一致", output)
+
+    def test_specs_divergence_and_local_work(self):
+        for case in (dict(staged="next"), dict(local="next"), dict(dirty=" M README.md"),
+                     dict(upstream="fork", counts="1 2")):
+            with self.subTest(case=case):
+                self.assertTrue(self.compare_specs(**case)[0])
+
+    def test_specs_checkout_or_fetch_missing(self):
+        self.assertIn("未取得", docs.check_specs(self.root)[0])
+        self.write("specs/.git", "gitdir: ../.git/modules/specs")
+        with patch.object(subprocess, "check_output",
+                          side_effect=["pin", "pin", "pin", "", subprocess.CalledProcessError(1, "fetch")]):
+            self.assertIn("未確認", docs.check_specs(self.root)[0])
 
     def test_entries_detect_new_rules_and_wrong_sections(self):
         # 実際の入口をメモリ内だけで変更し、両方の入口への追加漏れを確認する。

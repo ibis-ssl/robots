@@ -7,12 +7,12 @@
 RoboCup SSL用ロボットの4輪ステアリング機体に搭載するメイン制御ボードです。2026-09-13に提示された要求として、次を定義します。
 
 - [上位通信](sbc_spi.md)は全構成でJ15 SPI2を使う。
-- 機体内部の高速なフィードバック制御を担う。制御対象、CM4やアクチュエーター側基板との制御分担は今後決定する。周期はユーザー指定の500 Hzとする。
+- 機体内部の高速なフィードバック制御を担う。公称500 Hzで動作する。[A7ZとMainの役割](sbc_spi.md)と[周辺基板との接続](design/atlas_can.md)を参照する。
 - 通常動作とボタン操作による出力デバッグなど、単純なモード切替を行う。
 
 | モード | 要求される動作 | 未確定事項 |
 |---|---|---|
-| 通常モード | CM4からのコマンドを受け付けて動作する | [共通の設計案・未決事項](../../../specs/proposals/control_modes.md#実装前に確定する事項)を参照 |
+| 通常モード | A7Zから上位指令を受ける。通常AI走行は未実装 | [共通の設計案・未決事項](../../../specs/proposals/control_modes.md#実装前に確定する事項)を参照 |
 | モーターデバッグ | SW7のコード3で、ボタンからAtlasの初期化・角度指令・C610速度指令を操作する | [操作と実機確認](atlas_bringup.md#モーターデバッグの操作) |
 
 モーターデバッグへの出入りと停止処理を実装済みです。J15のSPI2で上位指令を受け、診断、帰還送信、[極座標手動操作](atlas_bringup.md#spiで極座標手動操作)と[Mode 5 A1](atlas_bringup.md#mode-5-a1)・[制御診断](../../../specs/common/drive_status.md#atlasの制御診断)、[操舵初期化キャリブレーション](atlas_bringup.md#spiで操舵を初期化キャリブレーション)に使います。上位指令による通常走行は未実装です。基礎ドライバと[CAN・IMU・OLED](peripherals.md)の取得・診断機能の実機検証は[検証記録](records/README.md)にまとめています。
@@ -68,13 +68,13 @@ AtlasのMain―周辺基板間の具体的なID・payload・周期・予約は[C
 | パス | 内容 |
 |---|---|
 | `Core/Inc`、`Core/Src` | CubeMX生成のアプリケーション、初期化、割り込みコード |
-| `Application/` | ユーザーコード。Board / Device / Protocol / Appに基礎ドライバを実装、Controlは今後追加 |
+| `Application/` | ユーザーコード。[各層の実装と制御処理の所在](architecture.md#配置と責務) |
 | `Drivers/` | CMSISとSTM32G4 HALドライバー |
 | `cmake/stm32cubemx/` | CubeMXが管理するソース一覧とビルド設定 |
 | `cmake/` | Arm GCC／STArmClang用ツールチェーン定義 |
 | `Script/` | ビルド、書き込み用PowerShellスクリプト |
 | `doc/` | プロジェクト文書 |
-| `.vscode/` | VS Codeのタスク、デバッグ、補完設定 |
+| `.vscode/` | VS Codeの端末別設定。リポジトリには含まれない |
 | `build/<Configuration>/` | CMakeが生成するビルド成果物 |
 
 ルートの`CMakeLists.txt`はユーザーが保守する設定です。`cmake/stm32cubemx/CMakeLists.txt`はCubeMXが生成する設定として扱います。

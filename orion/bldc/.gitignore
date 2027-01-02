@@ -49,3 +49,4 @@
 *.pyc
 sim/out/
 Script/Logs
+/compile_commands.json

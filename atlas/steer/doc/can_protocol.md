@@ -14,7 +14,7 @@ Classic CAN、標準11 bit、1 Mbps、multi-byteはLE。board_id=0/1で先頭軸
 | SPI角度＋電流帰還 | 0x230 / 0x232 | 8 | 500 Hz |
 | 温度・電圧 | 0x290 / 0x292 | 6 | 1 Hz |
 | 基板制御 | 0x350 / 0x352 | 2 | 10 Hz＋変更時 |
-| SPI初期角度・追加構成有無・実状態 | 0x510 / 0x512 | 8 | 約5 Hz（199 ms、温度送信と同じmsは避ける）、要求なし。未キャリブレーション/停止/FAULTでも送信 |
+| SPI初期角度・追加構成有無・実状態 | 0x510 / 0x512 | 8 | [約5 Hzの送信条件](../../main/doc/design/atlas_can.md#3-キャリブレーション通知)。要求なし。未キャリブレーション/停止/FAULTでも送信 |
 
 送信元はMainまたは代役のPC-CANの一方だけ。通常CANにprotocol version・sequence・maskは設けない。旧0x400系制御・旧駆動RPCは拒否する。
 board_id未設定では通常駆動・周期送信を行わない。no-motorビルドはCAN観測専用で、送信・指令実行を抑止する。

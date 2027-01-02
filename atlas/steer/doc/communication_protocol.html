@@ -16,7 +16,7 @@
 <tr><td>SPI角度＋電流帰還</td><td>0x230 / 0x232</td><td>8</td><td>500 Hz</td></tr>
 <tr><td>温度・電圧</td><td>0x290 / 0x292</td><td>6</td><td>1 Hz</td></tr>
 <tr><td>基板制御</td><td>0x350 / 0x352</td><td>2</td><td>10 Hz＋変更時</td></tr>
-<tr><td>SPI初期角度・追加構成有無・実状態</td><td>0x510 / 0x512</td><td>8</td><td>約5 Hz（199 ms、温度送信と同じmsは避ける）、要求なし。未キャリブレーション/停止/FAULTでも送信</td></tr>
+<tr><td>SPI初期角度・追加構成有無・実状態</td><td>0x510 / 0x512</td><td>8</td><td><a href="../../main/doc/design/atlas_can.md#3-キャリブレーション通知">約5 Hzの送信条件</a>。要求なし。未キャリブレーション/停止/FAULTでも送信</td></tr>
 </table>
 <p>送信元はMainまたは代役のPC-CANの一方だけ。通常CANにprotocol version・sequence・maskは設けない。旧0x400系制御・旧駆動RPCは拒否する。</p>
 <p>board_id未設定では通常駆動・周期送信を行わない。no-motorビルドはCAN観測専用で、送信・指令実行を抑止する。</p>

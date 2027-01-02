@@ -1,4 +1,5 @@
-"""robotsの開発ルール、ローカルリンク、個別ログを実機・ネットワークなしで検査する。"""
+"""robotsの開発ルール、ローカルリンク、個別ログを検査する。既定はオフライン。"""
+import argparse
 from collections import Counter
 from datetime import date
 from pathlib import Path
@@ -24,6 +25,7 @@ BOARD_SECTIONS = {
 REQUIRED_SECTIONS = {
     "doc/firmware_update.md#fwバージョンの更新",
     "doc/hardware_rules.md#配置検討の表示ルール",
+    "doc/git_rules.md#specsの取得と照合",
     "doc/git_rules.md#specsの変更",
     "specs/README.md#文書の参照方向と更新ルール",
     "specs/pc/crane_integration.md#仕様変更を取り込むとき",
@@ -181,8 +183,49 @@ def check(root=ROOT):
     return errors
 
 
+def check_specs(root=ROOT):
+    """明示指定時だけ上流を取得する。作業ツリーと採用版は切り替えない。"""
+    specs = root / "specs"
+    if not (specs / ".git").exists():
+        return ["specs未取得。doc/git_rules.md の「specsの取得と照合」を確認してください。"]
+
+    def git(directory, *args):
+        return subprocess.check_output(["git", *args], cwd=directory, encoding="utf-8", timeout=30).strip()
+
+    try:
+        pin = git(root, "rev-parse", "HEAD:specs")
+        local = git(specs, "rev-parse", "HEAD")
+        staged = git(root, "rev-parse", ":specs")
+        dirty = git(specs, "status", "--porcelain")
+        git(specs, "fetch", "--no-tags", "origin", "refs/heads/main")
+        upstream = git(specs, "rev-parse", "FETCH_HEAD")
+        left, right = git(specs, "rev-list", "--left-right", "--count",
+                          f"{pin}...{upstream}").split()
+    except (OSError, subprocess.SubprocessError) as error:
+        return [f"specsの上流比較は未確認です。取得状態と接続を確認してください。{error}"]
+
+    print(f"specs 採用版 {pin} / 登録中 {staged} / 手元 {local} / 上流main {upstream}")
+    issues = []
+    if dirty or local != pin or staged != pin:
+        issues.append("specsに作業中の変更または採用版との相違があります。既存の作業を確認してください。")
+    if left != "0":
+        issues.append("採用版が上流mainの祖先ではありません。分岐や浅い履歴を確認してください。")
+    if right != "0":
+        print(f"上流だけにあるコミット {right} 件。影響と採用要否を確認してください。")
+    if upstream == pin:
+        print("採用版と上流mainは一致しています。")
+    return issues
+
+
 if __name__ == "__main__":
-    if not specs_available(ROOT):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check-specs", action="store_true",
+                        help="specsの上流mainを取得し、採用版・登録中の版・手元と比較する")
+    if parser.parse_args().check_specs:
+        problems = check_specs()
+        if problems:
+            sys.exit("\n".join(problems))
+    elif not specs_available(ROOT):
         print("specs未取得のためサブモジュール内のリンク先は検査しません。")
     issues = check()
     if issues:

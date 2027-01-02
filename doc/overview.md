@@ -44,4 +44,17 @@ FWはWindowsで各フォルダに移動し、次のコマンドでビルドし�
 | `orion/main` | `pwsh -File Script/build.ps1` |
 | `orion/bldc`、`orion/sub`、`atlas/power`、`orion/power` | `pwsh -File Script/build_application.ps1` |
 
+## コード解析用のmake
+
+Orion Main・BLDC・Subのコード解析は各基板フォルダから実行します。解析用の一部のスクリプトは既定でCubeIDE 1.17.0のmakeを参照します。次は標準のインストール先からmakeを選ぶPowerShellの例です。複数の版がある場合は表示されたパスを確認してください。
+
+```powershell
+$make = Get-ChildItem 'C:/ST/STM32CubeIDE_*/STM32CubeIDE/plugins/*make.win32*/tools/bin/make.exe' |
+    Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+if (-not $make) { throw 'make.exe のパスを指定してください' }
+$make
+```
+
+同じPowerShellで[Main](../orion/main/doc/vscode.md)、[BLDC](../orion/bldc/doc/overview.md#vs-codeでのコードブラウズ)、[Sub](../orion/sub/README.md#vs-codeでのコードブラウズ)の手順に進みます。生成された解析用JSONはローカル環境用です。
+
 [開発の進め方](development.md)・[基板FWの開発・検証ルール](board_rules.md)・[作業ログの記録と整理](work_log_rules.md)・[作業ログ一覧](work_log.md)・[保管一覧と移行元の記録](work_log/archive/README.md)・[判断事項](decisions.md)

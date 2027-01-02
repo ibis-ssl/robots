@@ -65,10 +65,10 @@ Cortex-M4Fの制御周期を優先し、同じ状態を複数のフラグで管�
 
 ## AtlasとOrionの電源とキッカー
 
-[Atlasの実装](../atlas/power/doc/overview.md)・[Orionの実装](../orion/power/doc/overview.md)・[Atlasの基板仕様](../atlas/power/doc/hardware_spec.md)・[Orionの基板仕様](../orion/power/doc/hardware_spec.md)
+[共通の動作とCAN](power/overview.md)・[ハードウェアと保護](power/hardware_spec.md)・[ビルドと初回導入](power/README.md)・[Atlas](../atlas/power/README.md)・[Orion](../orion/power/README.md)
 
 - 電源・キッカーのFWは `atlas/power/` と `orion/power/` で管理する。両機種に当てはまる修正は両方に反映して両方で動作を確認する。機種ごとに分ける場合は[相違点と理由を記録する](development.md#機種間で共通にする範囲)。
 - STM32F303CBT6向けの組み込みCで実装し、C++固有の機能を混在させない。`orion_F303_boost_v3.ioc` と生成コードを照合する。
 - メインループ、CAN割り込み、保護処理の実行時間を確認する。保護判定、PWM停止、電源出力無効化、IWDGを弱めない。保護動作を変更する場合は理由・故障時の挙動・検証方法を明記する。
 - 開発時のビルド確認は各電源基板のフォルダで `powershell -NoProfile -ExecutionPolicy Bypass -File .\Script\build.ps1 -Configuration Debug` を実行する。更新用のバイナリとメタデータが必要な場合は[配布用のビルド手順](overview.md#ビルド)の `build_application.ps1` を使う。実機のFlash書き込み、CAN送信、昇圧、キックなど実機状態を変える操作は利用者から明示的に依頼された場合だけ実施する。
-- 制御・保護仕様は各基板の `doc/overview.md`、ピン・計測対象は `doc/hardware_spec.md`、操作とツールは各READMEに反映する。
+- 共通仕様と操作は `doc/power/` にまとめ、機種別の接続・操作の差は各PowerのREADMEに記載する。

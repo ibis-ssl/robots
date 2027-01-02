@@ -8,7 +8,7 @@
 - コア: Cortex-M4F
 - システムクロック: HSE 8MHz、PLL x12、SYSCLK/HCLK 96MHz
 - APB1: 24MHz、APB2: 48MHz
-- 主制御周期: 1ms
+- 主制御は公称1 ms。[割り込み数とCAN送信の関係](overview.md#1ms制御ループの処理順)を参照。
 - PWM/制御割り込み: 30kHz（M0/M1交互処理のため各モーター15kHz）
 
 ## モータ駆動

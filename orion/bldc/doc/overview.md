@@ -1,23 +1,21 @@
-# Orion_F303_BLDC 改善方針
+# Orion BLDCの制御と開発手順
 
 ## VS Codeでのコードブラウズ
 
-このリポジトリのルートフォルダーをVS Codeで開き、Microsoft C/C++拡張（`ms-vscode.cpptools`）を使用する。`.vscode/settings.json`で、このワークスペースのIntelliSenseを有効にし、STM32Cube clangdを無効にして解析エンジンの競合を避ける。ユーザー全体の設定よりワークスペースの設定を優先する。設定変更後はコマンドパレットから`Developer: Reload Window`を実行する。
+robotsの `orion/bldc/` をVS Codeで開き、Microsoft C/C++拡張（`ms-vscode.cpptools`）を使用する。`.vscode/settings.json`で、このワークスペースのIntelliSenseを有効にし、STM32Cube clangdを無効にして解析エンジンの競合を避ける。ユーザー全体の設定よりワークスペースの設定を優先する。設定変更後はコマンドパレットから`Developer: Reload Window`を実行する。
 
 - F12: 定義へ移動、Shift+F12: 参照検索、Ctrl+Space: 補完、Ctrl+T: ワークスペースのシンボル検索。
 - `compile_commands.json`は実際のMakefileのコンパイル条件を保持する。FOCを含むアプリ、HAL、ブートローダーを対象とし、ブートローダーには独自のインクルードパスとマクロを適用する。
 - GCCの絶対パスを登録し、標準ヘッダーと組み込みマクロをコンパイラから取得する。GCCのバージョンに依存する標準ヘッダーパス、実ビルドにない`M_PI`、全ファイルへの`main.h`強制読み込みは設定しない。C規格は実ビルドと同じ`gnu11`を使用する。
 - このプロジェクトはCubeIDEのMakefileでビルドする。`CMakePresets.json`が存在するが、対応するCMake構成がないため、自動CMake configureはワークスペースで無効にする。
 
-ソース追加、CubeIDEでのMakefile再生成、コンパイル条件の変更後は、ターミナルで次を実行する。Python 3、STM32CubeIDE 1.17.0のmake、STM32CubeCLTのArm GCCを使用する。配置が異なる場合は`--make`と`--compiler`で実行ファイルを指定する。
+ソースの追加やMakefile・コンパイル条件の変更後は、[makeの選択](../../../doc/overview.md#コード解析用のmake)後に同じPowerShellで次を実行する。Arm GCCはPATHまたは `--compiler` で指定する。
 
 ```powershell
-python Script/generate_compile_commands.py --configuration Debug
+python Script/generate_compile_commands.py --configuration Debug --make $make
 ```
 
-VS Codeの「タスクの実行」から`コード解析DB更新 (Debug)`または`コード解析DB更新 (Release)`を選んでもよい。最後に生成したアプリ構成が解析に使われる。ブートローダーの条件はどちらでも同じ。生成は`make -B -n all`を使い、コンパイルや書き込みを実行しない。DBの全件取得に成功した場合だけ既存ファイルを更新する。生成DBはローカルの絶対パスを含むため、別PCへ移した場合も再生成する。
-
-Ctrl+Shift+Bの`STM32 Debug ビルド`はDB更新後に`Script/build.ps1`を実行する。実機への書き込みは行わない。ビルドにはGCCがPATHに必要。初回の解析が終わるまで待ち、古い参照が残る場合は`C/C++: Reset IntelliSense Database`を実行する。
+[生成処理](../Script/generate_compile_commands.py)はmakeをドライランし、アプリとブートの解析条件を `compile_commands.json` にまとめる。Releaseの場合は構成名を切り替える。DBは絶対パスを含むので、別の場所では再生成する。VS Codeのビルドタスクは同梱されない。
 
 [Orion BLDCのビルドと解析DB](../../../doc/work_log/active/2026-10-10-orion-bldc-build.md)
 
@@ -80,11 +78,13 @@ PySide6 + PyQtGraph版を15秒計測した結果、約9,900速度点/モータ�
 ## 1ms制御ループの処理順
 `main.c` の無限ループでは、基本的に以下の順で実行する。
 1. `receiveUserSerialCommand()`（UART操作受付）
-2. `updateMotorSpeedEstimate()`（速度推定）
-3. `sendCanData()`（2msベースの送信を内部カウンタで間引き）
+2. `updateMotorSpeedEstimate()` と `adcUpdateTemperatureFilters()`（速度推定と温度更新）
+3. `sendCanData()`（両モーターの速度と角度、周期を分けた補助データの送信要求）
 4. `runControlMode()`（モードに応じた制御実行）
 5. `protect()`（保護判定）
 6. `waitForNextMainCycle()`（次周期待ち）
+
+[通常ループ](../Core/Src/main.c)は毎回[送信処理](../Core/Src/comms.c)を呼ぶ。速度と角度は毎回、電圧・電流・温度・校正値はカウンタ0～50の各割当で要求する。送信処理のコメントにある2 msを保証周期として使わない。待機はTIM1割り込みのカウントが30を超えるまで続く。公称30 kHzで31回なら約1.03 msに相当する。実際の受信間隔は処理負荷やバスの状態にも依存する。
 
 ## runControlMode と状態管理
 `runControlMode()` は `control_mode.c` に実装し、次の2段で動作する。
@@ -290,54 +290,22 @@ MT6835は通常角度更新と診断更新のどちらもCRC付きburst readを�
 - `main.c`, `calibration.c`, `doc/overview.md` の文字化けを解消。
 
 ## ビルド手順（CLI）
-### 前提
-- STM32CubeIDE 1.17.0 がインストール済み。
-- GNU Tools for STM32 が利用可能。
 
-### Debug
-```powershell
-cd Debug
-& "C:\ST\STM32CubeIDE_1.17.0\STM32CubeIDE\plugins\com.st.stm32cube.ide.mcu.externaltools.make.win32_2.2.0.202409170845\tools\bin\make.exe" -B -j4 all
-```
+PowerShellの起点は `orion/bldc/`。Arm GCCとSTM32CubeIDEのmakeを使用する。実機への書き込みは行わない。
 
-### Release
 ```powershell
-cd Release
-& "C:\ST\STM32CubeIDE_1.17.0\STM32CubeIDE\plugins\com.st.stm32cube.ide.mcu.externaltools.make.win32_2.2.0.202409170845\tools\bin\make.exe" -B -j4 all
+# 開発時のビルド
+pwsh -File Script/build.ps1 -Configuration Debug
+pwsh -File Script/build.ps1 -Configuration Release -Rebuild
+# OTA用のアプリとメタデータ
+pwsh -File Script/build_application.ps1 -Configuration Debug
 ```
 
 ## 書き込み手順（CLI）
-SWD接続の安定性確保のため、書き込みクロックは1 MHz（1000 kHz）に設定する。プロジェクト内のST-Link起動設定、OpenOCD設定、および書き込みスクリプト（接続確認・ブートローダー書き込みを含む）で統一する。
 
-### 接続確認
-```powershell
-& "C:\ST\STM32CubeCLT_1.21.0\STM32CubeProgrammer\bin\STM32_Programmer_CLI.exe" -l stlink
-& "C:\ST\STM32CubeCLT_1.21.0\STM32CubeProgrammer\bin\STM32_Programmer_CLI.exe" -c port=SWD mode=UR freq=1000 -rst
-```
-
-### Debugを書き込み
-```powershell
-& "C:\ST\STM32CubeCLT_1.21.0\STM32CubeProgrammer\bin\STM32_Programmer_CLI.exe" -c port=SWD mode=UR freq=1000 -w "Debug\Orion_F303_BLDC.elf" -v -rst
-```
-
-### Releaseを書き込み
-```powershell
-& "C:\ST\STM32CubeCLT_1.21.0\STM32CubeProgrammer\bin\STM32_Programmer_CLI.exe" -c port=SWD mode=UR freq=1000 -w "Release\Orion_F303_BLDC.elf" -v -rst
-```
-
-### 補足
-- `mode=UR` は Under Reset 接続。起動直後にSWDが不安定な場合に有効。
-- `-v` は書き込み後ベリファイ。
-- `-rst` は書き込み後にリセットを実行。
+稼働機は[機体側からの更新](../../../doc/firmware_update.md#orionの照会と差分更新)を参照する。以下はSWDで実機を保守するときに使う。左右の基板ID、接続先、停止状態を確認する。書き込み時にはアプリと対応するメタデータを組にする。ELFだけの書き込みでは常駐ブート用のメタデータを更新できない。
 
 ## スクリプト
-`Script` 配下に、ビルドと書き込みをまとめた PowerShell スクリプトを配置している。
-
-### ビルド
-```powershell
-powershell -ExecutionPolicy Bypass -File .\Script\build.ps1 -Configuration Debug
-powershell -ExecutionPolicy Bypass -File .\Script\build.ps1 -Configuration Release -Rebuild
-```
 
 ### 接続確認
 ```powershell
@@ -346,6 +314,8 @@ powershell -ExecutionPolicy Bypass -File .\Script\flash.ps1 -ConnectOnly
 ```
 
 ### 書き込み
+
+ブート導入済みの基板に対し、先に同じ構成の `build_application.ps1` で成果物を作る。以下は対象構成の行だけ実行する。
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Script\flash.ps1 -Configuration Debug
 powershell -ExecutionPolicy Bypass -File .\Script\flash.ps1 -Configuration Release
@@ -388,12 +358,13 @@ powershell -ExecutionPolicy Bypass -File .\Script\monitor_uart.ps1 -Port COM60 -
 - `Orion_F303_BLDC.list`
 
 ## 注意点
-- リンカの RWX 警告は現行リンカ設定由来で、今回のリファクタリング由来ではない。
+- リンカの RWX 警告は現行リンカ設定由来で、リンク時のメモリ配置を確認する。
 - 実機評価では、起動シーケンス・校正シーケンス・保護動作・通信周期を必ず回帰確認する。
 
 ## 参考ドキュメント
-- ハードウェア仕様（コード推定）: `doc/hardware_spec.md`
-# CAN OTA更新
+- [ハードウェア仕様](hardware_spec.md)
+
+## CAN OTA更新
 
 先頭16KBを常駐アプリケーションブートローダー、`0x08004000`～`0x0801EFFF`をアプリ領域とする。metadataは`0x08003800`、既存CAN ID・エンコーダ／モーター校正設定は`0x0801F000`～`0x0801FFFF`に置き、OTAおよび初回導入スクリプトは設定領域を消去しない。
 

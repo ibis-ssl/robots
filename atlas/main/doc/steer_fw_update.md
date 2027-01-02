@@ -2,7 +2,7 @@
 
 ## 接続と責務
 
-運用時の相手はCM4。PCデバッグ時はMainのST-Link RTTを使用する。`App/app_host_rtt` がデバッグコマンドを解釈し、更新要求は型付きの `App/app_steer_update` APIへ渡す。[RadxaのJ15更新](atlas_update.md)も同じAPIを使う。
+運用時は[Cubie A7ZとJ15のSPI2](atlas_update.md)を使用する。PCデバッグ時はMainのST-Link RTTを使用する。`App/app_host_rtt` がデバッグコマンドを解釈し、更新要求は型付きの `App/app_steer_update` APIへ渡す。以下は従来ブートの更新経路。OFW対応の有無は[上位SBCからのFW更新](atlas_update.md)で確認する。
 
 Mainは対象のFlash基板IDを保守CANで照合し、1回に1基板だけを更新する。ID 0はCAN1、ID 1はCAN2。保守offset 0/16を照会してから、ステア側V3ブートの `0x600/0x601/0x602 + offset` を使用する。Orionのゲートウェイを参考に、上位通信とCAN更新を分離し、停止・応答・書込み結果をMainで管理する。 [Atlas CAN接続仕様](design/atlas_can.md)
 

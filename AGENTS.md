@@ -1,6 +1,6 @@
 # OrionとAtlasの開発ルール
 
-[共通の進め方](doc/development.md)と[運用上の判断事項](doc/decisions.md)に従い、着手時に[Gitの手順](doc/git_rules.md)で対象リポジトリと既存差分を確認する。作業内容に当てはまる行をすべて適用する。
+[共通の進め方](doc/development.md)と[運用上の判断事項](doc/decisions.md)に従い、着手時に[Gitの手順](doc/git_rules.md)で対象リポジトリと既存差分を確認する。基板の開発・文書点検や機器間通信の変更時は[specsの更新有無](doc/git_rules.md#specsの取得と照合)も確認する。作業内容に当てはまる行をすべて適用する。
 
 ## 作業を選ぶ
 

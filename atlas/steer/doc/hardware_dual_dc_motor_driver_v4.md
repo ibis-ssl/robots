@@ -199,7 +199,7 @@ U10=MAX3051、VDD=3.3V。SHDN (5) とRS (8) はGND固定で、FWからトラン�
 
 J2/J3は同じCANバスへ並列接続され、どちらも **1=GND、2=NC、3=CAN_H、4=CAN_L**。R4=120ΩはCAN_H-CAN_L間に常設され、FWでは解除できない。接続時はバス全体の終端数を確認する。
 
-MCUはFDCANを持つが、この基板はMAX3051を使う。既存FWと同様Classic CANを基準とし、CAN FD/BRS対応済みとは扱わない。既存設定の1Mbit/sは移植時もクロックから再検証する。基板からノードIDやビットレートは決まらない。2軸を扱うCANメッセージ形式は別途FW仕様として決定する。
+MCUはFDCANを持つが、この基板はMAX3051を使う。既存FWと同様Classic CANを基準とし、CAN FD/BRS対応済みとは扱わない。ノードID、ビットレート、2軸のメッセージ形式は[CAN仕様](can_protocol.md)を参照する。
 
 ### P1: SWD / UART
 
@@ -235,9 +235,9 @@ J14: **1=GND、2=+3V3、3=I2C1_SCL、4=I2C1_SDA**。外部機器追加時はLP58
 
 ## 9. 既存FWとの差分と移植対象
 
-参照したFWは `G474_SWCLDvier.ioc`、`Core/Src`、`Core/Inc`、`Boot/boot_main.c`。既存FWは1軸ステアリング用であり、この基板の2軸対応を表していない。
+以下は移植元の旧1軸FWとV4の比較。現行FWの構成は[アーキテクチャ](architecture.md)、出力条件は[FW仕様](fw_spec.md)を参照する。
 
-| 機能 | 現在のFW | 今回路への対応 |
+| 機能 | 移植元の旧1軸FW | V4の配線・対応 |
 |---|---|---|
 | PWM | TIM8_CH2/CH3、PB8/PB9 | M0 IN1=PA9/CH2・IN2=PA8/CH1（TIM1）、M1 IN1=PA2/CH1・IN2=PA3/CH2（TIM15）。PB8/PB9はI2C |
 | 電流DAC | PA4、DAC1 ch1のみ | M0=PA5/ch2、M1=PA4/ch1へ。軸ごとに独立管理 |
@@ -249,14 +249,10 @@ J14: **1=GND、2=+3V3、3=I2C1_SCL、4=I2C1_SDA**。外部機器追加時はLP58
 | LED | PC13/PC14のGPIO | I2C1 + LP5814へ |
 | ユーザースイッチ | PC15 | PC13/PC14/PC15/PA10へ |
 | UART | USART1 PA9/PA10 | USART3 PB10/PB11へ。PA9はPWM、PA10はSW8 |
-| CAN | FDCAN1 PA11/PA12、Classic、1Mbit/s | ピンは維持。2軸の指令・状態表現は未実装 |
-| ブート時停止 | PB8/PB9をLow固定 | PA8/PA9/PA2/PA3の4入力をLowにする設計へ |
+| CAN | FDCAN1 PA11/PA12、Classic、1Mbit/s | [2軸の指令と帰還](can_protocol.md)を実装 |
+| ブート時停止 | PB8/PB9をLow固定 | PA8/PA9/PA2/PA3をLowに固定 |
 
-主な変更箇所は `.ioc`、`tim.c/.h`、`adc.c/.h`、`dac.c/.h`、`spi.c/.h`、`gpio.c/.h`、`usart.c`、`can_measurement_config.h`、`motor_control.c`、軸別状態/キャリブレーション/設定管理、ブートローダー。現在の `Boot/boot_main.c` の停止処理は今回路ではI2C線をLowにするだけなので、アプリ側だけの移植では完了しない。
-
-起動順序の設計では、4本のINをLowに保持し、2本のNCSをHighにし、電流制限DACを安全な初期値で起動してから、ADCと各軸PWMを準備する。停止・更新・異常時も2軸のINを明示的に停止状態へ戻す。スリープ復帰時間も駆動再開処理へ反映する。
-
-CAN ID、機械方向、ギア比、電流上限の運用値、温度閾値、PWMオフ期間の方式、センサー更新周期は回路図だけでは確定しない。既存1軸の値をM0/M1へそのまま複製する前に用途を決める。
+[V4のブート実装](../Boot/boot_main.c)はGPIOAのPA2、PA3、PA8、PA9をBSRRでLowにしてから出力に切り替える。旧1軸のピン割当は現行の書き込みや配線確認に流用しない。動作条件は[FW仕様](fw_spec.md)で確認する。
 
 ## 10. 未確定事項・回路図内の不整合
 

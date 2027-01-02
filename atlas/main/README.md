@@ -8,7 +8,7 @@ STM32G474RET6を使用するRoboCup SSL用4輪ステアリング機体のメイ�
 
 Radxa Cubie A7Zとの[指令・帰還](doc/sbc_spi.md)と[FW更新](doc/atlas_update.md)にはJ15のSPI2を使います。
 
-Classic CAN転送と旧電源基板通信、Orion形式のCANテレメトリー受信、ICM-20602の加速度・角速度・温度取得、SH1106（128x64）の診断表示、UART4デバッグ、Hz指定ブザー、旧HW互換のADCユーザーSWを実装しています。モーターデバッグモードではMain上のボタンからAtlas操舵とC610の速度制御を行えます。[SPIで操舵を初期化](doc/atlas_bringup.md#spiで操舵を初期化キャリブレーション)できます。SW7=0～2で[ネットワーク極座標操作](doc/atlas_bringup.md#spiで極座標手動操作)と[Mode 5 A1](doc/atlas_bringup.md#mode-5-a1)に対応します。低速試験で回転数の振動があり、接地走行は未確認です。[J15のSPI2](doc/hardware.md)ではPCからの停止指令と帰還の往復を確認しました。通常AI走行は未実装です。
+Classic CAN転送と[電源基板通信](../power/README.md)、Orion形式のCANテレメトリー受信、ICM-20602の加速度・角速度・温度取得、SH1106（128x64）の診断表示、UART4デバッグ、Hz指定ブザー、旧HW互換のADCユーザーSWを実装しています。モーターデバッグモードではMain上のボタンからAtlas操舵とC610の速度制御を行えます。[SPIで操舵を初期化](doc/atlas_bringup.md#spiで操舵を初期化キャリブレーション)できます。SW7=0～2で[ネットワーク極座標操作](doc/atlas_bringup.md#spiで極座標手動操作)と[Mode 5 A1](doc/atlas_bringup.md#mode-5-a1)に対応します。[0番の接地手動走行](../../doc/work_log/active/2027-01-02-atlas00-mouse-validation.md)でマウスと車輪の帰還を測定しました。モード別の確認範囲は[実装・検証計画](doc/implementation_plan.md)で確認してください。[J15のSPI2](doc/hardware.md)ではPCからの停止指令と帰還の往復を確認しました。通常AI走行は未実装です。
 
 モードスイッチSW7のコードを **3** に設定し、ボタンを一度すべて離します。中央を一度押すと全4軸の初期化キャリブレーションを開始します。左右を押している間は、各軸の許容範囲内で目標角度を毎秒90°ずつ変えます。上／下ではC610全4輪を正／負方向へ回します。CAN1にステア基板ID 0とC610 ID 1・2、CAN2にステア基板ID 1とC610 ID 3・4、電源基板を接続します。[操作と確認手順](doc/atlas_bringup.md#モーターデバッグの操作)
 
@@ -36,7 +36,7 @@ IMUの専用コマンドでも公称500 HzのCSVを記録できます。`uv run 
 
 ユーザーコードは`Application/`に配置します。実装仕様とAPIは[基礎ドライバ](doc/drivers.md)、追加機器は[CAN・IMU・OLED](doc/peripherals.md)、配置方針は[コード階層](doc/architecture.md)を参照してください。Main起動時は電源基板とステア2基板へ再起動を要求し、C610へ0 Aを送ります。電源基板には昇圧・キッカーの充電停止を送り、通常給電はCAN2のPowerOnで維持します。[ブザー](doc/drivers.md#ブザー)は起動時に4音、初回給電時に6音が鳴ります。[起動時の周辺基板リセット](doc/atlas_bringup.md#起動時の周辺基板リセット) · [検証記録](doc/records/README.md)
 
-IMUは起動時にジャイロZ軸を静止キャリブレーションします。UART4の `ODOM`（`5`）でキャリブレーションの進捗と補正後の角速度、`MOUSE`（`4`）でCAN2のマウスセンサー単独の累積変位を確認できます。表示距離は400 CPIでの暫定換算です。[センサーの実装仕様](doc/peripherals.md)
+IMUは起動時にジャイロZ軸を静止キャリブレーションします。UART4の `ODOM`（`5`）でキャリブレーションの進捗と補正後の角速度、`MOUSE`（`4`）でCAN2のマウスセンサー単独の累積変位を確認できます。[UART・RTTのセンサー座標](doc/peripherals.md#マウスセンサー単独のオドメトリ)と[J15・OLEDの床面換算](doc/peripherals.md#床面の移動距離)は単位当たりの距離が異なります。
 
 BATT_Vは10 kΩ/1 kΩ分圧（電池電圧はADC端子電圧の11倍）です。BATT_V取得は未実装で、機器間の通信条件と未決事項は[specsの設計案](../../specs/proposals/control_modes.md)で管理します。
 
@@ -56,13 +56,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./Script/build.ps1 -Configur
 
 ステア基板と電源基板のFW更新には[共通の96 KiBのRAM領域](doc/steer_fw_update.md#接続と責務)を使い、1台ずつ更新します。Mainと周辺基板をRadxa経由で更新する場合は、[A/B構成の初回導入](doc/atlas_update.md)を参照してください。
 
-ステア温度の読取りとステアFW更新はPCからMainのRTTで操作できます。更新のデータ・状態管理は将来のCM4接続からも呼び出せるAPIに分離しています。 [温度とステアFW更新](doc/steer_fw_update.md)
+通常は[Cubie A7ZからJ15経由で更新](doc/atlas_update.md)します。PCからMainのRTTで[温度の読取りとステアの保守](doc/steer_fw_update.md)も行えます。
 
 [文書案内](doc/README.md)から現行仕様と作業手順を参照できます。現在の未確認事項は[実装・検証計画](doc/implementation_plan.md)にまとめています。
 
 複数レイヤー・リポジトリにまたがる通信契約は、submoduleの[共通仕様](../../specs/README.md)を参照します。未実装の4WS通信・制御案は[設計案](../../specs/proposals/README.md)、このFWの対応範囲・差異・内部実装・検証結果は`doc/`で管理します。[管理境界](doc/specs_migration.md)と[仕様の取得・更新手順](doc/development.md#共通仕様リポジトリ)を参照してください。
 
-上位・安全・互換性の契約はspecsを参照します。AtlasのCAN ID・payload・周期・バス割当は[本repoのCAN詳細案](doc/design/atlas_can.md)と[ID一覧](doc/design/atlas_can_ids.csv)を正本とし、ステアFW・specsから参照します。ステア基板とPC側で2基板・C610混在を確認し、Main側にはモーターデバッグを実装しました。Mainとの実機結合は未検証です。[Atlas／C610結合開発](doc/atlas_bringup.md)を参照してください。
+AtlasのCAN ID・payload・周期・バス割当は[接続仕様](doc/design/atlas_can.md)と[ID一覧](doc/design/atlas_can_ids.csv)で管理します。実機での確認範囲は[Atlas／C610の結合手順](doc/atlas_bringup.md)を参照してください。
 
 | 文書 | 内容 |
 |---|---|

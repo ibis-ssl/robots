@@ -40,31 +40,23 @@ Mainファームウェア内部の実装・開発・操作を扱う。システ�
 
 ## ビルドと書込み
 
-前提：STM32CubeIDE 1.17.0 と GNU Tools for STM32、STM32CubeCLT 1.21.0（STM32_Programmer_CLI）。
+作業場所は `orion/main/`。STM32CubeIDEのmake、GNU Tools for STM32、STM32CubeCLTのSTM32_Programmer_CLIを使用します。
 
-`Script/` に、ビルドと書込みをまとめた PowerShell スクリプトがある。
+### ビルドのみ
+
+A/B更新用のDebug版を同じbuild IDで生成する。機体やST-Linkには接続しない。
 
 ```powershell
-# ビルド
-powershell -ExecutionPolicy Bypass -File .\Script\build.ps1 -Configuration Debug
-powershell -ExecutionPolicy Bypass -File .\Script\build.ps1 -Configuration Release -Rebuild
-powershell -ExecutionPolicy Bypass -File .\Script\build_bootloader.ps1 -Rebuild
-powershell -ExecutionPolicy Bypass -File .\Script\build_slot_a.ps1 -Configuration Debug -Rebuild
-
-# 接続確認
-powershell -ExecutionPolicy Bypass -File .\Script\flash.ps1 -List
-powershell -ExecutionPolicy Bypass -File .\Script\flash.ps1 -ConnectOnly
-
-# ビルドしてから書込み（bootloader 導入済みの基板）
-powershell -ExecutionPolicy Bypass -File .\Script\build_and_flash.ps1 -Configuration Debug -BootloaderInstalled
-powershell -ExecutionPolicy Bypass -File .\Script\build_and_flash.ps1 -Configuration Release -Rebuild -BootloaderInstalled
-
-# UART ログ受信
-powershell -ExecutionPolicy Bypass -File .\Script\monitor_uart.ps1 -Port COM60 -BaudRate 2000000 -DurationSec 5
-powershell -ExecutionPolicy Bypass -File .\Script\monitor_uart.ps1 -Port COM60 -BaudRate 2000000 -MaxLines 100 -LogPath .\uart_log.txt
+pwsh -NoProfile -File Script/build_slot_b.ps1 -Configuration Debug
 ```
 
-- 通常アプリは Slot A（`0x08008000`）にリンクされる。**通常アプリだけを CLI で書き込むと metadata と食い違うので禁止**。書込みは上のスクリプトを使う。
+通常の開発ビルドは `Script/build.ps1`、ブートローダー単体は `Script/build_bootloader.ps1`、Slot A単体は `Script/build_slot_a.ps1` を使う。
+
+### 書き込み
+
+通常の更新は[Orionの照会と差分更新](../../../doc/firmware_update.md#orionの照会と差分更新)に従う。以下はST-Linkで導入・復旧するときの注意点。
+
+- 通常アプリは Slot A（`0x08008000`）にリンクされる。**通常アプリだけを CLI で書き込むと metadata と食い違うので禁止**。書き込み手段は導入状態に応じて選ぶ。
 - `build_and_flash.ps1` は、bootloader を導入済みの基板でだけ `-BootloaderInstalled` を付けて使う。初回は必ず `install_main_bootloader.ps1` を使う（[ブートローダー](bootloader.md#初回導入)）。
 - bootloader、Debug 版 Slot A アプリ、metadata をまとめて再ビルドし、Flash 全体を退避してから一括で書き込むときは `flash_all.ps1` を使う。確認オプションなしで直ちに書き込むので、対象の基板と安全な状態を確認してから起動する。
 - `build_slot_b.ps1` は A/B を同じ build ID で生成し、両スロットの metadata も必ず作り直す。ビルドごとに Git hash と dirty 状態が `Script/Logs/Build/` に JSON で保存される。
@@ -78,23 +70,19 @@ powershell -ExecutionPolicy Bypass -File .\Script\monitor_uart.ps1 -Port COM60 -
 powershell -NoProfile -ExecutionPolicy Bypass -File Script/build_slot_b.ps1 -Configuration DebugOrion07
 ~~~
 
-`DebugOrion07/` に Debug のビルド規則を複製し、`ORION07_CALIBRATED` を定義して毎回全体をビルドします。通常の Debug / Release とは出力先を分けます。Main の版番号は共通なので、配布時はディレクトリと A/B の CRC32C で区別します。自動的な号機・Power 判定はありません。旧Power（9172D70B）へは適用できません。7番の稼働版は v6 B（2F332E72）です。非稼働 A（94631A9A）は距離が約半分になる試行版です。[補正方法](hw_control.md#7番の1600-cpi用オドメトリ)・[試験記録](../../../doc/work_log/active/2027-01-01-orion7-1600.md)
+`DebugOrion07/` に Debug のビルド規則を複製し、`ORION07_CALIBRATED` を定義して毎回全体をビルドします。通常の Debug / Release とは出力先を分けます。Main の版番号は共通なので、配布時はディレクトリと A/B の CRC32C で区別します。自動的な号機・Power 判定はありません。旧Power（9172D70B）へは適用できません。2027-01-01の試験終了時の7番の稼働版は v6 B（2F332E72）です。非稼働 A（94631A9A）は距離が約半分になる試行版です。[補正方法](hw_control.md#7番の1600-cpi用オドメトリ)・[試験記録](../../../doc/work_log/active/2027-01-01-orion7-1600.md)
 
-STM32CubeIDE の make を直接呼ぶ場合（Release も同様に `cd Release`）:
+### ST-Linkの識別とUARTログ
 
-```powershell
-cd Debug
-& "C:\ST\STM32CubeIDE_1.17.0\STM32CubeIDE\plugins\com.st.stm32cube.ide.mcu.externaltools.make.win32_2.2.0.202409170845\tools\bin\make.exe" -B -j4 all
-```
-
-ST-Link の接続確認:
+ST-Linkを一覧表示する場合は次を実行する。
 
 ```powershell
-& "C:\ST\STM32CubeCLT_1.21.0\STM32CubeProgrammer\bin\STM32_Programmer_CLI.exe" -l stlink
-& "C:\ST\STM32CubeCLT_1.21.0\STM32CubeProgrammer\bin\STM32_Programmer_CLI.exe" -c port=SWD mode=UR -rst
+powershell -ExecutionPolicy Bypass -File .\Script\flash.ps1 -List
 ```
 
-`mode=UR` は Under Reset で接続する。起動直後に SWD が不安定なときに使う。
+`-ConnectOnly` は実機へ接続する。Under Resetによる接続は機体の停止とプローブの識別後に行う。
+
+UARTの記録は `Script/monitor_uart.ps1 -Port COM60 -BaudRate 2000000 -DurationSec 5` のように行う。ポートは実機に合わせ、必要なら `-MaxLines 100 -LogPath ./uart_log.txt` を指定する。
 
 実機評価では、起動シーケンス、キャリブレーションシーケンス、保護動作、通信周期を必ず回帰確認する。
 
@@ -115,4 +103,6 @@ ST-Link の接続確認:
 
 ## マウスとSubの受信
 
-統合版Main v4はPower v2の1600 CPI、2 ms周期の0x241を前提に、従来の位置補正を保ち、1 countあたりの距離を1/4の約0.1763 mmとして計算する。実効値は実機で校正する。PC帰還の直近変位は従来通りmで、ビューアの速度表示は公称500 Hzでの概算。Sub v2は0x214が100 ms周期となるため、15 ms周期の0x240でもSub通信監視を更新する。
+[Power](../../../doc/power/overview.md#送信)の0x241を[CAN受信処理](../Core/Src/can_ibis.c)で復号する。床面換算は[通常版と7番専用版](hw_control.md#7番の1600-cpi用オドメトリ)で異なる。機体番号から自動選択しない。PC帰還の直近変位はm単位で、速度に換算する場合は更新間隔を区別する。
+
+Subの通信監視は0x214と0x240で更新する。[Subの送信周期と位置コード](../../sub/doc/overview.md#can通信)を参照。0x240のbyte 0と1を[帰還生成処理](../Core/Src/ai_comm.c)でそれぞれbyte 17と18に転送する。機体のボール検出は[共通帰還仕様](../../../specs/common/feedback_packet.md)のbyte 17を使う。

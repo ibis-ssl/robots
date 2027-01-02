@@ -1,0 +1,15 @@
+{
+  "version": 4,
+  "configurations": [
+    {
+      "name": "STM32 Debug",
+      "compilerPath": "",
+      "defines": [
+        "DEBUG",
+        "USE_HAL_DRIVER",
+        "STM32F303xC"
+      ],
+      "compileCommands": "${workspaceFolder}/.vscode/compile_commands_Debug.json"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 ## 解析構成
 
-リポジトリのルートをVS Codeで開く。Microsoft C/C++拡張機能
+robotsの `orion/main/` をVS Codeで開く。以下のコマンドもこのフォルダから実行する。Microsoft C/C++拡張機能
 (`ms-vscode.cpptools`)で補完、定義ジャンプ、参照検索を行う。
 `.vscode/settings.json`で、このプロジェクトのIntelliSenseを有効にし、
 STM32Cube clangdを無効にする。ユーザー全体の設定は変更しない。
@@ -25,11 +25,12 @@ STM32Cube clangdを無効にする。ユーザー全体の設定は変更しな�
 ## 初回・Makefile変更後の更新
 
 生成JSONは絶対パスを含むためGit管理から除外している。
-別のチェックアウトやソース・ビルド設定変更後は、ルートから実行する。
+[makeの選択](../../../doc/overview.md#コード解析用のmake)後、出力先を用意し、PowerShell 7（`pwsh`）で実行する。Windows PowerShell 5.1ではmakeの警告がエラーになり、解析用DBを生成できない場合がある。
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Script\update_code_browse.ps1 -Configuration Debug
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Script\update_code_browse.ps1 -Configuration Release
+New-Item -ItemType Directory -Path .vscode -Force | Out-Null
+pwsh -NoProfile -File .\Script\update_code_browse.ps1 -Configuration Debug -MakePath $make
+pwsh -NoProfile -File .\Script\update_code_browse.ps1 -Configuration Release -MakePath $make
 ```
 
 `update_code_browse.ps1`はmakeの`-B -n`で全コンパイルコマンドを取得する。
@@ -39,11 +40,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Script\update_code_browse.
 ツールの場所が異なる場合は`-MakePath`と`-ToolchainBin`を指定し、
 `c_cpp_properties.json`の`compilerPath`も同じコンパイラへ更新する。
 
-VS Codeでは「タスク: タスクの実行」の`Refresh code browse (Debug)`または
-`Refresh code browse (Release)`でも更新できる。
-「C/C++: 構成の選択」でDebug/Releaseを切り替える。
-Ctrl+Shift+BはDebugのビルドと解析設定更新を実行する。
-Releaseとブートローダーはそれぞれのビルドタスクを選択する。
+ローカルの `c_cpp_properties.json` で各構成の `compileCommands` に上記の出力を指定する。タスクやキーバインドは同梱されない。ビルドは[コマンドライン手順](overview.md)を使う。
 
 ## 動作確認・トラブル時
 
