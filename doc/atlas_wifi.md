@@ -13,7 +13,7 @@
 | 機体給電、①が空きまたは変換アダプターのみ | Deviceのまま | TX20Uなど |
 | 判定前にUSB使用中、測定不成立、対象外の設定 | 役割を操作しない | 変更しない |
 
-0番の[サービス](../atlas/sbc/atlas-usb2-role.service)は起動時だけ動作する。端子①に使う機器は電源投入前に挿しておく。起動後の抜き差しで役割を再選択しない。内蔵Wi-Fiを維持し、外付け無線ドライバーの導入・接続先の変更は行わない。
+0番の[サービス](../atlas/sbc/atlas-usb2-role.service)は起動時だけ動作する。端子①に使う機器は電源投入前に挿しておく。起動後の抜き差しで役割を再選択しない。USBの役割選択と[外付け無線ドライバーの自動ロード](#tx20uの自動ロードと確認)は独立している。どちらも内蔵Wi-Fiの接続先を変更しない。
 
 ### 給電の判定に使える条件
 
@@ -62,6 +62,49 @@ systemctl is-active atlas-usb2-role.service
 TX20Uは最初に `0bda:1a2b` で見え、その後 `35bc:0108` に変わることがある。サービスの記録は最初のIDなので、最終状態は `lsusb` で照合する。
 
 判定だけを確認する場合は `sudo python3 -I /usr/local/libexec/atlas-usb2-role.py`。Hostへ変更済みなら何もしない。自動判定を取りやめるときは `sudo systemctl disable atlas-usb2-role.service` を実行し、安全に電源を切った後、次の起動で標準のDeviceに戻ったことを確認する。サービスの停止だけでは現在の役割は戻らない。
+
+## TX20Uの自動ロードと確認
+
+[追加セットアップ](../SETUP.md#atlas-a7zでtx20u-nanoaを使う場合)でDKMSと `/etc/modprobe.d/atlas-tx20u.conf` を導入する。USBモードを強制変更せず、外付けが内蔵用の `wlan0` を先に取得しないようドライバーで初期名を `tx20u%d` にする。0番のDebianでは `73-usb-net-by-mac.link` により起動中に `wlx…` へ改名された。[0番での再起動試験](work_log/active/2027-01-02-atlas00-tx20u-dkms.md)では端子①を使用した。
+
+```bash
+sudo dkms status rtl8852bu/1.19.21-86 -k "$(uname -r)"
+sudo modinfo -n 8852bu
+lsusb -d 35bc:0108
+lsusb -t
+nmcli device status
+ip -4 -brief address
+ip -4 route
+systemctl is-active atlas-spi.service
+```
+
+- `installed`、カーネルモジュール `8852bu`、USBドライバー `rtl8852bu`、外付けNICを確認する。ドライバーはUSB IDに対応するモジュールエイリアスで自動ロードする。未接続時にモジュールを強制ロードしない。
+- 外付けは未接続でよい。内蔵用IPと既定経路が `wlan0` にあり、中継が `active` であることを照合する。
+- `0bda:1a2b` で止まる場合は `usb-modeswitch` とデータパッケージ、`35bc:0108` でドライバーがない場合は稼働カーネルのヘッダー、DKMSの状態、`journalctl -k -b` を確認する。カーネル更新後はDKMS再ビルドの成否、標準ドライバーとの競合、USB役割判定の適合性を再確認する。
+
+機体停止中にTX20Uを1本だけ接続した状態で、USB IDから現在のNIC名を取得し、周囲のアクセスポイントを確認する。
+
+```bash
+nic=$(for dev in /sys/class/net/*; do
+    grep -qi '^usb:v35BCp0108' "$dev/device/modalias" 2>/dev/null && basename "$dev" || :
+done)
+if [ -n "$nic" ] && [ -d "/sys/class/net/$nic" ]; then
+    echo "$nic"
+    sudo nmcli device wifi rescan ifname "$nic"
+    sleep 5
+    nmcli -f SSID,FREQ,SIGNAL device wifi list ifname "$nic" --rescan no
+else
+    echo 'TX20UのNICを1個に特定できません'
+fi
+```
+
+導入を取り消す場合は機体停止中に内蔵側でのSSH接続と経路を確認し、外付けを使用していない状態で以下を実行する。カーネルからの取り外しは再起動時に行う。USBの役割判定や内蔵Wi-FiのDKMSは変更しない。
+
+```bash
+sudo dkms remove rtl8852bu/1.19.21-86 --all
+sudo rm -- /etc/modprobe.d/atlas-tx20u.conf
+sudo systemctl reboot
+```
 
 ## 認識済みの無線を選ぶ手順案
 

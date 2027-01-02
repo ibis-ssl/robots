@@ -77,6 +77,35 @@ systemctl is-active control_server.service
 
 0番機ではホスト名を `atlas-00`、配備ユーザーを `ibis` にします。デバイスツリーの機種名は `Radxa Cubie A7Z` です。`wlan0` の `SSL_ibis` には固定IPv4 `192.168.20.100/24` とゲートウェイ `192.168.20.1` を設定し、Wi-Fi省電力を無効にします。`ip -4 addr show dev wlan0` で確認してください。
 
+### Atlas A7ZでTX20U Nano/Aを使う場合
+
+[初期導入](#初期導入)の後、外付け無線を使うA7Zにだけ[追加セットアップ](atlas/sbc/setup_tx20u.sh)を実行します。0番の検証環境はDebian 13、aarch64、Linux `6.6.98-8-aw2511` です。通常の `cm4/setup.sh` はTX20U用の外部カーネルモジュールを導入しません。走行、キック、充電、GUIとFW更新を停止し、内蔵Wi-FiでSSH接続できる状態で作業します。
+
+1. 先に[給電とUSBポートの条件](doc/atlas_wifi.md#給電経路とデータ接続)を確認します。機体給電で端子①を使う新規機体は[起動時の役割選択](doc/atlas_wifi.md#導入と確認)も設定します。端子②だけで使う場合はこのサービスを導入する必要はありません。**機体とUSBから同時に給電しないでください。**
+2. 内蔵用の接続プロファイルが `wlan0` に限定されていることを確認します。0番では `nmcli -g connection.interface-name connection show SSL_ibis` が `wlan0` を返します。外付け側に同じ固定IPを設定しないでください。
+3. A7Zで必要なパッケージを準備し、一般ユーザーで次を実行します。ドライバーの取得にはGitHubへの接続が必要です。
+
+```bash
+cd ~/robots
+sudo apt update
+sudo apt install -y git build-essential dkms "linux-headers-$(uname -r)" usb-modeswitch usb-modeswitch-data usbutils iw
+bash atlas/sbc/setup_tx20u.sh
+```
+
+[ドライバーの固定版](https://github.com/morrownr/rtl8852bu-20250826/tree/b6a299b4fe95cb6a37eec27a6c3b21cbaa6abfa8)を照合し、`rtl8852bu/1.19.21-86` をDKMSに登録します。別機種・未検証カーネルや競合を検出した場合は中止します。0番での初回ビルドは約18分でした。登録済みの同じ版は再ビルドせず確認します。
+
+A7ZからGitHubに接続できない場合は、パッケージを準備した上で、PCから固定版を転送できます。以下は0番の例です。Windowsでも改行を変換せず、Gitの `-o` で保存します。
+
+```bash
+git clone --no-checkout https://github.com/morrownr/rtl8852bu-20250826.git tx20u-src
+git -C tx20u-src -c core.autocrlf=false archive --format=tar.gz --prefix=rtl8852bu-1.19.21-86/ -o ../tx20u.tar.gz b6a299b4fe95cb6a37eec27a6c3b21cbaa6abfa8
+scp tx20u.tar.gz atlas-00:~/
+```
+
+A7Zでは通常の追加セットアップの代わりに `bash ~/robots/atlas/sbc/setup_tx20u.sh ~/tx20u.tar.gz` を実行します。圧縮を解いたtarのSHA256をオンライン取得時と同様に照合します。
+
+TX20Uを接続したまま、機体が停止している状態で `sudo systemctl reboot` を実行し、SSHで再接続して[自動ロードと通信経路](doc/atlas_wifi.md#tx20uの自動ロードと確認)を確認します。スクリプトによる自動再起動、無線接続先の変更はありません。
+
 ## 起動と確認
 
 - Orionでは `control_server.service` がHTTP APIを提供します。通常はAPI待機に戻り、ホストから起動します。初期導入時に限り `SKIP_APT_UPGRADE=1`、`SKIP_KERNEL_HEADERS=1`、既存のカメラ実行ファイルがある場合の `SKIP_CAMERA_BUILD=1` を指定できます。
