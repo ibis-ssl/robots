@@ -1,47 +1,33 @@
 #!/usr/bin/python3
-"""Atlas A7Zの起動時、機体だけがMainを給電する構成でUSB0の役割を選ぶ。
+"""Atlas A7ZのUSB0で、Device待機中のD+/D-からTX20Uの接続候補を検出する。
 
-USB給電はA7Z単体に限定し、二重給電や通電中の給電元変更は禁止。
-VBUS自体の向きは読めない。判定不能時にはDeviceのままにする。
+VBUSの向きは判別できない。給電は排他、変更は電源断中に限定する。
 """
 import argparse
+from collections import Counter
+from contextlib import contextmanager
 import json
+import mmap
 import os
 from pathlib import Path
-import socket
-import struct
 import sys
 import time
 
 PORT = Path("/sys/devices/platform/soc@3000000/10.usbc0")
 UDC = Path("/sys/class/udc/4100000.udc-controller")
-GROUP = Path("/sys/fs/cgroup/system.slice/atlas-spi.service/cgroup.procs")
-BRIDGE = "robot_feedback.out"
-SUBSCRIBE = ("127.0.0.1", 12360)
-WAIT = 15.0
+NODE = UDC / "device/of_node"
+CLOCKS = Path("/sys/kernel/debug/clk")
+GADGETS = Path("/sys/kernel/config/usb_gadget")
+CONTROLLERS = (Path("/sys/bus/platform/devices/4101000.ehci0-controller"),
+               Path("/sys/bus/platform/devices/4101400.ohci0-controller"))
+BASE = 0x04100000
+SIZE = 4096
+ISCR = 0x400
+SAMPLES = 64
+PERIOD = 0.005
 MAX_GAP = 0.05
-
-
-def crc8(data):
-    value = 0
-    for byte in data:
-        value ^= byte
-        for _ in range(8):
-            value = ((value << 1) ^ (7 if value & 128 else 0)) & 255
-    return value
-
-
-def subscription(ttl):
-    body = bytes((1, ttl, 0))
-    return b"\xab\x5b" + bytes((crc8(body),)) + body
-
-
-def device_idle():
-    # usb_host/device/otg は読み出し自体が操作。状態は otg_role だけで確認。
-    return (PORT.joinpath("otg_role").read_text().strip() == "usb_device"
-            and UDC.joinpath("state").read_text().strip() == "not attached"
-            and not UDC.joinpath("function").read_text().strip()
-            and not any(Path("/sys/kernel/config/usb_gadget").iterdir()))
+# 0番で測ったISCRの全ビットを照合。未確認の設定・状態では許可しない。
+ATTACH = 0x4703F000
 
 
 def supported():
@@ -49,113 +35,134 @@ def supported():
     return (config.get("profile") == "atlas-cubie-a7z"
             and Path("/proc/device-tree/model").read_bytes().rstrip(b"\0") == b"Radxa Cubie A7Z"
             and os.uname().release == "6.6.98-8-aw2511"
+            and sys.byteorder == "little" and mmap.PAGESIZE == SIZE
             and PORT.joinpath("of_node/usb_port_type").read_bytes() == bytes(4)
-            and PORT.joinpath("of_node/compatible").read_bytes() == b"allwinner,sunxi-otg-manager\0")
+            and PORT.joinpath("of_node/compatible").read_bytes() == b"allwinner,sunxi-otg-manager\0"
+            and (NODE / "compatible").read_bytes() == b"allwinner,sunxi-udc\0"
+            and (NODE / "reg").read_bytes()[:16] == BASE.to_bytes(8, "big") + SIZE.to_bytes(8, "big"))
 
 
-def sender():
-    """SPI2を所有する中継の購読受付と返信ソケットを同じPIDで照合する。"""
-    ports = {}
-    for line in Path("/proc/net/udp").read_text().splitlines()[1:]:
-        fields = line.split()
-        address, port = fields[1].split(":")
-        if address == "00000000":
-            ports["socket:[" + fields[9] + "]"] = int(port, 16)
-    for pid in GROUP.read_text().split():
-        proc = Path("/proc") / pid
-        try:
-            if Path(os.readlink(proc / "exe")).name != BRIDGE:
-                continue
-            fds = {os.readlink(entry) for entry in (proc / "fd").iterdir()}
-        except FileNotFoundError:
-            continue
-        owned = {ports[fd] for fd in fds if fd in ports}
-        if "/dev/spidev2.0" in fds and SUBSCRIBE[1] in owned and len(owned) == 2:
-            return pid, ("127.0.0.1", (owned - {SUBSCRIBE[1]}).pop())
-    return None
+def role():
+    # usb_host/device/otg は読み出し自体が操作。状態は otg_role だけで確認。
+    return (PORT / "otg_role").read_text().strip()
 
 
-class Evidence:
-    """単発、同じ帰還の繰り返し、通信断前の結果は採用しない。"""
-    def __init__(self):
-        self.count = 0
-        self.last = self.start = 0.0
-        self.seq = 0
+def device_idle():
+    return (role() == "usb_device"
+            and (UDC / "state").read_text().strip() == "not attached"
+            and not (UDC / "function").read_text().strip()
+            and not any(GADGETS.iterdir())
+            and all(int((CLOCKS / ("usb0-" + name) / "clk_enable_count").read_text()) == value
+                    for name, value in (("device", 1), ("ehci", 0), ("ohci", 0))))
 
-    def push(self, frame, now):
-        if (len(frame) != 128 or frame[:2] != b"\xab\xeb"
-                or crc8(frame[3:]) != frame[2]):
-            self.count = 0
-            return False
-        volts = struct.unpack_from("<f", frame, 24)[0]
-        if not 18.0 <= volts <= 26.0:
-            self.count = 0
-            return False
-        seq = frame[4]
-        if not self.count or now - self.last > MAX_GAP or not 1 <= (seq - self.seq) % 256 <= 32:
-            self.count = 0
-            self.start = now
-        self.last, self.seq = now, seq
-        self.count += 1
-        return self.count >= 64 and now - self.start >= 0.5
+
+@contextmanager
+def status_register():
+    # 対象UDCの1ページだけを読み取り専用でマップ。アドレスを外から受け取らない。
+    fd = os.open("/dev/mem", os.O_RDONLY | os.O_SYNC)
+    try:
+        page = mmap.mmap(fd, SIZE, flags=mmap.MAP_SHARED, prot=mmap.PROT_READ, offset=BASE)
+    finally:
+        os.close(fd)
+    with page, memoryview(page).cast("I") as words:
+        yield lambda: words[ISCR // 4]
+
+
+def lines(word):
+    # この版のUSBC_GetStatus_DpとUSBC_GetStatus_Dmに対応。表記はD+、D-の順。
+    return ("1" if word & (1 << 26) else "0") + ("1" if word & (1 << 27) else "0")
 
 
 def observe():
-    # 購読だけを行い、指令やSPI転送は発行しない。中継の起動待ちも有限。
-    end = time.monotonic() + WAIT
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        sock.settimeout(0.1)
-        while time.monotonic() < end:
-            try:
-                owner = sender()
-            except FileNotFoundError:
-                owner = None
-            if not owner:
-                time.sleep(0.25)
+    if not device_idle():
+        return False, "Device待機条件外"
+    counts = Counter()
+    previous = None
+    stable = True
+    with status_register() as read:
+        for i in range(SAMPLES):
+            if i:
+                time.sleep(PERIOD)
+            if not device_idle():
+                return False, "USBの状態変化"
+            now = time.monotonic()
+            if previous is not None and now - previous > MAX_GAP:
+                return False, "サンプル途絶"
+            previous = now
+            word = read()
+            stable &= word == ATTACH
+            counts[lines(word)] += 1
+    detail = "D+/D- " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+    return stable and device_idle() and time.monotonic() - previous <= MAX_GAP, detail + f" ISCR={word:08x}"
+
+
+def enumerated():
+    # 内蔵無線やUSB 3側、バス番号の変化と混同しない。USB0直結に限定。
+    for controller in CONTROLLERS:
+        for root in controller.iterdir():
+            if not root.name.startswith("usb") or not root.name[3:].isdigit():
                 continue
-            evidence = Evidence()
-            sock.sendto(subscription(2), SUBSCRIBE)
+            child = root / (root.name[3:] + "-1")
             try:
-                until = min(time.monotonic() + 1.5, end)
-                while time.monotonic() < until:
-                    try:
-                        data, peer = sock.recvfrom(2048)
-                    except socket.timeout:
-                        continue
-                    if peer == owner[1] and evidence.push(data, time.monotonic()):
-                        return owner, evidence.last, evidence.count, struct.unpack_from("<f", data, 24)[0]
-            finally:
-                sock.sendto(subscription(0), SUBSCRIBE)
+                return ":".join((child / k).read_text().strip() for k in ("idVendor", "idProduct"))
+            except FileNotFoundError:
+                continue
     return None
+
+
+def switch(target):
+    if target not in ("usb_host", "usb_device"):
+        raise ValueError("未対応のUSB操作")
+    # 操作は一度だけ。USBコントローラー停止中はレジスターを読まない。
+    with (PORT / target).open("rb", buffering=0) as command:
+        command.read(256)
+    if role() != target:
+        raise RuntimeError(f"{target}を確認できません。再試行なし")
 
 
 def choose(apply):
     if not supported():
         return "対象外の機種・カーネル・起動設定。変更なし"
-    if not device_idle():
-        return "USBが使用中またはDevice以外。変更なし"
-    result = observe()
-    if result is None:
-        return "機体給電を確認できず。変更なし"
-    owner, last, count, voltage = result
-    if sender() != owner or not device_idle() or time.monotonic() - last > MAX_GAP:
-        return "中継・USBの状態変化または帰還失効。変更なし"
-    detail = f"Main帰還 {count}件、{voltage:.2f} V"
+    candidate, detail = observe()
+    if not candidate:
+        return detail + "。変更なし"
     if not apply:
         return detail + "。Host候補（確認のみ）"
-    # 読み出しは1回のみ。固定Device起動のsunxi_usbcでusb_otgを呼ばない。
-    with (PORT / "usb_host").open("rb", buffering=0) as command:
-        command.read(256)
-    if PORT.joinpath("otg_role").read_text().strip() != "usb_host":
-        raise RuntimeError("Host切り替えを確認できません。再試行なし")
-    return detail + "。usb_hostを確認"
+    switch("usb_host")
+    deadline = time.monotonic() + 4.0
+    while True:
+        ident = enumerated()
+        if ident:
+            return detail + f"。usb_host、USB0で{ident}を認識"
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(0.1)
+    if role() != "usb_host" or any(GADGETS.iterdir()):
+        raise RuntimeError("確認中にUSBの状態が変化。操作中止")
+    switch("usb_device")
+    return detail + "。列挙なし、usb_deviceに復帰。再試行なし"
+
+
+def main():
+    import fcntl
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--apply", action="store_true", help="起動時の判定を適用する")
+    apply = parser.parse_args().apply
+    # 役割切替と手動の判定が重ならないよう、同じポートで排他する。
+    fd = os.open(PORT, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if apply:
+            # 0番は起動後約4秒でDevice初期化。初期化と周辺機器の起動を待つ。
+            time.sleep(max(0, 8.0 - time.monotonic()))
+        print(choose(apply))
+    finally:
+        os.close(fd)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--apply", action="store_true", help="条件を満たせばHostへ変更")
     try:
-        print(choose(parser.parse_args().apply))
+        main()
     except (OSError, ValueError, RuntimeError) as exc:
         sys.exit(f"USB 2.0の判定を中止。再試行なし。{exc}")

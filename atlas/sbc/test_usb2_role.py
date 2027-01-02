@@ -1,142 +1,151 @@
-"""Atlas USB 2.0の判定を模擬する。実機・実ネットワークを操作しない。"""
-from contextlib import ExitStack
-import struct
+"""Atlas A7ZのUSB 2.0の判定。実機や/dev/memへのアクセスは行わない。"""
+from contextlib import ExitStack, nullcontext
+from pathlib import Path
+import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from atlas.sbc import usb2_role as usb
 
-
-def frame(seq, volts=24.5):
-    data = bytearray(128)
-    data[:2] = b"\xab\xeb"
-    data[4] = seq % 256
-    struct.pack_into("<f", data, 24, volts)
-    data[2] = usb.crc8(data[3:])
-    return data
+EMPTY = 0x4303F000
+WIFI = 0x4703F000
 
 
-class PowerEvidence(unittest.TestCase):
-    def test_sequence_wrap_and_duration(self):
-        self.assertEqual(usb.crc8(b"123456789"), 0xf4)
-        ev = usb.Evidence()
-        for i in range(63):
-            self.assertFalse(ev.push(frame(230 + i), i * 0.008))
-        self.assertTrue(ev.push(frame(293), 0.504))
-        ev = usb.Evidence()
-        for i in range(200):
-            self.assertFalse(ev.push(frame(i), i * 0.001))
-
-    def test_invalid_or_unchanging_feedback(self):
-        bad_crc = frame(63)
-        bad_crc[19] ^= 1
-        for sample in (b"", frame(63)[:-1], frame(63) + b"0", b"\xab\xea" + frame(63)[2:],
-                       bad_crc, frame(62), frame(61), frame(126), frame(63, 5), frame(63, 35),
-                       frame(63, float("nan")), frame(63, float("inf"))):
-            with self.subTest(sample=sample[:5]):
-                ev = usb.Evidence()
-                for i in range(63):
-                    self.assertFalse(ev.push(frame(i), i * 0.008))
-                self.assertFalse(ev.push(sample, 0.504))
-                self.assertFalse(ev.push(frame(64), 0.512))
-
-    def test_gap_invalidates_window(self):
-        ev = usb.Evidence()
-        for i in range(63):
-            ev.push(frame(i), i * 0.008)
-        self.assertFalse(ev.push(frame(63), 0.60))
-
-
-class USBState(unittest.TestCase):
-    def test_only_unused_device(self):
-        with patch.object(usb, "PORT") as port, patch.object(usb, "UDC") as udc, \
-                patch.object(usb, "Path") as config:
-            for role, state, function, gadgets, allowed in [
-                ("usb_device", "not attached", "", [], True),
-                ("usb_host", "not attached", "", [], False),
-                ("usb_null", "not attached", "", [], False),
-                ("usb_device", "configured", "", [], False),
-                ("usb_device", "powered", "", [], False),
-                ("usb_device", "not attached", "g_serial", [], False),
-                ("usb_device", "not attached", "", ["g1"], False),
-            ]:
-                with self.subTest(role=role, state=state, function=function, gadgets=gadgets):
-                    port.joinpath.return_value.read_text.return_value = role
-                    udc.joinpath.return_value.read_text.side_effect = [state, function]
-                    config.return_value.iterdir.return_value = iter(gadgets)
-                    self.assertEqual(usb.device_idle(), allowed)
-            port.__truediv__.assert_not_called()
-
-
-class RoleSelection(unittest.TestCase):
+class LineSelection(unittest.TestCase):
     def setUp(self):
         stack = ExitStack()
         self.addCleanup(stack.close)
-        self.port = stack.enter_context(patch.object(usb, "PORT"))
-        self.port.joinpath.return_value.read_text.return_value = "usb_host"
-        self.command = self.port.__truediv__.return_value.open
-        self.supported = stack.enter_context(patch.object(usb, "supported", return_value=True))
-        self.idle = stack.enter_context(patch.object(usb, "device_idle", return_value=True))
-        self.owner = ("503", ("127.0.0.1", 45678))
-        self.sender = stack.enter_context(patch.object(usb, "sender", return_value=self.owner))
-        self.observe = stack.enter_context(patch.object(
-            usb, "observe", return_value=(self.owner, 1.0, 64, 24.5)))
-        stack.enter_context(patch.object(usb.time, "monotonic", return_value=1.01))
 
-    def test_usb_only(self):
-        self.observe.return_value = None
-        usb.choose(True)
-        self.command.assert_not_called()
+        def mock(name, **kwargs):
+            return stack.enter_context(patch.object(usb, name, **kwargs))
 
-    def test_device_in_use_or_unknown_board(self):
+        self.read = Mock(return_value=WIFI)
+        self.mapping = mock("status_register", return_value=nullcontext(self.read))
+        self.supported = mock("supported", return_value=True)
+        self.idle = mock("device_idle", return_value=True)
+        self.switch = mock("switch")
+        self.detect = mock("enumerated", return_value="35bc:0108")
+        self.now = 0.0
+        stack.enter_context(patch.object(usb.time, "monotonic", side_effect=lambda: self.now))
+        stack.enter_context(patch.object(usb.time, "sleep", side_effect=self.advance))
+
+    def advance(self, delay):
+        self.now += delay
+
+    def test_logic_levels(self):
+        self.assertEqual([usb.lines(EMPTY | (i << 26)) for i in range(4)],
+                         ["00", "10", "01", "11"])
+
+    def test_measured_wifi(self):
+        self.detect.side_effect = [None, None, "35bc:0108"]
+        self.assertIn("35bc:0108", usb.choose(True))
+        self.assertEqual(self.read.call_count, 64)
+        self.switch.assert_called_once_with("usb_host")
+
+    def test_pc_and_adapter_only(self):
+        self.read.return_value = EMPTY
+        self.assertIn("00=64", usb.choose(True))
+        self.switch.assert_not_called()
+
+    def test_one_bad_sample_or_unverified_setup(self):
+        for word in (EMPTY, 0x4B03F000, 0x4F03F000, 0x4702F000, 0, 0xffffffff):
+            with self.subTest(word=word):
+                self.read.side_effect = [WIFI] * 63 + [word]
+                usb.choose(True)
+                self.switch.assert_not_called()
+
+    def test_read_only(self):
+        self.assertIn("Host候補", usb.choose(False))
+        self.switch.assert_not_called()
+
+    def test_no_mmio_for_wrong_kernel_or_busy_controller(self):
         self.supported.return_value = False
         usb.choose(True)
         self.supported.return_value = True
         self.idle.return_value = False
         usb.choose(True)
-        self.observe.assert_not_called()
-        self.command.assert_not_called()
+        self.mapping.assert_not_called()
+        self.switch.assert_not_called()
 
-    def test_abort_if_device_or_owner_changes_or_data_expires(self):
-        self.idle.side_effect = [True, False, True, True, True]
+    def test_lost_idle_or_sample_gap(self):
+        self.idle.side_effect = [True] * 65 + [False]
         usb.choose(True)
-        self.sender.return_value = None
-        usb.choose(True)
-        self.sender.return_value = self.owner
-        self.observe.return_value = (self.owner, 0.8, 64, 24.5)
-        usb.choose(True)
-        self.command.assert_not_called()
+        self.idle.side_effect = None
+        with patch.object(usb, "PERIOD", 0.1):
+            usb.choose(True)
+        self.switch.assert_not_called()
 
-    def test_check_only_then_one_host_request(self):
-        usb.choose(False)
-        self.command.assert_not_called()
-        usb.choose(True)
-        self.port.__truediv__.assert_called_once_with("usb_host")
-        self.command.assert_called_once()
-        self.command.return_value.__enter__.return_value.read.assert_called_once()
+    def test_no_register_access(self):
+        self.mapping.side_effect = PermissionError
+        with self.assertRaises(PermissionError):
+            usb.choose(True)
+        self.switch.assert_not_called()
 
-    def test_failed_switch_never_retries(self):
-        self.port.joinpath.return_value.read_text.return_value = "usb_device"
+    def test_missing_device_returns_once(self):
+        self.detect.return_value = None
+        with patch.object(usb, "role", return_value="usb_host"), patch.object(usb, "GADGETS") as cfg:
+            cfg.iterdir.return_value = iter(())
+            self.assertIn("復帰", usb.choose(True))
+        self.assertEqual([c.args[0] for c in self.switch.call_args_list], ["usb_host", "usb_device"])
+
+    def test_no_fallback_when_another_user_has_taken_over(self):
+        self.detect.return_value = None
+        with patch.object(usb, "role", return_value="usb_device"):
+            with self.assertRaises(RuntimeError):
+                usb.choose(True)
+        self.switch.assert_called_once_with("usb_host")
+
+    def test_no_retry_on_switch_error(self):
+        self.switch.side_effect = RuntimeError
         with self.assertRaises(RuntimeError):
             usb.choose(True)
-        self.command.assert_called_once()
+        self.switch.assert_called_once_with("usb_host")
 
 
-class Subscription(unittest.TestCase):
-    def test_no_bridge_or_foreign_traffic(self):
-        with patch.object(usb.socket, "socket") as factory, patch.object(usb, "sender") as sender, \
-                patch.object(usb.time, "monotonic", side_effect=range(100)), \
-                patch.object(usb.time, "sleep"):
-            sock = factory.return_value.__enter__.return_value
-            sender.return_value = None
-            self.assertIsNone(usb.observe())
-            sock.sendto.assert_not_called()
-            sender.return_value = ("503", ("127.0.0.1", 45678))
-            sock.recvfrom.return_value = (frame(1), ("127.0.0.1", 45679))
-            with patch.object(usb, "Evidence") as gate:
-                self.assertIsNone(usb.observe())
-                gate.return_value.push.assert_not_called()
-            sock.sendto.assert_called_with(usb.subscription(0), usb.SUBSCRIBE)
+class HardwareGuard(unittest.TestCase):
+    def test_required_clock_and_idle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            gadgets = root / "gadgets"
+            gadgets.mkdir()
+            for name, value in [("otg_role", "usb_device"), ("state", "not attached"),
+                                ("function", ""), ("usb0-device/clk_enable_count", "1"),
+                                ("usb0-ehci/clk_enable_count", "0"), ("usb0-ohci/clk_enable_count", "0")]:
+                (root / name).parent.mkdir(exist_ok=True)
+                (root / name).write_text(value)
+            with patch.multiple(usb, PORT=root, UDC=root, GADGETS=gadgets, CLOCKS=root):
+                self.assertTrue(usb.device_idle())
+                for name, value in [("otg_role", "usb_host"), ("state", "configured"),
+                                    ("function", "g_serial"), ("usb0-device/clk_enable_count", "0"),
+                                    ("usb0-ohci/clk_enable_count", "1"), ("usb0-ehci/clk_enable_count", "1")]:
+                    before = (root / name).read_text()
+                    (root / name).write_text(value)
+                    self.assertFalse(usb.device_idle())
+                    (root / name).write_text(before)
+                (gadgets / "test").mkdir()
+                self.assertFalse(usb.device_idle())
+
+    def test_direct_device_on_usb0_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("other/usb3/3-1", "ehci/usb7/7-2", "ohci/usb8/8-1"):
+                child = root / name
+                child.mkdir(parents=True)
+                (child / "idVendor").write_text("35bc\n")
+                (child / "idProduct").write_text("0108\n")
+            with patch.object(usb, "CONTROLLERS", [root / "ehci"]):
+                self.assertIsNone(usb.enumerated())
+            with patch.object(usb, "CONTROLLERS", [root / "ehci", root / "ohci"]):
+                self.assertEqual(usb.enumerated(), "35bc:0108")
+
+    def test_no_otg_or_retry(self):
+        with patch.object(usb, "PORT") as port, patch.object(usb, "role", return_value="usb_device"):
+            with self.assertRaises(ValueError):
+                usb.switch("usb_otg")
+            with self.assertRaises(RuntimeError):
+                usb.switch("usb_host")
+            port.__truediv__.assert_called_once_with("usb_host")
+            port.__truediv__.return_value.open.return_value.__enter__.return_value.read.assert_called_once()
 
 
 if __name__ == "__main__":
