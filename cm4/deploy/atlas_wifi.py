@@ -3,11 +3,13 @@
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import subprocess
 import time
 
 NET = Path("/sys/class/net")
+RTL_PROC = Path("/proc/net/rtl8852bu")
 DEVICE = Path("/etc/ibis-robot/device.json")
 ERRORS = (OSError, ValueError, subprocess.SubprocessError, RuntimeError)
 
@@ -80,6 +82,43 @@ def announce(name, address):
                    check=True, timeout=4)
 
 
+def shorten_usb_rx_wait(usb):
+    """検証したTX20Uの受信集約だけを短縮する。接続の成否は別途確認する。"""
+    try:
+        dev = NET / usb / "device"
+        module = dev / "driver/module"
+        if (platform.release() != "6.6.98-8-aw2511" or not is_tx20u(usb)
+                or (dev / "modalias").read_text().strip() != "usb:v35BCp0108d0000dc00dsc00dp00icFFiscFFipFFin00"
+                or (dev / "../speed").read_text().strip() != "480"
+                or (module / "version").read_text().strip() != "v1.19.21-86-g85f01e54fa.20250826"
+                or (module / "srcversion").read_text().strip() != "9DA0D3A3E330891F20638CF"):
+            return "検証条件外のため変更なし"
+
+        # rtl8852bu b6a299b の mac_reg_ax.h と _usb_8852b.c を参照。
+        # read_reg のアドレスはドライバー内で共有される。アドレスを含めて照合する。
+        proc = RTL_PROC / usb
+
+        def read_rxagg():
+            reg = proc / "read_reg"
+            reg.write_text("8900 4\n")
+            return reg.read_text().strip()
+
+        expected = "reg_read32(0x8900)=0x80000104"
+        before = read_rxagg()
+        if before == expected:
+            return "設定済み（1）"
+        if before != "reg_read32(0x8900)=0x80002004":
+            return "初期値不一致のため変更なし"
+        # R_AX_RXAGG_0 の TIMEOUT_TH（bit 15..8）だけを32から1へ。
+        # 集約の有効ビットとサイズは維持し、アドレスや値を外から受け取らない。
+        (proc / "write_reg").write_text("8901 01 1\n")
+        if read_rxagg() != expected:
+            return "書き込み後の照合不一致。再試行なし"
+        return "32 → 1、照合済み"
+    except (OSError, ValueError) as error:
+        return f"設定を確認できません（{type(error).__name__}）"
+
+
 def verify_usb(usb, address, uid, before):
     if not is_tx20u(usb) or owners(address) != [usb]:
         raise RuntimeError("USB側に機体IPが一意に付きません")
@@ -90,6 +129,7 @@ def verify_usb(usb, address, uid, before):
         ["ip", "-j", "route", "get", group, "from", address], timeout=2))
     if not route or route[0].get("dev") != usb:
         raise RuntimeError("診断マルチキャストの経路不一致")
+    print(f"TX20U 受信集約の待ち設定　{shorten_usb_rx_wait(usb)}", flush=True)
     announce(usb, address)
     # ルーターがARPやICMPに応答しない閉域LANでも利用する。
     for _ in range(15):

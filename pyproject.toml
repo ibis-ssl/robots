@@ -29,6 +29,7 @@ robot-feedback-receiver = "host.apps.robot_feedback_receiver_cli:main"
 robot-feedback-viewer = "host.apps.robot_feedback_viewer:main"
 cm4-fleet = "host.apps.cm4_fleet_cli:main"
 command-timing-probe = "host.apps.command_timing_probe:main"
+wifi-rtt = "host.apps.wifi_rtt:main"
 analyze-command-timing = "host.apps.analyze_command_timing:main"
 
 [project.optional-dependencies]

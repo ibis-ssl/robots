@@ -1,5 +1,6 @@
 # Atlas 0番のTX20U単独運用でUDP往復を再測定し、前回の内蔵Wi-Fiと比較
 
+- 後続試験　[受信集約の待ち時間を短縮した結果](2027-01-02-atlas00-tx20u-latency.md)も参照。以下は短縮前の記録。
 - 作業日　2027-01-02（開発PCの日付）
 - セットアップ　robots `7e59d0f`、specs `8a43e00`、Windows PCと静止したAtlas 0番。Cubie A7Z、Linux 6.6.98-8-aw2511、USB 2.0のTX20U Nano/A、[DKMSの8852bu](2027-01-02-atlas00-tx20u-dkms.md)、[USB優先の起動設定](2027-01-02-atlas00-usb-wifi-first.md)。走行指令なし。MainのFW版は照会していない。
 

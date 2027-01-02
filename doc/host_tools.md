@@ -273,6 +273,22 @@ uv run cm4-fleet status --all
 - `host/apps/cm4_fleet_cli.py`
 - `host/lib/fleet/`
 
+## 指令を送らないWi-Fi往復測定
+
+[計測ツール](../host/apps/wifi_rtt.py)で、PCとAtlas A7ZまたはOrion CM4の間のUDP往復時間・ジッター・欠損を調べます。静止中の機体で実施してください。機体の制御・設定・購読ポートは使いません。通信負荷は増えるため、走行やFW更新とは同時に行いません。
+
+```powershell
+uv run wifi-rtt --ssh atlas-00 --machine-no 0 --rate-hz 125 --seconds 60 --output runtime/wifi-00-run1
+```
+
+- 事前に同じPCのSSHで対象機のホスト鍵を確認し、対話なしでログインできるようにします。PCにはOpenSSH、SBCにはPython 3と `ip` が必要です。機体番号は0〜10。SSHとUDPのIPv4経路が異なる場合や、機体IPを所有するNICを1つに絞れない場合は開始しません。
+- [SBC側](../host/lib/wifi_echo.py)はSSHの標準入力から測定中だけ起動し、専用UDP 40087で128バイトの要求に応答します。送信元、試験ごとの識別子、連番を照合します。SBCにインストールや設定変更は行いません。
+- 送信頻度は100・125・250 Hz、測定は1〜600秒。先頭の2秒を集計から除き、最終送信後も約1.1秒待ちます。出力先は新規ディレクトリを指定します。
+- `packets.csv` は連番、除外区間、両端の送受信時刻（単調時計、ns）、重複数を保持します。時刻の差は同じ端末内で取ります。`summary.json` はPCの送信直前から応答受信までの時間（ms）と、その差の絶対値の平均（隣接する応答のみ）、8・20 ms超の件数、PC側の最大送信間隔・受信間隔、SBCでの未着と返信の未着を記録します。応答がない場合など、算出できない統計は省略します。
+- SBC上のLinuxで受信時刻を取得できる場合、`sbc_timestampns` が有効になります。カーネルが受けた時刻 `sbc_kernel_realtime_ns` とアプリが受け取った時刻 `sbc_rx_realtime_ns` は、同じSBCの実時間時計（ns）です。この差で受け取り待ちを調べます。単調時計との引き算や時刻補正をまたぐ比較は避け、未対応時・未取得時の空欄は除きます。
+- Windowsでは比較のため、必要な場合だけ `--pause-wifi-scan` を指定できます。[機体宛てのWi-Fi](../host/lib/wifi_scan.py)のバックグラウンドスキャンを測定中だけ抑制し、終了時に要求を解放します。PC全体でそのWi-FiのAP間移動に影響します。既にスキャンが抑制されている場合は変更しません。指定しないときは設定を照会・変更しません。`pc_scan_pause_requested` はオプションの指定有無です。明示的なスキャンや通信の途切れをすべて防ぐ機能ではありません。[Windowsの設定仕様](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/ne-wlanapi-wlan_intf_opcode)も参照してください。
+- RTTにはPC・AP・SBCでの処理が含まれます。片道の指令遅延や制御締め切り、無線での再送率を直接測ることはできません。比較時はAP・中継の稼働・他の通信負荷も記録します。
+
 ## 指令タイミング診断
 
 `command-timing-probe`は停止フラグ付きの指令を周期送信し、送信時刻をCSVへ保存します。宛先は`--host`で指定し、`--robot-id`をパケットの識別子として送ることはありません。simを対象にする場合は対応する機体別ポートを指定します。
