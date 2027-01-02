@@ -18,6 +18,15 @@
 - `port0` はI²Cの `14-004e` に属し、電源クラスの唯一の項目 `tcpm-source-psy-14-004e` は `online=0`。レギュレーター `usb2-vbus` も同じET7304が使用し、端子①でTX20Uを認識中にdisabledだった。
 - Device TreeでUSB ID用GPIOは未指定。GPADCの有効チャンネルは0～3。給電基板のTWI7は無効。I²C探索やUSBの役割変更は行わなかった。
 
+## データ線による接続検出
+
+同日、robots `36b8765` の時点で、0番の稼働カーネルと同版の起動イメージ、シンボル表、`sunxi_usbc` を読み取り、Hostへ移行する前に端子①の接続を推定できるか調べた。
+
+- [USBの接続検出](https://www.analog.com/en/resources/technical-articles/2022/07/16/07/59/usb-onthego-otg-uses-and-support.html)はホスト側の両線のプルダウンと、周辺機器側の片線のプルアップを利用する。[High Speed対応機器も最初はFull Speedとして接続する](https://developerhelp.microchip.com/xwiki/bin/view/applications/usb/speeds-specs/high-speed/)。TX20Uで期待するのは接続直後、最初のUSBリセット前のD＋ High・D− Low。480 Mbit/s通信中にはこの判定を適用しない。
+- `USBC_GetStatus_DpDm` は線の論理状態を読む。抵抗値や駆動元は分からない。`get_dp_dm_status_normal` はプルアップ関連の設定を書き、20 ms待ってから読む。Device側の `sunxi_udc_bsp_init` にも `USBC_EnableDpDmPullUp` の呼び出しがある。実際の端子への影響は未測定。UDCと役割管理のsysfsに線の状態を直接取得する項目は見当たらなかった。
+- 次の検証では自機の送信と接続用プルアップが無効で、受信とプルダウンが有効なことを確認した上で、起動中の線状態を記録する。役割変更を行わず、未接続、変換アダプターのみ、TX20U付き、USB給電のPCと充電器を個別に比較する。[一部の充電器もデータ線に電圧を与える](https://www.ti.com/lit/ds/symlink/tps2514a.pdf#page=11)ため、Highの有無だけでHost化を許可しない。
+- 今回は線状態の実測、カーネル関数の呼び出し、実機への書き込みは行っていない。
+
 ## 給電基板と判定方法
 
 [設計元のCubieA7Z_Power_V1](https://github.com/ChikuwaRobo/KiCAD_Projects/tree/dbe1b2409abb71f74b3fabf11d8ea9e516a10bdc/Atlas/CubieA7Z_Power_V1)の回路図とPCBネットを確認した。0番の実装部品や配線の導通は未確認。

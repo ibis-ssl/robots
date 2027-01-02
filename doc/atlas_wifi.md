@@ -22,6 +22,7 @@
 | --- | --- |
 | 端子①のVBUS、電源管理IC、ADC | [J16のVBUS](https://dl.radxa.com/cubie/a7z/docs/hw/radxa_cubie_a7z_schematic_v2.00.pdf#page=13)はFB2を経て[40ピンヘッダーJ11](https://dl.radxa.com/cubie/a7z/docs/hw/radxa_cubie_a7z_schematic_v2.00.pdf#page=14)の5 Vと合流する。合流前の電流方向や外部入力だけを測る信号がない。 |
 | Type-C、Linuxの電源表示 | ①のCC1・CC2は各5.1 kΩで固定プルダウン。0番の `port1` の役割はソフトから変わる。`usb2-vbus` とET7304の電源情報は[端子②のJ4](https://dl.radxa.com/cubie/a7z/docs/hw/radxa_cubie_a7z_schematic_v2.00.pdf#page=12)に対応する。 |
+| [D+・D−の接続検出](work_log/active/2027-01-02-atlas00-usb-power-path.md#データ線による接続検出) | USBリセット前に相手のプルアップを識別できれば周辺機器の接続を推定できる。現行のDevice起動で自機の影響を除けるかは未検証。給電方向は確定できない。 |
 | USB通信の有無 | PCと通信中ならHost化を見送れる。充電器や給電専用ケーブルでは通信がなくてもUSB給電される。TX20UのUSB IDが分かるのはHost化した後。 |
 | [給電基板V1](../atlas/hardware/a7z/Pinout.md#保護と給電) | 降圧ICのPGは未配線。LEDドライバーはA7Zの3.3 Vで動くため、実装されていても応答から給電元を特定できない。 |
 
