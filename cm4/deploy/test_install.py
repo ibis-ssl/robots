@@ -44,7 +44,7 @@ class InstallTest(unittest.TestCase):
                     self.assertNotEqual((units / entry).read_text(), "old unit")
                     raise RuntimeError("startup failed")
 
-                with patch.multiple(install, ROOT=root, SYSTEM=units, checked=lambda: config,
+                with patch.multiple(install, ROOT=root, SYSTEM=units, LIBEXEC=root / "libexec", checked=lambda: config,
                                     active=lambda name: name in names, verify=fail), \
                         patch.object(install.subprocess, "run", side_effect=run) as commands, \
                         patch.object(install.shutil, "chown"):
@@ -55,12 +55,18 @@ class InstallTest(unittest.TestCase):
                     self.assertEqual(file.read_text(), "old binary")
                 for name in names:
                     self.assertEqual((units / name).read_text(), "old unit")
+                self.assertFalse((units / "atlas-wifi.service").exists())
+                self.assertFalse((root / "libexec/atlas-wifi.py").exists())
                 self.assertFalse((units / WIFI).exists(), "起動に失敗したら、追加した unit も残さない")
 
     def test_wifi_service_only_on_cm4(self):
         for profile, expected in (("orion-cm4", True), ("atlas-cubie-a7z", False)):
             units = render(resolve(dict(machine_no=0, profile=profile)), "ibis", "/home/ibis", "/home/ibis/robots")
             self.assertEqual(WIFI in units, expected)
+            self.assertEqual("atlas-wifi.service" in units, not expected)
+            if not expected:
+                self.assertNotIn("dev wlan0", units[TARGET])
+                self.assertIn("atlas-wifi.service", units[TARGET])
 
     def test_wifi_service_failure_does_not_fail_deploy(self):
         failure = install.subprocess.CalledProcessError(1, "systemctl")

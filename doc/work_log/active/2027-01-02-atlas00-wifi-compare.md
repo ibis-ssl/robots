@@ -1,9 +1,10 @@
 # Atlas 0番の内蔵Wi-FiとTX20U Nano/AのUDP往復を比較し、USBの自動判別を試験
 
+- 後続試験　以下は試験時の接続状態。現在の0番は[起動時にUSBを優先](2027-01-02-atlas00-usb-wifi-first.md)する。
 - 作業日　2027-01-02（開発PCの日付。A7Zの暦と時計は一致しない）
 - セットアップ　robots `cc46a84`、specs `8a43e00`、Windows PCと静止したAtlas 0番。機体給電のCubie A7Z、Linux 6.6.98-8-aw2511、[一時ロードした8852bu](2027-01-02-atlas00-tx20u.md)。USB 2.0にTX20U Nano/Aのみ。走行指令なし。
 
-[作業ログ一覧](../../work_log.md)・[Atlasの無線選択案](../../atlas_wifi.md)
+[作業ログ一覧](../../work_log.md)・[AtlasのWi-Fi選択](../../atlas_wifi.md)
 
 ## 経路と条件
 

@@ -167,7 +167,7 @@ a7z-spi-probe --hz 1000000 --count 1000
 
 ## Cubie A7Zの指令と帰還
 
-0番機では上記の配線とオーバーレイを使い、Mainに `Script/build_atlas.ps1` のFWを搭載する。[全基板のFW更新](firmware_update.md#cubie-a7zから全基板をspiで更新する)にもJ15を使う。A7Z側ではradxaユーザーとspidevグループを使う。リポジトリのルートから次を実行する。
+0番機では上記の配線とオーバーレイを使い、Mainに `Script/build_atlas.ps1` のFWを搭載する。[全基板のFW更新](firmware_update.md#cubie-a7zから全基板をspiで更新する)にもJ15を使う。A7Z側では配備ユーザー（0番はibis）とspidevグループを使う。リポジトリのルートから次を実行する。
 
 ~~~sh
 cd ~/robots
@@ -175,6 +175,6 @@ bash cm4/setup.sh atlas-cubie-a7z 0
 systemctl is-active atlas-spi
 ~~~
 
-wlan0に192.168.20.100が付くと2プロセスが起動される。UDP 12345で受けた指令は専用ソケットで帰還側に渡される。帰還側だけが/dev/spidev2.0を開き、[SPI2転送](../specs/common/atlas_spi.md)を繰り返す。待機中の指令は8 ms未満の最新1件だけを送る。片方が終了すると両方が再起動される。
+0番では[Wi-Fi選択](atlas_wifi.md#起動時のwi-fi選択)後、TX20Uまたは内蔵の一方だけに192.168.20.100が付くと2プロセスが起動される。診断の `--multicast-if` と帰還の送出元には同じ機体IPv4を使う。UDP 12345で受けた指令は専用ソケットで帰還側に渡される。帰還側だけが/dev/spidev2.0を開き、[SPI2転送](../specs/common/atlas_spi.md)を繰り返す。待機中の指令は8 ms未満の最新1件だけを送る。片方が終了すると両方が再起動される。
 
 PCからUDP 12360で共通帰還を購読し、停止指令の番号と帰還のbyte 3を照合する。駆動状態、制御診断、操舵範囲、移動推定診断は224.5.20.100のUDP 50400で受信する。

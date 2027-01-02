@@ -1,7 +1,7 @@
 # Atlasの指令と帰還をSPI2で中継する。
 [Unit]
 Description=Atlas $number UDP and SPI2 bridge
-After=network-online.target a7z-low-power.service
+After=network-online.target a7z-low-power.service atlas-wifi.service
 Wants=network-online.target
 StartLimitIntervalSec=0
 
@@ -9,9 +9,8 @@ StartLimitIntervalSec=0
 User=$user
 WorkingDirectory=$root
 SupplementaryGroups=spidev
-# Wi-FiにIPv4が付いてから、個体設定と実際のアドレスを照合する。
-ExecStartPre=/usr/bin/timeout 12 /bin/sh -c 'until /usr/bin/ip -4 -o addr show dev $interface scope global | /usr/bin/grep -q " inet "; do sleep 1; done'
-ExecStartPre=/usr/bin/python3 $root/cm4/deploy/device.py check $profile $number
+# 選択されたNICに機体IPが付くまで待つ。中継の再起動時はWi-Fiを切り替えない。
+ExecStartPre=/usr/bin/timeout 12 /bin/sh -c 'until /usr/bin/python3 $root/cm4/deploy/device.py check $profile $number; do sleep 1; done'
 ExecStart=/usr/bin/python3 $root/atlas/sbc/atlas_spi.py $number
 Restart=on-failure
 RestartSec=3

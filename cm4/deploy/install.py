@@ -10,12 +10,13 @@ import time
 import urllib.request
 
 if __package__:
-    from .device import API, TARGET, WIFI, HERE, checked, render
+    from .device import API, TARGET, WIFI, ATLAS_WIFI, HERE, checked, render
 else:
-    from device import API, TARGET, WIFI, HERE, checked, render
+    from device import API, TARGET, WIFI, ATLAS_WIFI, HERE, checked, render
 
 ROOT = HERE.parents[1]
 SYSTEM = Path("/etc/systemd/system")
+LIBEXEC = Path("/usr/local/libexec")
 
 
 def systemctl(*args):
@@ -73,8 +74,13 @@ def install(stage, user):
     files = {bindir / name: stage / name for name in ("robot_feedback.out", "ai_cmd_v2.out")}
     if not all(src.is_file() and os.access(src, os.X_OK) for src in files.values()):
         raise RuntimeError("ブリッジのビルドを確認してください")
+    if ATLAS_WIFI in units:
+        LIBEXEC.mkdir(parents=True, exist_ok=True)
+        files[LIBEXEC / "atlas-wifi.py"] = HERE / "atlas_wifi.py"
     running = active(target)
-    enabled = subprocess.run(["systemctl", "is-enabled", "--quiet", target]).returncode == 0
+    enable = [target] + ([ATLAS_WIFI] if ATLAS_WIFI in units else [])
+    new_units = [name for name in enable
+                 if subprocess.run(["systemctl", "is-enabled", "--quiet", name]).returncode != 0]
     with tempfile.TemporaryDirectory(prefix="sbc-install-") as tmp:
         backup = Path(tmp)
         for name, text in units.items():
@@ -89,16 +95,17 @@ def install(stage, user):
             systemctl("stop", *stop)
         try:
             for dest, src in files.items():
-                options = ["-m", "0644"] if dest.parent == SYSTEM else ["-m", "0755", "-o", user]
+                options = ["-m", "0644"] if dest.parent != bindir else ["-m", "0755", "-o", user]
                 subprocess.run(["install", *options, str(src), str(dest)], check=True)
             systemctl("daemon-reload")
-            systemctl("enable", target)
+            # USBの判定は次回起動から。配備中のSSHや中継再起動では選び直さない。
+            systemctl("enable", *enable)
             systemctl("start", target)
             verify(cfg)
         except Exception:
             subprocess.run(["systemctl", "stop", *stop])
-            if not enabled:
-                subprocess.run(["systemctl", "disable", target])
+            for name in new_units:
+                subprocess.run(["systemctl", "disable", name])
             for dest in files:
                 old = backup / dest.name
                 if old.exists():

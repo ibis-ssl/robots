@@ -18,7 +18,8 @@ def main():
     with rx, tx:
         try:
             for sock, args in ((rx, ["robot_feedback.out", "-n", str(100 + number)]),
-                               (tx, ["ai_cmd_v2.out", "--machine", "atlas", "--robot-id", str(number)])):
+                               (tx, ["ai_cmd_v2.out", "--machine", "atlas", "--robot-id", str(number),
+                                     "--multicast-if", f"192.168.20.{100 + number}"])):
                 fd = sock.fileno()
                 children.append(subprocess.Popen(
                     [base / args[0], *args[1:]], pass_fds=(fd,),

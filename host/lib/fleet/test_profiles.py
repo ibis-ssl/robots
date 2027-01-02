@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from cm4.deploy.device import API, TARGET, WIFI, render, resolve
+from cm4.deploy.device import API, TARGET, WIFI, ATLAS_WIFI, render, resolve
 from host.lib.fleet import deploy, inventory
 
 
@@ -16,12 +16,16 @@ class Profiles(unittest.TestCase):
 
     def test_direct(self):
         units = render(self.cfg, "radxa", "/home/radxa", "/home/radxa/robots")
-        self.assertEqual(set(units), {TARGET})
+        self.assertEqual(set(units), {TARGET, ATLAS_WIFI})
         self.assertIn("/robots/atlas/sbc/atlas_spi.py 0", units[TARGET])
         self.assertNotIn("serial", units[TARGET])
         self.assertIn("SupplementaryGroups=spidev", units[TARGET])
-        self.assertLess(units[TARGET].index("addr show dev wlan0 scope global"),
-                        units[TARGET].index("device.py check"))
+        self.assertIn("Before=atlas-spi.service", units[ATLAS_WIFI])
+        self.assertIn("atlas-usb2-role.service", units[ATLAS_WIFI])
+        self.assertIn("RefuseManualStart=yes", units[ATLAS_WIFI])
+        self.assertLess(units[TARGET].index("device.py check"),
+                        units[TARGET].index("atlas_spi.py 0"))
+        self.assertNotIn("addr show dev wlan0", units[TARGET])
         with self.assertRaises(ValueError):
             resolve(dict(profile="atlas-cubie-a7z", machine_no=0, serial="/dev/serial0"))
 

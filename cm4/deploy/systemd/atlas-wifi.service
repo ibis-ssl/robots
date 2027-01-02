@@ -1,0 +1,23 @@
+# 役割判定完了後、中継が起動する前に一度だけ実行する。
+[Unit]
+Description=Atlas Cubie A7Z Wi-Fi selection at boot
+After=NetworkManager.service network-online.target atlas-usb2-role.service
+Before=atlas-spi.service
+RefuseManualStart=yes
+ConditionPathExists=/etc/modprobe.d/atlas-tx20u.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/atlas-wifi.py
+TimeoutStartSec=100
+RemainAfterExit=yes
+Restart=no
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+CapabilityBoundingSet=CAP_NET_RAW
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_PACKET AF_INET
+
+[Install]
+WantedBy=multi-user.target

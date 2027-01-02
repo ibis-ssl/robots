@@ -6,11 +6,17 @@ import re
 from string import Template
 import subprocess
 
+if __package__:
+    from . import atlas_wifi
+else:
+    import atlas_wifi
+
 HERE = Path(__file__).resolve().parent
 DEVICE = Path("/etc/ibis-robot/device.json")
 TARGET = "atlas-spi.service"
 API = "control_server.service"
 WIFI = "orion-wifi-no-bgscan.service"
+ATLAS_WIFI = "atlas-wifi.service"
 
 
 def resolve(device):
@@ -50,6 +56,13 @@ def checked(profile=None, number=None):
     port = "/dev/spidev2.0" if cfg["machine"] == "atlas" else cfg["serial"]
     if not Path(port).is_char_device():
         raise ValueError("接続先がありません " + port)
+    if cfg["machine"] == "atlas":
+        # 起動後にインターフェイス名を固定しない。個体設定は内蔵側の名前を保持する。
+        names = atlas_wifi.owners(f"192.168.20.{100 + cfg['machine_no']}")
+        if len(names) != 1 or (names[0] != cfg["interface"] and not atlas_wifi.is_tx20u(names[0])):
+            raise ValueError("機体IPの所有者が内蔵またはTX20Uの1台に一致しません")
+        cfg["interface"] = names[0]
+        return cfg
     addresses = json.loads(subprocess.check_output(["ip", "-j", "-4", "addr", "show", "dev", cfg["interface"]]))
     ips = [info["local"] for row in addresses for info in row["addr_info"]]
     if not ips or ips[0] != "192.168.20." + str(100 + cfg["machine_no"]):
@@ -70,7 +83,7 @@ def render(cfg, user, home, root):
 
     if cfg["startup"] == "api":
         return {API: unit(API), WIFI: unit(WIFI)}
-    return {TARGET: unit(TARGET)}
+    return {TARGET: unit(TARGET), ATLAS_WIFI: unit(ATLAS_WIFI)}
 
 
 if __name__ == "__main__":

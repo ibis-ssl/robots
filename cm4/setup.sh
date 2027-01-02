@@ -108,7 +108,7 @@ main() {
   mode="$(python3 "$CM4_DIR/deploy/device.py" check "$@")"
   if [[ "$mode" == direct ]]; then
     run_sudo apt update
-    run_sudo apt install -y build-essential libboost-dev python3
+    run_sudo apt install -y build-essential libboost-dev python3 iputils-arping
   else
     install_apt_packages
     install_python_packages
