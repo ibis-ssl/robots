@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-02 | [Atlas 0番のTX20U単独運用でUDP往復を再測定し、前回の内蔵Wi-Fiと比較](work_log/active/2027-01-02-atlas00-usb-wifi-rtt.md) |
 | 2027-01-02 | [Atlas 0番で起動時にTX20Uを優先し、接続失敗時の内蔵Wi-Fi復帰を確認](work_log/active/2027-01-02-atlas00-usb-wifi-first.md) |
 | 2027-01-02 | [Atlas 0番のTX20U Nano/AをDKMSに登録して再起動後の自動ロードを確認](work_log/active/2027-01-02-atlas00-tx20u-dkms.md) |
 | 2027-01-02 | [Atlas 0番でUSB 2.0のD+・D−を実測し、起動時の役割選択をMainから独立](work_log/active/2027-01-02-atlas00-usb-dpdm.md) |
