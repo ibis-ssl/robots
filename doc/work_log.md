@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-02 | [Atlas 0番の内蔵Wi-FiとTX20U Nano/AのUDP往復を比較し、USBの自動判別を試験](work_log/active/2027-01-02-atlas00-wifi-compare.md) |
 | 2027-01-02 | [Atlas 0番のCubie A7ZでUSB 2.0を一時的にHostに切り替えてTX20U Nano/Aを確認](work_log/active/2027-01-02-atlas00-tx20u.md) |
 | 2027-01-02 | [Atlas・OrionのMain、ステア、BLDC、Sub、Powerの文書を点検し、specsの上流確認を追加](work_log/active/2027-01-02-board-document-audit.md) |
 | 2027-01-02 | [開発ルールの適用範囲とGit手順、文書の更新先を整理](work_log/active/2027-01-02-development-docs.md) |
