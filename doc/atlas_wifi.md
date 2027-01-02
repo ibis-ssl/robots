@@ -8,7 +8,7 @@
 
 | 起動条件 | USB 2.0端子① | USB 3.1端子② |
 | --- | --- | --- |
-| 開発用USB給電、A7Z単体 | 給電入力に使用。Deviceのまま | 空きまたはTX20U |
+| 開発用USB給電、Main停止、A7Z給電基板は装着したまま | 給電入力に使用。Deviceのまま | 空きまたはTX20U |
 | 機体給電、Mainから有効な帰還あり | 起動時にHost。TX20Uなどの周辺機器用 | カメラ、TX20Uまたは空き |
 | Mainが応答しない、電圧不明、条件不一致 | 役割を操作しない。標準起動はDevice | 変更しない |
 
@@ -16,9 +16,16 @@
 
 ### 給電の判定に使える条件
 
-[Radxa V2.00回路図の13ページ](https://dl.radxa.com/cubie/a7z/docs/hw/radxa_cubie_a7z_schematic_v2.00.pdf#page=13)では、J16のVBUSはFB2経由でVCC5V0_SYSにつながり、CC1とCC2は固定のプルダウン。電圧の有無やType-Cの役割表示から給電元を区別できない。[機体側の配線](../atlas/hardware/a7z/Pinout.md#保護と給電)も確認する。
+**現行の配線でA7Zが直接観測できる信号からは、端子①の給電方向を確定できない。** 0番では、USB給電でもA7Zの給電基板を外さず、機体給電時だけMainが動作する。そこで起動時にMainの帰還と機体電圧で機体給電を間接的に確認する。USB給電中もMainが動作し得る構成には導入しない。
 
-**USB給電時はA7Z単体で、Mainと機体電源が動くのは機体給電時だけ**という配線・運用を個体ごとに確認した場合だけ導入する。USB給電中もMainが稼働する構成、通電中に給電元を変更する構成には使えない。その場合は独立した給電元検出と逆流防止を備える必要がある。
+| 判定候補 | 制約 |
+| --- | --- |
+| 端子①のVBUS、電源管理IC、ADC | [J16のVBUS](https://dl.radxa.com/cubie/a7z/docs/hw/radxa_cubie_a7z_schematic_v2.00.pdf#page=13)はFB2を経て[40ピンヘッダーJ11](https://dl.radxa.com/cubie/a7z/docs/hw/radxa_cubie_a7z_schematic_v2.00.pdf#page=14)の5 Vと合流する。合流前の電流方向や外部入力だけを測る信号がない。 |
+| Type-C、Linuxの電源表示 | ①のCC1・CC2は各5.1 kΩで固定プルダウン。0番の `port1` の役割はソフトから変わる。`usb2-vbus` とET7304の電源情報は[端子②のJ4](https://dl.radxa.com/cubie/a7z/docs/hw/radxa_cubie_a7z_schematic_v2.00.pdf#page=12)に対応する。 |
+| USB通信の有無 | PCと通信中ならHost化を見送れる。充電器や給電専用ケーブルでは通信がなくてもUSB給電される。TX20UのUSB IDが分かるのはHost化した後。 |
+| [給電基板V1](../atlas/hardware/a7z/Pinout.md#保護と給電) | 降圧ICのPGは未配線。LEDドライバーはA7Zの3.3 Vで動くため、実装されていても応答から給電元を特定できない。 |
+
+Mainから独立させる場合は、機体側の降圧前に6S電源が有効かどうかを検出し、絶縁またはレベル変換した信号をA7Zに追加する案がある。断線・判定不能時はDeviceを維持する。これは同時給電を避ける運用が前提で、USB入力そのものの検出や逆流防止には別途、合流前の電源経路を扱う回路が必要になる。[回路図と0番の照合記録](work_log/active/2027-01-02-atlas00-usb-power-path.md)を参照。
 
 ### 起動時の選択
 

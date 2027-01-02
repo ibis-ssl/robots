@@ -8,6 +8,7 @@
 
 | 日付 | 作業 |
 | --- | --- |
+| 2027-01-02 | [Atlas 0番のA7ZでMainに依存しないUSB給電判別の可否を確認](work_log/active/2027-01-02-atlas00-usb-power-path.md) |
 | 2027-01-02 | [Atlas 0番のUSB 2.0再起動原因を調べ、機体給電時のHost自動選択を導入](work_log/active/2027-01-02-atlas00-usb-role.md) |
 | 2027-01-02 | [Atlas 0番の内蔵Wi-FiとTX20U Nano/AのUDP往復を比較し、USBの自動判別を試験](work_log/active/2027-01-02-atlas00-wifi-compare.md) |
 | 2027-01-02 | [Atlas 0番のCubie A7ZでUSB 2.0を一時的にHostに切り替えてTX20U Nano/Aを確認](work_log/active/2027-01-02-atlas00-tx20u.md) |
